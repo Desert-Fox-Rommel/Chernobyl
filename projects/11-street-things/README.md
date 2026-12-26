@@ -10,7 +10,7 @@ fire, a crate, a heap of leaves.
 projects/11-street-things/fetch.sh                       # recordings, into assets/cache/people
 python3 projects/11-street-things/textures.py            # things.jpg: one picture for all of them
 blender -b --python projects/11-street-things/build.py   # things.blend and things.glb
-python3 -I projects/11-street-things/sounds.py           # coughs, broom, rake, pages, the fire
+python3 -I projects/11-street-things/sounds.py           # coughs, broom, rake, pages, the fire, the television
 ```
 
 - What is held has its origin in the fist, what stands has it on the ground.
@@ -19,4 +19,6 @@ python3 -I projects/11-street-things/sounds.py           # coughs, broom, rake, 
 - Every material name says what the game makes of it (`things.gd`): `matt`,
   `gloss`, `metal`, `sheet`, `canopy` (tinted per umbrella), `glow`.
 - Everything is made here. The recordings are by Joseph Sardin
-  ([BigSoundBank](https://bigsoundbank.com), CC0).
+  ([BigSoundBank](https://bigsoundbank.com), CC0). What Gus Petrov's television
+  mumbles through the wall is "Duck and Cover", a civil defense film of 1951
+  (public domain, Prelinger Archives).

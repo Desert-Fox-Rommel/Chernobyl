@@ -22,6 +22,7 @@ carry, [projects/11-street-things](../projects/11-street-things/README.md).
 | `person_body.gd` | The body: clips, what the hands hold, eyes, lids, jaw, breath, winter things |
 | `talk.gd` | What is said, and what they have been told; the lines are in `assets/life/talk.json` |
 | `things.gd`, `drum_fire.gd` | Cups, umbrellas, a rake, a suitcase; the drum with the fire |
+| `home_windows.gd`, `window_*.gdshader` | Who is at home, seen from the street: lamps, shadows on the curtains, the television |
 | `walk_map.gd` | Where feet can go: a quarter-metre map made from the town's collision |
 | `usable.gd` | What E works on: people, the dog, cats |
 | `street_traffic.gd` | The route, the right of way, who drives, what is parked (`CARS`, `PARKED`) |
@@ -84,6 +85,39 @@ Somebody whose hours end walks home, and is gone once nobody is looking.
   Lloyd does not look round. Shots pass through people: nobody can be hurt.
 - **Ten past ten at night**, when the clock runs, the mill's shift horn sounds
   twice. There has been no steam for three years. Everybody stops and looks.
+
+## At home
+
+![Ray Kemper at his window at 10 Garden Lane, two televisions, the kitchen](../game/screenshots/life/windows_night.png)
+
+Five houses are lived in: 16 and 15 Ashgrove, 2, 6 and 10 Garden Lane. Who is not
+out is in there, and it shows in the windows (`HomeWindows.HOUSES`).
+
+- **In the evening** a lamp burns where somebody is. They go from room to room;
+  the lamp they leave goes out behind them, sooner or later. Upstairs they are
+  seen: a shadow on the curtain, larger and softer the nearer they are to the
+  lamp, somebody busy, somebody who stands at the gap between the curtains and
+  looks out. A television flickers.
+- **At bedtime** one lamp goes out after the other. All night there is light in
+  the kitchen and one bedroom of number 16, in the kitchen of 10 Garden Lane, and
+  in Erin's at number 15, in case her sister comes back. Gus Petrov falls asleep
+  in front of the television; in the lane one can hear it.
+- **In the night** somebody gets up now and then. A shot, a horn or thunder wakes
+  them: a light, somebody at the window, dark again.
+- **A torch** held at whoever stands there makes them step back. For a while
+  nobody shows.
+- **Downstairs** the rooms are real. Their lamps go with the windows until the
+  player has been at the switch. From further off a card behind the curtains
+  stands for the room; so it is upstairs, where nobody can go.
+- **Nobody lives at number 13.** Between ten and five, when the player is in the
+  street and not too near, a small light sometimes goes along behind its upper
+  windows. It is gone when one comes close, or shines a torch at it.
+
+The curtains, nets and blinds are those `house_fronts.gd` hangs by day. In these
+houses they get a shader that lets the lamp through: how much light arrives where,
+whose shadow is in it, and the far wall of the room as a ray through the window
+would meet it, so that it moves as one walks past. That is two hundredths of a
+millisecond a house, and no lamp more for the renderer.
 
 ## Adding somebody
 
@@ -199,12 +233,13 @@ scripts/game-selftests.sh life cars
 godot --path game --script res://tools/people_views.gd -- --world=town --no-title --out=/tmp --shot=lloyd:rain:3:lloyd:0:30:3.2:1.1:46
 godot --path game --script res://tools/life_studio.gd -- --out=/tmp --people=ruth:talk:1.5 --close
 godot --path game --script res://tools/car_views.gd -- --world=town --no-title --out=/tmp --shot=bus:foggy:3:four@75:1.9,1.25,8.6:5.2,1.2,19:60
+godot --path game --script res://tools/car_views.gd -- --world=town --no-title --out=/tmp --shot=ruth:clear:20:window@house_L13,17.75,4.38,-34.43,ruth,look,5:14.6,1.6,-27.5:17.6,4.1,-34.4:26
 ```
 
 `life` tries every place, seat and way against the town's collision,
 drives the route, runs ten minutes of traffic and two and a half of everybody's
 day, talks, sits down and gets up, points a gun, fires a shot, goes through the
-hours and lets it rain. `cars` drives the player's car: over a kerb, into walls,
+hours, lets it rain, and looks at the windows of the houses. `cars` drives the player's car: over a kerb, into walls,
 at people, in dry, wet and snow; gets in and out in awkward places; walks through
 the school bus; and follows the last bus through the town to see that it touches
 nothing.

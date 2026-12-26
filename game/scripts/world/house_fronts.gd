@@ -69,6 +69,8 @@ const PORCHES := [
 
 ## Windows WindowAtlas leaves to the kit: [MeshInstance3D, quad, "day" or "lit"].
 static var windows: Array = []
+## What hangs in which window, for whoever lights them (life/home_windows.gd): house -> [[quad, style, lit], …].
+static var fitted := {}
 static var _mats := {}
 
 var wp: WorldPass
@@ -91,6 +93,7 @@ static func attach(world_pass: WorldPass) -> Dictionary:
 func build() -> Dictionary:
 	var t0 := Time.get_ticks_msec()
 	rng.seed = 1414
+	fitted.clear()
 	var by_house := {}
 	for w: Array in windows:
 		var mi := w[0] as MeshInstance3D
@@ -141,6 +144,7 @@ func _house_windows(mi: MeshInstance3D, list: Array) -> void:
 	var g := Geo.new()
 	var styles := ["pair", "one", "tied", "nets", "blind", "pair", "closed", "tied", "nets", "one"]
 	var k := house_rng.randi() % styles.size()
+	fitted[String(mi.name)] = []
 	for w: Array in list:
 		var q: Array = w[1]
 		var lit: bool = w[2] == "lit"
@@ -149,6 +153,7 @@ func _house_windows(mi: MeshInstance3D, list: Array) -> void:
 		var style: String = "lit" if lit else styles[k % styles.size()]
 		k += 1 + house_rng.randi() % 2
 		_window(g, q, style, fabric, sash, house_rng, c.y >= 2.8 or mi.name == &"house_L9")
+		(fitted[String(mi.name)] as Array).append([q, style, lit])
 		stats["windows"] += 1
 		if lit:
 			stats["lit"] += 1

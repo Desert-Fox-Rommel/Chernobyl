@@ -56,7 +56,7 @@ the front door opens, lit by the streetlight on pole P5.
 | --- | --- | --- |
 | L1 | 14 Ashgrove Street | **The player's house.** Original furnished house with an open entrance. Picket fence, path to the porch, mailbox, two trash cans at the curb. |
 | L2 | 12 Ashgrove Street | Abandoned since the mill closed. Front-gable, faded blue. Ground floor boarded, one upstairs window smashed. Dead lawn. |
-| L3 | 16 Ashgrove Street | Side-gable with a full-width porch, sage green. **One upstairs window glows dimly** behind a blind. |
+| L3 | 16 Ashgrove Street | Side-gable with a full-width porch, sage green. **One upstairs window glows** all night. |
 | L4 | 15 Ashgrove Street | A one-storey cottage on the corner of Mill Road, putty, a hooded stoop. One window broken, a lamp burns in the front room (`tk/villa.py`, `build_cottage`). |
 | L5 | 17 Ashgrove Street | **Chernobyl Community Hospital**, closed: two storeys of buff brick and ribbon windows, chained glass doors under a canopy, the emergency bay with its red EMERGENCY panel at the east end. One ward lamp still burns upstairs (`tk/hospital.py`). Its site extends east to the perimeter fence. An abandoned sedan with flat tyres sits at the curb in front. |
 | L6 | 3 Mill Road | Faces Mill Road. Oxblood paint, side-gable, boarded throughout. |
@@ -125,7 +125,8 @@ metre away, in daylight as well as fog:
 - Every window has see-through, dirty glass and something behind it:
   curtains with folds, a venetian blind half down with a few slats askew, a
   sheet pinned up, or a bare dark room.
-- The upstairs light at 16 is part of the facade. On approach, ground-floor
+- Who is at home in the five houses that are lived in shows in their windows
+  ([At home](TOWNSFOLK.md#at-home)). On approach, ground-floor
   windows give onto the same rooms the player can enter. The curtains and
   boards stay in place. [Room layouts](bigger-world/floors.svg) mark the
   original openings.

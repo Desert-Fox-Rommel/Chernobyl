@@ -1,15 +1,18 @@
 """What one hears of the people, for game/assets/life/audio/ (32 kHz mono Ogg): coughs,
-a yawn, a broom, a rake in the leaves, a newspaper, the fire in the drum.
+a yawn, a broom, a rake in the leaves, a newspaper, the fire in the drum, a television
+behind a wall.
 
     projects/11-street-things/fetch.sh             # the recordings, into assets/cache/people/
     python3 -I projects/11-street-things/sounds.py
 
 All recordings are by Joseph Sardin (BigSoundBank, CC0). A stroke of the rake is
 three steps through dry leaves drawn together; the fire has a low breath
-under the crackling that is made here.
+under the crackling that is made here. What runs on the television is a film of the
+civil defense, "Duck and Cover", 1951 (public domain).
 """
 import os
 import subprocess
+import sys
 
 import numpy as np
 
@@ -22,7 +25,8 @@ rng = np.random.default_rng(11)
 
 
 def read(name, start=0.0, end=None):
-    p = subprocess.run(["ffmpeg", "-v", "error", "-i", os.path.join(RAW, name + ".ogg"), "-f", "f32le", "-ac", "1", "-ar", str(R), "-"], capture_output=True, check=True)
+    file = name if "." in name else name + ".ogg"
+    p = subprocess.run(["ffmpeg", "-v", "error", "-i", os.path.join(RAW, file), "-f", "f32le", "-ac", "1", "-ar", str(R), "-"], capture_output=True, check=True)
     x = np.frombuffer(p.stdout, np.float32).astype(float)
     return x[int(start * R):None if end is None else int(end * R)].copy()
 
@@ -76,6 +80,34 @@ def fire():
     return y * 0.9 + low / np.abs(low).max() * 0.30
 
 
+def loop(x, over):
+    """The end runs into the beginning."""
+    m = int(over * R)
+    n = len(x) - m
+    y = x[:n].copy()
+    w = np.linspace(0, 1, m)
+    y[:m] = y[:m] * np.sqrt(w) + x[n:] * np.sqrt(1 - w)
+    return y
+
+
+def television():
+    """A minute of it, as it is heard in the street: a small speaker, a bedroom, a wooden wall."""
+    x = read("duck.mp3", 103.0, 172.0)
+    slow = np.sqrt(np.convolve(x ** 2, np.ones(R) / R, "same")) + 0.02      # as even as television is
+    x = x / slow ** 0.6
+    f = np.fft.rfft(x, len(x) * 2)
+    q = np.fft.rfftfreq(len(x) * 2, 1 / R)
+    wall = 1 / (1 + (q / 330) ** 3.2) + 0.014 / (1 + (q / 2200) ** 4)
+    ring = 1 + 0.7 * np.exp(-((q - 172) / 16) ** 2) + 0.5 * np.exp(-((q - 291) / 22) ** 2)      # the boards
+    y = np.fft.irfft(f * wall * ring / (1 + (135 / np.maximum(q, 1)) ** 5))[:len(x)]
+    n = int(0.45 * R)
+    room = rng.standard_normal(n) * np.exp(-np.arange(n) / (0.075 * R))
+    room = band(room, 120, 900)
+    k = len(y) + n
+    back = np.fft.irfft(np.fft.rfft(y, k) * np.fft.rfft(room, k), k)[:len(y)]
+    return loop(y / y.std() + 0.55 * back / back.std(), 1.5)
+
+
 MAKE = {
     "cough_m_0": lambda: read("2181"), "cough_m_1": lambda: read("2183"), "cough_m_2": lambda: read("2185"), "cough_m_3": lambda: read("2189"),
     "cough_f_0": lambda: read("0654", 0.52, 1.75), "cough_f_1": lambda: read("0654", 2.40, 3.25), "cough_f_2": lambda: read("0654", 3.75, 5.65),
@@ -84,14 +116,17 @@ MAKE = {
     "broom_2": lambda: band(read("0024", 2.82, 3.62), 200, 12000), "broom_3": lambda: band(read("0024", 5.02, 5.85), 200, 12000),
     "rake_0": lambda: rake(0), "rake_1": lambda: rake(1), "rake_2": lambda: rake(2),
     "page_0": lambda: read("1250", 1.75, 3.05), "page_1": lambda: read("1250", 5.7, 7.2), "page_2": lambda: read("1250", 11.4, 13.0),
-    "fire_loop": fire,
+    "fire_loop": fire, "television_loop": television,
 }
-PEAK = {"cough": 0.75, "yawn": 0.55, "broom": 0.6, "rake": 0.6, "page": 0.5, "fire": 0.7}
+PEAK = {"cough": 0.75, "yawn": 0.55, "broom": 0.6, "rake": 0.6, "page": 0.5, "fire": 0.7, "television": 0.7}
+ONLY = sys.argv[1:]                                                    # names; none means all
 
 os.makedirs(OUT, exist_ok=True)
 for name, make in MAKE.items():
+    if ONLY and not name in ONLY:
+        continue
     y = make()
-    if name != "fire_loop":
+    if not name.endswith("_loop"):
         y = edges(y)
     y = y * PEAK[name.split("_")[0]] / np.abs(y).max()
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ac", "1", "-ar", str(R), "-i", "-", "-c:a", "libvorbis", "-q:a", "5", os.path.join(OUT, name + ".ogg")],

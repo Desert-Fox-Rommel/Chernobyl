@@ -58,6 +58,7 @@ static func run(world: Node3D) -> void:
 	await _rain(folk)
 	_cold(folk)
 	_thunder(folk, traffic)
+	_windows(folk, player, main)
 	await _horn(folk)
 	print("TEST life-selftest passed: ", ok)
 	world.get_tree().quit(0 if ok else 1)
@@ -724,6 +725,131 @@ static func _cold(folk: Townsfolk) -> void:
 	say(bare.is_empty() and off.is_empty(), "%d people have something warm on in the snow, and nobody on a mild afternoon %s %s" % [folk.people.size(), bare, off])
 	climate.choose("normal", true, false)
 	climate.settle()
+
+
+## Who is at home shows in the windows; nobody else does.
+static func _windows(folk: Townsfolk, player: CharacterBody3D, main: Node) -> void:
+	var w := folk.windows
+	var presets := main.get_node("LightingPresets") as LightingPresets
+	var at := func(hour: float, settled := true) -> void:
+		presets.time_hours = hour
+		presets._show_target()
+		folk._hours(true)
+		if settled:
+			w.settle()
+	var pass_time := func(seconds: float, each := Callable()) -> void:
+		for i in int(seconds / TICK):
+			w._process(TICK)
+			if each.is_valid():
+				each.call()
+	w.rng.seed = 5
+	folk.eye = Vector3(17.0, 1.6, 9.0)
+	at.call(13.0)
+	say(w.houses.size() == 6 and w.houses.all(func(h: HomeWindows.House) -> bool: return w.lit(h) == 0), "by day no lamp burns in the %d houses" % w.houses.size())
+	at.call(20.5)
+	var wrong := PackedStringArray()
+	var lit := 0
+	for h in w.houses:
+		var home := w.inside(h).size()
+		var burning := h.rooms.filter(func(r: HomeWindows.Room) -> bool: return r.on).size()
+		var nights := h.rooms.filter(func(r: HomeWindows.Room) -> bool: return r.night).size()
+		if (home > 0 and burning <= nights) or (home == 0 and burning != nights) or burning > nights + 3:
+			wrong.append("%s: %d at home, %d rooms lit" % [h.name, home, burning])
+		lit += burning
+	say(wrong.is_empty() and lit >= 8, "in the evening there is light where somebody is at home, %d rooms (%s)" % [lit, ", ".join(wrong)])
+	var seen := {"up": true, "came": 0, "in": false, "near": 9.0}
+	var beth := w.house("house_L3")
+	var started := Time.get_ticks_usec()
+	pass_time.call(180.0, func() -> void:
+		var r: HomeWindows.Room = null
+		for room in beth.rooms:
+			if room.at_window >= 0:
+				r = room
+				seen["up"] = seen["up"] and beth.windows[room.at_window]["up"]
+				seen["near"] = minf(seen["near"], room.at.y)
+		if r != null and not seen["in"]:
+			seen["came"] += 1
+		seen["in"] = r != null)
+	var cost := (Time.get_ticks_usec() - started) / 1000.0 / (180.0 / TICK)
+	say(seen["came"] >= 5 and seen["up"] and seen["near"] < 1.5, "in three minutes somebody is seen %d times behind the windows of number 16, upstairs, at %.2f m the nearest" % [seen["came"], seen["near"]])
+	say(cost < 0.6, "which takes %.2f ms a frame" % cost)
+	at.call(23.0)
+	var before := w.lit(beth)
+	at.call(23.3, false)
+	var together := {"most": 0, "last": beth.rooms.filter(func(r: HomeWindows.Room) -> bool: return r.on).size(), "steps": 0}
+	pass_time.call(75.0, func() -> void:
+		var now := beth.rooms.filter(func(r: HomeWindows.Room) -> bool: return r.on).size()
+		if now < together["last"]:
+			together["most"] = maxi(together["most"], together["last"] - now)
+			together["steps"] += 1
+		together["last"] = now)
+	say(before > 3 and w.lit(beth) == 3 and together["most"] == 1, "at bedtime one lamp after the other goes out, %d of them; the two that burn all night do" % together["steps"])
+	at.call(2.0)
+	beth.restless = 999.0
+	var gus := w.house("house_L11")
+	folk.eye = Vector3(-14.0, 1.6, -27.0)
+	pass_time.call(0.5)
+	var heard := w._talking.playing
+	folk.eye = Vector3(17.0, 1.6, 9.0)
+	pass_time.call(0.5)
+	say(gus.rooms.any(func(r: HomeWindows.Room) -> bool: return r.tv and r.on) and w.lit(gus) == 1 and heard and not w._talking.playing,
+		"Gus has fallen asleep in front of the television, and it is heard in the lane")
+	folk.alarm(Vector3(17.0, 0.0, 9.0))
+	var woken := {"lit": 0, "near": 9.0}
+	pass_time.call(12.0, func() -> void:
+		woken["lit"] = maxi(woken["lit"], w.lit(beth))
+		for r in beth.rooms:
+			if r.at_window >= 0:
+				woken["near"] = minf(woken["near"], r.at.y))
+	pass_time.call(40.0)
+	say(woken["lit"] > 3 and woken["near"] < 0.4 and w.lit(beth) == 3, "a shot wakes them: a light, somebody at the window, and dark again")
+	var room := w._room_to(beth, folk.eye, 0.0)
+	room.off_in = 5.0
+	w._visit(beth, room, "peter", "look")
+	pass_time.call(5.5)
+	var there := room.at.y < 0.4 and room.on
+	var torch := player.get("flashlight") as SpotLight3D
+	var lamp_was := [torch.visible, torch.global_transform]
+	torch.visible = true
+	torch.look_at_from_position(folk.eye, beth.windows[room.at_window]["at"])
+	pass_time.call(2.5)
+	say(there and room.path.is_empty() and not room.on, "whoever stands there steps back from a torch and puts out the light")
+	torch.visible = lamp_was[0]
+	torch.global_transform = lamp_was[1]
+	var homes := main.get_node("TownHomes") as TownHomes
+	var kitchen: bool = homes.settings["L3"].get("Kitchen", false)
+	var living: bool = homes.settings["L3"].get("Living", true)
+	homes.settings["L3"]["Living"] = true                    # the player has been at the switch
+	pass_time.call(30.0)
+	var own := beth.rooms.filter(func(r: HomeWindows.Room) -> bool: return r.key == "Living")[0] as HomeWindows.Room
+	say(kitchen and not living and own.on and homes.settings["L3"]["Living"], "the lamps of the real rooms go with the windows, until the player has switched them")
+	own.taken = false
+	own.told = true
+	_nobody_there(folk, w, pass_time)
+
+
+## The light that goes through number 13, and is gone when one comes near.
+static func _nobody_there(folk: Townsfolk, w: HomeWindows, pass_time: Callable) -> void:
+	var h := w.house(HomeWindows.EMPTY)
+	var lit := func() -> Array: return range(h.windows.size()).filter(func(i: int) -> bool: return h.lamp[i].x > 0.2)
+	folk.eye = Vector3(-20.0, 1.6, -8.0)
+	w._ghost_in = 0.0
+	var first := []
+	var went := {}
+	pass_time.call(18.0, func() -> void:
+		var now: Array = lit.call()
+		if first.is_empty():
+			first.append_array(now)
+		for i: int in now:
+			went[i] = true)
+	var over: bool = (lit.call() as Array).is_empty() and w.ghost < 0.0 and w._ghost_in > 200.0
+	w._ghost_in = 0.0
+	pass_time.call(6.0)
+	var again: bool = not (lit.call() as Array).is_empty()
+	folk.eye = Vector3(-22.0, 1.6, 12.5)
+	pass_time.call(0.5)
+	say(went.size() >= 4 and first.size() <= 2 and over and again and (lit.call() as Array).is_empty(),
+		"nobody lives at number 13; a light goes past %d of its windows, and is gone when one comes near" % went.size())
 
 
 ## A clap overhead: everybody starts, and goes on with what they did; the alarm of a parked car goes off.

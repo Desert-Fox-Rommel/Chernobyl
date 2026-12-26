@@ -17,6 +17,7 @@ var world: Node3D
 var people: Array[Townsperson] = []
 var map: WalkMap
 var talk: Talk
+var windows: HomeWindows             # who is at home shows there
 var eye := Vector3.ZERO              # the camera
 var guest := Vector3.INF             # the player, INF when there is none to notice
 var ear := Vector3.INF               # where the player hears from: they may sit in their car
@@ -90,6 +91,7 @@ func _gather() -> void:
 	map.path(Vector3(-10, 0, 14), Vector3(-12, 0, 14))        # build the way-finding grid now, not at the first step
 	_look_round()
 	_hours(true)
+	windows = HomeWindows.attach(self)
 
 
 func person(who: String) -> Townsperson:
@@ -278,6 +280,8 @@ func _hours(at_once := false) -> void:
 
 ## Thunder (climate.gd). They look up; right overhead they start, and somebody says what everybody thinks.
 func thunder(metres: float, from: Vector3) -> void:
+	if windows and metres < 600.0:
+		windows.woken(eye, 90.0, 0.35)
 	var nearest: Townsperson = null
 	for p in people:
 		if not p.visible or eye.distance_to(p.position) > 70.0:
@@ -360,6 +364,8 @@ func _process(delta: float) -> void:
 
 ## The player at the horn of a car.
 func horn_near(car: Node3D) -> void:
+	if windows:
+		windows.woken(car.global_position, 45.0, 0.4)
 	var nearest: Townsperson = null
 	var at := car.global_position + car.global_basis.z * 1.4
 	for p in people:
@@ -373,6 +379,8 @@ func horn_near(car: Node3D) -> void:
 
 
 func alarm(at: Vector3) -> void:
+	if windows:
+		windows.woken(at)
 	for p in people:
 		if p.visible and p.position.distance_to(at) < 45.0:
 			p.scare(at)

@@ -19,6 +19,8 @@ extends SceneTree
 ##                          used. With ,x,z behind it the animal is put there first, and stays
 ##   chase@s,far,high,degrees   s seconds pass, then the camera goes along with a car that is on its way
 ##                          (,5 behind it: one that does at least 5 m/s; ,0: also one that waits at a corner)
+##   window@house_L3,x,y,z,who,what,s    somebody at the window nearest to x, y, z, s seconds after they came
+##                          into the room; what is pass, busy, look, tv or dark (home_windows.gd)
 ##   geese@s                the geese, s seconds after they set out, seen from place
 ##   children@s             the school bus, s seconds after its voices have stopped
 
@@ -82,6 +84,8 @@ func _run() -> void:
 		climate.call("settle")
 		main.find_child("Townsfolk", true, false)._hours(true)
 		traffic._clock(true)
+		if HomeWindows.current and HomeWindows.current.awake():
+			HomeWindows.current.settle()
 		var scene := p[3].get_slice("@", 0)
 		var data := p[3].get_slice("@", 1).split_floats(",") if "@" in p[3] else PackedFloat64Array()
 		if MyCar.at_wheel:
@@ -104,6 +108,8 @@ func _run() -> void:
 			await _walk(data)
 		if scene == "near":
 			await _near(p[3].get_slice("@", 1).split(","))
+		if scene == "window":
+			_window(p[3].get_slice("@", 1).split(","))
 		if player.get("flashlight"):
 			var torch := player.get("flashlight") as Light3D
 			torch.visible = "--torch" in OS.get_cmdline_user_args()
@@ -193,6 +199,24 @@ func _near(data: PackedStringArray) -> void:
 			print("NEAR %s at %.1v, state %s" % [data[0], a.global_position, a.get("state")])
 			return
 	print("NEAR no %s about" % data[0])
+
+
+func _window(data: PackedStringArray) -> void:
+	var w := HomeWindows.current
+	var h := w.house(data[0])
+	var nearest := 0
+	for i in h.windows.size():
+		var at := Vector3(float(data[1]), float(data[2]), float(data[3]))
+		if at.distance_to(h.windows[i]["at"]) < at.distance_to(h.windows[nearest]["at"]):
+			nearest = i
+	var r := h.rooms[h.windows[nearest]["room"]]
+	r.on = data[5] != "dark"
+	r.tv = data[5] == "tv"
+	r.level = 1.0 if r.on else 0.0
+	if data[5] in ["pass", "busy", "look"]:
+		w._visit(h, r, data[4], data[5], nearest)
+	for i in int(float(data[6]) * 30.0):
+		w._live(h, 1.0 / 30.0)
 
 
 func _chase(data: PackedFloat64Array) -> void:
