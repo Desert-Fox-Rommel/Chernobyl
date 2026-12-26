@@ -150,7 +150,8 @@ func _ready() -> void:
 	_spawn_player()
 	await LoadingScreen.step("The player")
 	_load_quality()
-	HouseShade.attach(house, func(part: Node) -> bool: return _doors.any(func(door: Node) -> bool: return door == part or door.is_ancestor_of(part)))
+	HouseShade.attach(house, func(part: Node) -> bool: return part.name == "clothesline_sheet" \
+			or _doors.any(func(door: Node) -> bool: return door == part or door.is_ancestor_of(part)))
 	LightingPresets.attach(self)    # time-of-day presets and brightness (F2, F4)
 	Climate.attach(self)            # rain, storms, snow, wind (F5, scripts/climate/)
 	await LoadingScreen.step("The weather")

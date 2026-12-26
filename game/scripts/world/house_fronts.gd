@@ -430,15 +430,21 @@ func _home() -> void:
 		_box_plant(root, base + Vector3(0, 0.55, 0), 0.25)
 	# a fern in a hanging basket in each bay beside the steps, on the beam
 	# (2.58 high, its middle 2.215 out): what marks the porch from the junction
+	# (each on its own, hanging from its hook: the wind swings it, climate/wind_things.gd)
 	for bx: float in [0.7, 3.08]:
-		var hook := Vector3(bx, 2.58, 2.215)
-		var rim := hook + Vector3(0, -0.42, 0)
+		var basket := Node3D.new()
+		basket.name = "HangingFern_%d" % roundi(bx)
+		root.add_child(basket)
+		basket.position = Vector3(bx, 2.58, 2.215)
+		var hung := MillKit.new()
+		var rim := Vector3(0, -0.42, 0)
 		for i in 3:
 			var a := TAU * i / 3.0 + 0.4
-			k.rod("iron", hook, rim + Vector3(cos(a), 0, sin(a)) * 0.16, 0.004, 4, Color(0.25, 0.24, 0.22))
-		k.lathe("fabric", rim + Vector3(0, -0.16, 0), [Vector2(0.0, 0.0), Vector2(0.09, 0.02), Vector2(0.14, 0.07),
-				Vector2(0.165, 0.13), Vector2(0.17, 0.16)], 14, Color(0.42, 0.3, 0.17))
-		_fern(root, rim + Vector3(0, -0.01, 0))
+			hung.rod("iron", Vector3.ZERO, rim + Vector3(cos(a), 0, sin(a)) * 0.16, 0.004, 4, Color(0.25, 0.24, 0.22))
+		hung.lathe("fabric", rim + Vector3(0, -0.16, 0), [Vector2(0.0, 0.0), Vector2(0.09, 0.02), Vector2(0.14, 0.07),
+				Vector2(0.165, 0.13), Vector2(0.17, 0.16)], 14, Color(0.78, 0.62, 0.42))
+		hung.build(basket, "basket")
+		_fern(basket, rim + Vector3(0, -0.01, 0))
 	k.build(root, "home_entrance")
 
 

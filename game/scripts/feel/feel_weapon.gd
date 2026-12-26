@@ -115,6 +115,8 @@ func fired() -> void:
 	q.exclude = [player.get_rid()]
 	q.collision_mask &= ~Townsperson.LAYER       # nobody is shot here: the neighbours only take cover
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
+	if WindThings.current:
+		WindThings.current.shot(from, dir, RANGE if hit.is_empty() else from.distance_to(hit["position"]) + 0.3)
 	if hit.is_empty():
 		last_hit = "nothing"
 		return

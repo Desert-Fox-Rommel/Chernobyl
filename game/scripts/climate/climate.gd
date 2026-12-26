@@ -74,6 +74,7 @@ var sound: ClimateSound
 var tracks: SnowTracks
 var hearths: Hearths
 var breaths: Breaths
+var things: WindThings                 # washing, a flag, chimes, a swing: what it moves between the houses
 
 var kind := "normal"
 var auto := true
@@ -149,10 +150,12 @@ func _ready() -> void:
 	add_child(hearths)
 	breaths = Breaths.new()
 	add_child(breaths)
+	things = WindThings.new(self)
 	lightning = Lightning.new()
 	add_child(lightning)
 	sound = ClimateSound.new()
 	add_child(sound)
+	add_child(things)                      # they are heard through its bus
 	lightning.struck.connect(func(metres: float) -> void: sound.roll(metres, lightning.from))
 	sound.heard.connect(func(metres: float, from: Vector3) -> void: get_tree().call_group(MINDS_THUNDER, "thunder", metres, from))
 	var town := get_tree().get_first_node_in_group("outdoor_world")
@@ -185,6 +188,7 @@ func settle() -> void:
 	_since = 60.0
 	_wet_shown = -1.0
 	hearths.settle(self)
+	things.settle()
 
 
 # --- Which weather ---------------------------------------------------------------
@@ -349,6 +353,7 @@ func _show(cam: Camera3D, delta: float) -> void:
 	Things.mist().set_shader_parameter("sky_light", light)
 	breaths.update(main, breath(), covered, delta)
 	falling.keep_out(cabin)
+	things.update(cam, delta)
 	sound.in_car = cabin > 0.0
 	sound.update(delta, covered, rain, snowing, falling.flow, strength, gust, 1.0 - wet)
 	if absf(wet - _wet_shown) > 0.01:

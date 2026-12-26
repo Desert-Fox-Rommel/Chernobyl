@@ -5,9 +5,9 @@ extends RefCounted
 ## Every kind has a look for every hour; the map knows the roofs; a storm wets
 ## the streets and a dry spell dries them back to what they were; snow comes with
 ## frost and melts, and feet and tyres leave their marks in it; there is smoke where
-## somebody has a fire, and breath in the cold; left alone the weather visits every
-## kind; a stroke of lightning leaves the light as it found it; and in the other
-## tests the air stands still.
+## somebody has a fire, and breath in the cold; what hangs between the houses swings
+## in the wind; left alone the weather visits every kind; a stroke of lightning leaves
+## the light as it found it; and in the other tests the air stands still.
 
 static var ok := true
 
@@ -32,6 +32,7 @@ static func run(climate: Climate) -> void:
 	_tracks(climate)
 	_smoke(climate)
 	_breath(climate)
+	_wind(climate)
 	_changes(climate)
 	await _flash(climate)
 	_menu(climate)
@@ -214,6 +215,88 @@ static func _breath(c: Climate) -> void:
 	feel.set("stamina", fresh)
 	say(calm >= 4 and calm <= 6 and spent >= 12 and inside == 0 and mild == 0,
 		"breath: %d in twenty seconds, %d after a run, %d indoors, %d when it is mild" % [calm, spent, inside, mild])
+
+
+## What hangs between the houses hardly stirs in the fog, swings and clanks in a storm, and gives way.
+static func _wind(c: Climate) -> void:
+	var t := c.things
+	var eye := Camera3D.new()
+	c.add_child(eye)
+	eye.global_position = Vector3(0, 1.6, 4.0)               # the garden path of 14, the back to Garden Lane
+	eye.rotation.y = PI
+	var player: CharacterBody3D = c.main.get("player")
+	var home := player.global_position
+	var blow := func(seconds: float) -> Dictionary:
+		var far := {}
+		for i in int(seconds * 30.0):
+			c._time += 1.0 / 30.0
+			c._ease(1.0 / 30.0)
+			c._blow_about(1.0 / 30.0)
+			t.update(eye, 1.0 / 30.0)
+			for h in t.hung:
+				far[String(h.name)] = maxf(far.get(String(h.name), 0.0), h.lean.length())
+		return far
+	var bare := t.hung.filter(func(h: Hanging) -> bool: return h.find_children("*", "MeshInstance3D", true, false).is_empty())
+	say(t.hung.size() == 7 and bare.is_empty() and t.shutter != null and t.washing.size() == WindThings.LINES.size(), "%d things hang in the wind, and %d lines of washing %s" % [
+		t.hung.size(), t.washing.size(), bare])
+	c.choose("foggy", true, false)
+	blow.call(40.0)
+	t.heard = {}
+	var calm: Dictionary = blow.call(30.0)
+	var quiet := t.heard.duplicate()
+	var limp := t._stands
+	c.choose("storm", true, false)
+	blow.call(30.0)
+	t.heard = {}
+	var wild: Dictionary = blow.call(30.0)
+	say(calm.values().max() < 0.12 and limp < 0.05 and quiet.keys().all(func(what: String) -> bool: return what == "chime") and int(quiet.get("chime", 0)) < 15,
+		"in the fog they hardly stir (%.2f), now and then a chime %s" % [calm.values().max(), quiet])
+	say(calm.keys().all(func(n: String) -> bool: return wild[n] > calm[n] * 3.0 and wild[n] < 1.3) and t._stands > 0.4 and t.heard.size() == WindThings.SOUNDS.size(),
+		"in a storm they swing (%.2f), the flag stands out, and all of it is heard %s" % [wild.values().max(), t.heard])
+	# a lined-up walk into the seat, then a push, then a shot at the tyre
+	c.choose("foggy", true, false)
+	blow.call(40.0)
+	var seat: Hanging = t.get_node("PorchSwing")
+	var tyre: Hanging = t.get_node("TyreSwing")
+	player.global_position = seat.weight() - Vector3(0, 0.6, 0.35)
+	blow.call(0.6)
+	var shoved := seat.lean.y
+	player.global_position = home
+	seat.lean = Vector2.ZERO
+	seat.rate = Vector2.ZERO
+	seat.use(player)
+	var pushed: float = blow.call(1.5)["PorchSwing"]
+	t.shot(tyre.weight() - Vector3(8, 0, 0), Vector3.RIGHT, 20.0)
+	var shot: float = blow.call(1.5)["TyreSwing"]
+	say(shoved > 0.08 and pushed > 0.1 and pushed <= seat.most and shot > 0.12, "the seat gives way (%.2f), E swings it (%.2f), a shot the tyre (%.2f)" % [shoved, pushed, shot])
+	# through the washing behind the house
+	var line := t.washing[-1]
+	player.global_position = line.global_position + line.global_basis.z * 0.35 - Vector3(0, 1.9, 0)
+	blow.call(0.4)
+	var parted := line.much * line.way
+	player.global_position = home
+	blow.call(0.1)
+	say(is_equal_approx(parted, -1.0) and line.way == 0.0 and line.rate < -0.4, "one walks through the washing")
+	# who takes the washing in (once the streets have dried)
+	c.choose("normal", true, false)
+	_pass_time(c, 200.0)
+	var was: float = c.presets.time_hours
+	var out := func() -> int: return t.washing.filter(func(w: Node3D) -> bool: return w.visible).size()
+	var seen := {}
+	for hour: float in [13.0, 23.0]:
+		c.presets.time_hours = hour
+		blow.call(0.1)
+		seen[hour] = out.call()
+	c.presets.time_hours = 13.0
+	blow.call(0.1)
+	c.choose("rain", true, false)
+	blow.call(30.0)
+	say(seen[13.0] == 6 and seen[23.0] == 4 and out.call() == 4 and t.soaked > 0.3, "it is out by day and taken in at night and when it rains, some is forgotten (%s, %d) and soaked" % [seen, out.call()])
+	c.presets.time_hours = was
+	c.choose("normal", true, false)
+	_pass_time(c, 200.0)
+	t.settle()
+	eye.free()
 
 
 static func _changes(c: Climate) -> void:

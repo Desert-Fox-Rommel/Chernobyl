@@ -45,6 +45,15 @@ box is ticked again. Both are saved. `-- --climate=storm` starts with one.
   them. A trail through a garden means that somebody has been there.
 - **Wind** comes in gusts, and one gust goes through the trees, the grass, the
   leaves in the air, the wires, the rain and the sound of it.
+- **What hangs between the houses** swings with it: washing behind 14, 2 and 10
+  Garden Lane, a flag on the porch of 16, the porch swing beside it, wind chimes and
+  fern baskets on 14's own porch, a tyre on a rope in the garden of 12, the sheet
+  ghost, the sign of the bookshop, the ropes of the hospital's flagpole, a shutter on
+  number 13 that has lost its catch, and the ribbons round the poles for Elian. In a
+  fog there is a chime now and then; in a storm one hears each gust come down the
+  street. One can walk through the washing, push the swing and the tyre (**E**), and
+  shoot at all of it. Ruth takes her washing in at five and when it rains. The three
+  men at number 2 do not, and in the snow theirs freezes stiff.
 - **Lightning** is seen first and heard later, at 343 metres a second.
 - **Thunder** is minded when it is heard. Everybody looks that way; a clap overhead
   makes people start and say so, sends the dog under the nearest roof, the deer
@@ -81,6 +90,7 @@ box is ticked again. Both are saved. `-- --climate=storm` starts with one.
 | `lightning.gd` | the stroke, its light and its thunder |
 | `hearths.gd` | the smoke over the chimneys: who has a fire at which hour |
 | `breaths.gd` | the breath of the player and of the animals; the neighbours' is in `life/person_body.gd` |
+| `wind_things.gd`, `hanging.gd` | washing, a flag, chimes, a swing, a sign, a shutter: hung up, moved and heard |
 | `climate_sound.gd` | rain in the open and on the roof, eaves, wind, blowing leaves; duller indoors |
 
 Others ask `Climate.current` (there is none in the house world):
@@ -105,6 +115,9 @@ Shaders have the same as global values: `climate_wind`, `climate_drift`,
   and `Climate` has it worked out again while the wet comes or goes. A new one of that
   sort takes its number there, not from `WETTABLE`.
 - **Something new that walks** gets a line in `GAITS` (`snow_tracks.gd`).
+- **Something else on a cord or a hook** is a `Hanging`: how long it is, how light, how
+  much wind gets there. `WindThings._lift_out()` takes a piece out of the town's own
+  models, so that it can move.
 - **Whoever ought to mind thunder** joins the group `Climate.MINDS_THUNDER` and has
   a `thunder(metres, from)`.
 - The number of drops and flakes goes by the graphics quality (`DROPS`, `FLAKES` in
@@ -123,4 +136,4 @@ scripts/game-selftests.sh climate
 It turns the clock through a storm, a dry spell, a snowfall and a thaw: every kind
 has a look for every hour, the streets go back to exactly what they were, tracks
 come and go, there is smoke where somebody has a fire, breath shows out in the cold
-and not indoors, and lightning leaves the light as it found it.
+and not indoors, the swing hardly stirs in the fog and creaks in a storm, and lightning leaves the light as it found it.
