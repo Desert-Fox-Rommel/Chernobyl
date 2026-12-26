@@ -2,7 +2,7 @@
 
 a game. it's a town. go walk around.
 
-![town at night](game/screenshots/town/front_door_night_high.png)
+![Porch light reflecting in the wet street at 14 Ashgrove, Compatibility Ultra](docs/visual-remaster/ashgrove-night.jpg)
 
 ## get it
 

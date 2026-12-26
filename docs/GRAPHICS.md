@@ -6,7 +6,7 @@ post-processing and small effects to each world. The
 render scale and edge filter. The [game guide](../game/README.md) lists
 the menu, command-line overrides and recommended hardware.
 
-![Mist on the street at night, High](../game/screenshots/graphics/street_mist_high.png)
+![Fog, a clear morning and first light on Ashgrove Street](visual-remaster/ashgrove.jpg)
 
 ## Presets
 
@@ -123,9 +123,10 @@ The project still uses reflection probes. No warnings are filtered.
 * **Depth of field** softens the far street past about 35 m. Aiming in
   first person blurs the part of the rifle nearest the eye.
 
-See the [world audit](WORLD_AUDIT.md) for the observed lighting faults,
-[matched photographs](bigger-world/street.jpg) and the
-[receiving bay](bigger-world/mill.jpg).
+The [world audit](WORLD_AUDIT.md#visual-review-after-bigger-world)
+lists the problems visible in the earlier build. Compare the
+[wet pavement](visual-remaster/rain.jpg), [lamp at the front door](visual-remaster/player.jpg)
+and [mill ward](visual-remaster/mill.jpg) from the same camera on both builds.
 
 ## Checks
 
