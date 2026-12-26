@@ -25,7 +25,8 @@ school. Press **E** at a neighbour's door, a light switch or a marked
 object on a hall shelf.
 
 [Walking map](docs/bigger-world/walk.svg) · [Controls](game/README.md) ·
-[Bigger World changes and screenshots](docs/CHANGELOG_BIGGER_WORLD.md)
+[Bigger World changes and screenshots](docs/CHANGELOG_BIGGER_WORLD.md) ·
+[Visual remaster and performance](docs/CHANGELOG_VISUAL_REMASTER.md)
 
 ## update it
 

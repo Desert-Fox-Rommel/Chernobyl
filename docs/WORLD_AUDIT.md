@@ -4,7 +4,9 @@
 
 The review starts from `aa21e34`. The same 16 cameras cover the street,
 a porch, the market and the mill at 03:00 Foggy, 06:00 Normal, 10:00 Clear
-and 17:00 Clear. The earlier Bigger World survey starts below.
+and 17:00 Clear. See the [paired images, measurements and remaining
+hardware checks](CHANGELOG_VISUAL_REMASTER.md). The earlier Bigger World
+survey starts below.
 
 | What the camera showed | Change |
 | --- | --- |
