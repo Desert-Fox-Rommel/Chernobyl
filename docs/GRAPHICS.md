@@ -21,7 +21,12 @@ the menu, command-line overrides and recommended hardware.
 | Compatibility MSAA | Off | Off | Off | 2× |
 | Forward+ fog | Distance | Distance | Volumetric, 96 | Volumetric, 128 |
 | Forward+ depth of field, SSR and SSIL | Off | Off | On | On |
-| Lens colour separation | Off | Off | ≤ 0.75 px horizontally | ≤ 0.75 px horizontally |
+| Texture contrast recovery | Off | Off | On | On |
+| Compatibility edge filtering | Off | Off | On | On |
+| Compatibility contact shading | Off | Off | On | On |
+| Compatibility wet asphalt reflections | Off | Off | Weather dependent | Weather dependent |
+| Forward+ SSAO resolution | Half | Half | Half | Full |
+| Forward+ SSIL resolution | Off | Off | Half | Full |
 
 Forward+ uses FSR for the two reduced scales. The default is temporal
 anti-aliasing. Low and Medium also offer SMAA. High and Ultra use SDFGI
@@ -31,9 +36,50 @@ It cannot use the Forward+ volumetric and screen-space effects. A wire
 thinner than a pixel widens as its opacity drops, so cables remain
 continuous on a long sightline without temporal filtering.
 
+## Contact shading
+
+The [Compatibility shader](../game/scripts/graphics/contact_shade.gdshader)
+reconstructs nearby surfaces from opaque depth. Two rings of six samples
+follow the field of view and screen scale. The effect fades out between
+12 and 23 metres. It runs before the glass and HUD on High and Ultra.
+Layer 19 keeps it out of room reflections. Use `--no-post` for an unfiltered
+Compatibility comparison. Forward+ uses Godot’s SSAO and indirect light
+instead. Ultra computes both at full resolution.
+
+## Reflections on wet paving
+
+On Compatibility High and Ultra the [road shader](../game/scripts/world/shaders/road_reflection.gdshader)
+can pick up a fence, house or car already in view. It checks a maximum of
+14 points along the reflected ray, refines the first depth crossing and
+fades at the screen edge. It shares the [water mask](../game/scripts/world/shaders/road_water.gdshaderinc)
+with the base surface. Reflections fade as the road dries. Dry asphalt
+and vertical kerbs skip the reflection pass. Views beyond the frame have
+no screen data, so the underlying surface lighting remains visible there.
+Forward+ High and Ultra use Godot’s native screen reflections.
+
+## Exterior light
+
+[TownAtmosphere](../game/scripts/graphics/town_atmosphere.gd) keeps the
+horizon and distance fog the same colour. Street lamps fall off a little
+faster, leaving cooler space between pools of light. Fog settles near
+the ground on Compatibility and the two lighter Forward+ presets. On
+entering a house the height term fades with the street fog. Forward+
+also fades the sunlight scattered by distance fog. Compatibility keeps
+the glow in the sky pass to avoid compiling a second version of every
+surface as the player steps out. Forward+ High and Ultra use the existing fog volumes with
+less emission in thick fog. The distant shadow limit recedes in mist
+and at night. A clear day keeps the full 110 m on Forward+ High and
+Ultra and 60 m on Compatibility. High gets a 4096 directional shadow
+atlas on both renderers.
+
 ## Room reflections
 
-Both worlds use seven reflection probes. Godot reserves space for the
+Both worlds use seven reflection probes. Each camera captures the house
+and its furnishings. The player's clothing can pick up the reflections
+without leaving a frozen figure in the glass. A street batch stretching
+into a room's bounds cannot pick up a reflection of that room.
+
+Godot reserves space for the
 whole reflection atlas once the first probe draws. The project allocates
 eight cubemaps at the original resolution. The graphics test counts the
 probes against that limit in the active world. Recheck both worlds if
@@ -53,8 +99,12 @@ The project still uses reflection probes. No warnings are filtered.
 
 * **The street** has fresh grain each frame, most visible in shadow,
   a soft vignette and a gentle contrast curve. The split tone keeps the
-  shadows cool and the sodium lights warm. High and Ultra limit colour
-  separation towards the corners to keep shop lettering legible.
+  shadows cool and the sodium lights warm. The [film pass](../game/scripts/graphics/post_fx.gdshader)
+  keeps RGB aligned so lettering and wire do not show coloured fringes.
+  On High and Ultra a diagonal neighbourhood restores local contrast in
+  cloth and grain. On Compatibility the same samples steer the filter
+  along hard edges. Forward+ keeps the temporal resolve. The HUD and
+  menus are drawn after this pass. Use `--no-grain` for direct comparisons.
 * **Ground mist** drifts through three volumes when volumetric fog is on.
   The [ground shader](../game/scripts/graphics/ground_mist.gdshader)
   follows the road down 4.5 cm per metre, climbs the two stair profiles
@@ -133,3 +183,35 @@ fill part of a low view, which is why the upper pass matters.
 The test covers direct light across the sampled partitions. Light can
 travel through a doorway. Window light, screen-space effects and bounced
 light on other renderers need separate checks.
+
+## Matched street cameras
+
+The [road camera tool](../game/tools/road_views.gd) keeps the original
+two weather passes when called without view options. Add `--remaster`
+for the 16 survey angles at four times, five frames per angle. This
+command runs the same camera code in either imported checkout. Set
+`project` to the directory containing its `game/` folder.
+
+```sh
+project="$PWD"
+godot --path "$project/game" --resolution 1280x720 --fixed-fps 12 \
+  --rendering-method gl_compatibility --rendering-driver opengl3 \
+  --script "$PWD/game/tools/road_views.gd" -- --world=town --no-title \
+  --preset=1000_clear --quality=high --remaster --out="$PWD/.scratch/survey"
+```
+
+For the three low angles across the wet carriageway, append
+`--views=dip,frontshop,cross --presets=0300_foggy,1000_foggy`.
+
+For the actual over-the-shoulder and first-person cameras, the
+[player tool](../game/tools/town_player_shot.gd) accepts a separate
+output directory. Without it the tool writes to the project’s original
+`game/screenshots` folder. Use a different folder for each build and time.
+
+```sh
+godot --path "$project/game" --resolution 1280x720 --fixed-fps 12 \
+  --rendering-method gl_compatibility --rendering-driver opengl3 \
+  --script "$PWD/game/tools/town_player_shot.gd" -- --world=town --no-title \
+  --preset=0300_foggy --quality=high --out="$PWD/.scratch/shoulder" \
+  --only=porch,street_walk,run,aim_strafe,junction,fp_aim
+```

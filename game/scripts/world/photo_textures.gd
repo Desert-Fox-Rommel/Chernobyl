@@ -6,8 +6,6 @@ extends RefCounted
 ## - bump_normal(): a normal map read from a photo's brightness (the mortar and
 ##   the tile joints sink, the brick and the boards stand up), so a new photo is
 ##   never lit by an old normal map whose bumps are somewhere else;
-## - gray(): a grey copy, for surfaces whose colour comes from their vertex tint
-##   (the houses' siding is one material, painted a different colour per house);
 ## - atlas_card(): a material showing one cell of an atlas (papers, posters).
 ##
 ## apply_town() and apply_house() put them on the town and on the player's house;
@@ -80,23 +78,6 @@ static func _make_normal(t: Texture2D, strength: float, size: int) -> Image:
 	return img
 
 
-static func gray(t: Texture2D, size := 2048) -> Texture2D:
-	if t == null:
-		return null
-	var key := "g|%d|%d" % [t.get_instance_id(), size]
-	if _cache.has(key):
-		return _cache[key]
-	var img := _image(t, size)
-	if img == null:
-		return null
-	img.convert(Image.FORMAT_L8)
-	img.convert(Image.FORMAT_RGB8)
-	img.generate_mipmaps()
-	var out := ImageTexture.create_from_image(img)
-	_cache[key] = out
-	return out
-
-
 ## A material showing cell `cell` of a `grid` x `grid` atlas; alpha-cut if `cutout`.
 static func atlas_card(file: String, grid: int, cell: int, cutout: bool) -> StandardMaterial3D:
 	var key := "a|%s|%d|%d|%s" % [file, grid, cell, cutout]
@@ -116,63 +97,57 @@ static func atlas_card(file: String, grid: int, cell: int, cutout: bool) -> Stan
 	return m
 
 
-## The town's own materials, with the new photos: wet asphalt on the roads,
-## clapboards on the houses (grey, so each house keeps its paint colour).
+## Finish each shared material once, before building trim and window cards.
 static func apply_town(town: Node3D) -> Dictionary:
-	var done := {}
-	var asphalt := tex("asphalt_wet.png")
-	var siding := tex("clapboard_siding.png")
-	if UserPhotos.enabled() and UserPhotos.photo("siding_white.png") != null:
-		siding = UserPhotos.photo("siding_white.png")   # the user's photo (user_photos.gd)
+	var seen := {}
+	var changes := 0
+	var road_file := GEN + "asphalt_wet.png"
+	var road_path := UserPhotos.surface_path(road_file)
 	for mi in town.find_children("*", "MeshInstance3D", true, false):
 		var mesh := (mi as MeshInstance3D).mesh
 		if mesh == null:
 			continue
 		for s in mesh.get_surface_count():
 			var m := mesh.surface_get_material(s) as BaseMaterial3D
-			if m == null or done.has(m):
+			if m == null or seen.has(m):
+				continue
+			seen[m] = true
+			SurfacePlates.match_filter(m)
+			if SurfacePlates.architecture(m):
+				changes += 1
 				continue
 			match m.resource_name:
 				"road":
-					m.albedo_texture = asphalt
-					m.normal_texture = bump_normal(asphalt, 3.0)
-					done[m] = "road"
-				"siding":
-					m.albedo_texture = gray(siding)
-					m.normal_texture = bump_normal(siding, 4.0)
-					done[m] = "siding"
+					m.albedo_texture = load(road_path)
+					m.normal_texture = bump_normal(m.albedo_texture)
+					if road_path != road_file and m.normal_enabled:
+						m.roughness_texture = null
+					changes += 1
 				_:
 					if TOWN_SWAPS.has(m.resource_name):
 						var sw: Array = TOWN_SWAPS[m.resource_name]
-						swap(m, sw[0], sw[1])
-						done[m] = m.resource_name
-	return {"materials": done.size()}
+						swap(m, sw[0], sw[1], true)
+						changes += 1
+	return {"materials": changes}
 
 
 ## Town materials taking a photo: material -> [photo, roughness].
 const TOWN_SWAPS := {
-	"roof_shingle": ["roof_shingles.png", 0.85], "brick": ["house_brick_red.png", 0.85],
-	"porch_deck": ["porch_boards.png", 0.8], "sidewalk": ["sidewalk_slabs.png", 0.85],
+	"sidewalk": ["sidewalk_slabs.png", 0.85],
 	"chainlink": ["chainlink_fence.png", 0.6],
 }
 ## The player's house, inside and out: material -> [photo, roughness].
 const HOUSE_SWAPS := {
-	"m_wall_living": ["wallpaper_floral.png", 0.9], "m_wall_hall": ["wallpaper_floral.png", 0.9],
-	"m_wall_bedroom": ["wallpaper_stripes.png", 0.9], "m_wall_landing": ["wallpaper_stripes.png", 0.9],
-	"m_floor_living": ["hardwood_floor.png", 0.5], "m_floor_hall": ["hardwood_floor.png", 0.5],
 	"m_floor_bedroom": ["carpet_worn.png", 0.95], "m_floor_landing": ["carpet_worn.png", 0.95],
-	"m_floor_kitchen": ["kitchen_lino.png", 0.45], "m_floor_bathroom": ["bathroom_tiles.png", 0.4],
-	"m_tile_bathroom": ["bathroom_tiles.png", 0.35], "m_ceiling": ["ceiling_plaster.png", 0.92],
-	"m_ext_clapboard": ["clapboard_siding.png", 0.85], "m_roof": ["roof_shingles.png", 0.85],
-	"m_porch_boards": ["porch_boards.png", 0.8], "m_ext_brick": ["house_brick_red.png", 0.85],
-	"m_ground_road": ["asphalt_wet.png", 0.6], "m_ground_dirt": ["mud_ground.png", 0.9],
+	"m_floor_kitchen": ["kitchen_lino.png", 0.45],
 }
 
 
 ## A material's colour and relief from a photo; its old roughness map goes
 ## (its pattern would no longer match), a flat roughness instead.
-static func swap(m: BaseMaterial3D, file: String, roughness: float) -> void:
-	var t := tex(file)
+static func swap(m: BaseMaterial3D, file: String, roughness: float, town := false) -> void:
+	var path := UserPhotos.surface_path(GEN + file) if town else GEN + file
+	var t := load(path) as Texture2D
 	if t == null:
 		return
 	m.albedo_texture = t
@@ -188,7 +163,8 @@ static func swap(m: BaseMaterial3D, file: String, roughness: float) -> void:
 
 
 static func apply_house(house: Node) -> int:
-	var done := {}
+	var seen := {}
+	var changes := 0
 	if house == null:
 		return 0
 	for mi in house.find_children("*", "MeshInstance3D", true, false):
@@ -197,12 +173,24 @@ static func apply_house(house: Node) -> int:
 			continue
 		for s in mesh.get_surface_count():
 			var m := (mi as MeshInstance3D).get_active_material(s) as BaseMaterial3D
-			if m == null or done.has(m) or not HOUSE_SWAPS.has(m.resource_name):
+			if m == null or seen.has(m):
+				continue
+			seen[m] = true
+			SurfacePlates.match_filter(m)
+			if m.resource_name == "m_ground_dirt":
+				SurfacePlates.bind_maps(m, "mud_ground", 0.6, GEN)
+				m.uv1_scale = Vector3(0.65, 0.65, 1.0)
+				changes += 1
+				continue
+			if SurfacePlates.architecture(m) or SurfacePlates.interior(m):
+				changes += 1
+				continue
+			if not HOUSE_SWAPS.has(m.resource_name):
 				continue
 			var sw: Array = HOUSE_SWAPS[m.resource_name]
 			swap(m, sw[0], sw[1])
-			done[m] = true
-	return done.size()
+			changes += 1
+	return changes
 
 
 ## A photo (or one cell of an atlas) on a flat card, facing +z of `basis`.

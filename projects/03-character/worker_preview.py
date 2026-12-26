@@ -4,8 +4,16 @@ from mathutils import Vector
 
 from worker_mesh import linear
 
-# Keep in step with CharacterLook. Grey fabrics use alpha as roughness.
-FABRIC = {"canvas": .82, "rib": .91, "flannel": .65, "hide": .8, "hardware": .16}
+# Shared with CharacterLook. Use the same normal strength and linear
+# roughness channel in the packed Blender scene as in the game.
+FABRIC = {
+    "canvas": ("duck", .74),
+    "denim": ("selvedge", .8),
+    "rib": ("fisherman", .85),
+    "flannel": ("buffalo", .47),
+    "hide": ("buckskin", .88),
+    "hardware": ("enamel", .28),
+}
 DETAIL = {
     "skin": ("skin_face.png", "skin_nor.jpg", "skin_rough.jpg"),
     "eyes": ("workwear/hazel.png", "", ""),
@@ -34,11 +42,11 @@ def material_setup(mat, base):
         layer.image = img
         return layer
 
-    strength = {"hair": .45, "boots": .7}.get(name, 1.)
+    strength = {"skin": .50, "hair": .45, "boots": .7}.get(name, 1.)
     if name in FABRIC:
-        weave = "workwear/" + ("hide" if name == "hardware" else name)
-        colour, normal, rough = weave + ".png", weave + "_normal.png", ""
-        strength = FABRIC[name]
+        key, strength = FABRIC[name]
+        source = base.parent / "finishes" / key
+        colour, normal, rough = source.with_suffix(".png"), str(source) + "_n.png", ""
     else:
         colour, normal, rough = DETAIL[name]
     texture_node = texture(colour, 170)
@@ -49,19 +57,39 @@ def material_setup(mat, base):
     multiply.inputs[0].default_value = 1.
     link(dye.outputs["Color"], multiply.inputs[1])
     link(texture_node.outputs["Color"], multiply.inputs[2])
-    link(multiply.outputs["Color"], pbr.inputs["Base Color"])
+    colour_socket = multiply.outputs["Color"]
+    if name in ("skin", "eyes"):
+        # The same sRGB white point and dielectric reflectance as CharacterLook.
+        tint = node("MixRGB", -158, 305)
+        tint.blend_type = "MULTIPLY"
+        tint.inputs[0].default_value = 1.
+        tint.inputs[2].default_value = [linear(c) for c in (225, 229, 236)] + [1.]
+        link(colour_socket, tint.inputs[1])
+        colour_socket = tint.outputs["Color"]
+        pbr.inputs["IOR"].default_value = 1.40 if name == "skin" else 1.44
+    link(colour_socket, pbr.inputs["Base Color"])
     if name in FABRIC:
-        texture_node.image.alpha_mode = "CHANNEL_PACKED"
-        link(texture_node.outputs["Alpha"], pbr.inputs["Roughness"])
+        orm = texture(str(source) + "_orm.png", -115, True)
+        channels = node("SeparateColor", -698, -115)
+        link(orm.outputs["Color"], channels.inputs["Color"])
+        link(channels.outputs["Green"], pbr.inputs["Roughness"])
     if name in ("hair", "lashes"):
         link(texture_node.outputs["Alpha"], pbr.inputs["Alpha"])
     if name == "eyes":
         pbr.inputs["Roughness"].default_value = .08
-        pbr.inputs["Coat Weight"].default_value = 1.
+        pbr.inputs["Coat Weight"].default_value = .65
+        pbr.inputs["Coat Roughness"].default_value = .03
     if name == "hardware":
         pbr.inputs["Metallic"].default_value = .77
     if rough:
-        link(texture(rough, -115, True).outputs["Color"], pbr.inputs["Roughness"])
+        roughness = texture(rough, -115, True).outputs["Color"]
+        if name == "skin":
+            scale = node("Math", -486, -90)
+            scale.operation = "MULTIPLY"
+            scale.inputs[1].default_value = .97
+            link(roughness, scale.inputs[0])
+            roughness = scale.outputs[0]
+        link(roughness, pbr.inputs["Roughness"])
     if normal:
         relief = node("NormalMap", -490, -450)
         relief.inputs["Strength"].default_value = strength

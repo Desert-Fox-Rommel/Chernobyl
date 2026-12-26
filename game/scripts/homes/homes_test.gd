@@ -64,6 +64,7 @@ func _exercise() -> void:
 		prints.size() >= 3 and kitchen_floors.size() >= 3
 	)
 	_result("precomputed normals for tile, flaking paint and water marks", relief.size() == 3)
+	_result("shared residential finishes keep matched PBR maps and scale", _finishes_match())
 	_result("48 working light circuits including the three passages", circuits == 48)
 	_result("tea and bread cabinets fit under their crockery shelves", sideboards.size() == 2)
 	_result("walk to both kitchen counters and back to the door", reached_counters == 2)
@@ -267,7 +268,22 @@ func _check_rooms() -> bool:
 			or bulb.light_cull_mask != (shell.layer | HouseLights.ACTOR_LAYER)
 		):
 			return _issue("unconfined light")
-	return _check_sideboard(shell)
+	return _windows_confined(shell) and _check_sideboard(shell)
+
+
+func _windows_confined(shell: HomeShell) -> bool:
+	for spot in homes.daylight.windows:
+		if spot.get_parent() != shell:
+			continue
+		var mask := shell.layer | HouseLights.ACTOR_LAYER
+		if (
+			not spot.shadow_enabled
+			or spot.light_cull_mask != mask
+			or spot.shadow_caster_mask != mask
+			or spot.distance_fade_shadow < spot.distance_fade_begin + spot.distance_fade_length
+		):
+			return _issue("window light lost its room mask or shadow")
+	return true
 
 
 func _check_sideboard(shell: HomeShell) -> bool:
@@ -288,6 +304,34 @@ func _check_sideboard(shell: HomeShell) -> bool:
 		if box.end.y > rack.position.y - 0.05 or Vector2(offset.x, offset.z).length() > 0.16:
 			return _issue(kind + " misplaced under the rack")
 		sideboards[kind] = true
+	return true
+
+
+func _finishes_match() -> bool:
+	# Rendered kit surfaces include MillKit's 5 m floor and 2.4 m ceiling.
+	var pairs := {
+		"floor": ["oak", 5.0 / 1.74],
+		"paper": ["rosehip", 1.0 / 1.36],
+		"stripe": ["pinstripe", 1.0 / 1.16],
+		"ceramic": ["porcelain", 1.0 / 0.86],
+		"ceiling": ["limewash", 2.4 / 2.0],
+		"home_walnut": ["walnut", 1.0 / 0.94],
+		"home_tweed": ["duck", 0.53 / 0.47],
+	}
+	for key in pairs:
+		var m := homes.library.finish(key, 0)
+		var path: String = SurfacePlates.DIRECTORY + pairs[key][0]
+		if (
+			not m.albedo_texture or m.albedo_texture.resource_path != path + ".png"
+			or not m.normal_enabled or not m.normal_texture
+			or m.normal_texture.resource_path != path + "_n.png"
+			or not m.ao_enabled or not m.ao_texture
+			or m.ao_texture.resource_path != path + "_orm.png"
+			or m.roughness_texture != m.ao_texture
+			or m.roughness_texture_channel != BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+			or not is_equal_approx(m.uv1_scale.x, pairs[key][1])
+		):
+			return _issue("unmatched maps for " + key)
 	return true
 
 

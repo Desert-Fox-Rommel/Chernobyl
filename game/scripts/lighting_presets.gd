@@ -1,7 +1,7 @@
 class_name LightingPresets
 extends Node
 ## Time of day and weather for free roam, applied on top of what main.gd sets
-## up. Six times (03:00, 06:00, 10:00, 13:00, 17:00, 20:00) by three weathers
+## up. Six times (03:00, 06:00, 10:00, 13:00, 17:00, 20:00) by four weathers
 ## (Sunny, Normal, Hazy, Foggy) make twenty-four looks. Sunny ("clear") and Foggy are
 ## LightingPreset resources in res://presets/ that can be tuned by hand in the
 ## inspector; Normal is made from the two at load (normal_of()): some of the
@@ -53,8 +53,8 @@ const BRIGHTNESS_MAX := 2.0
 const FADE_SECONDS := 4.0
 ## Real seconds per game hour while the clock runs.
 const SECONDS_PER_HOUR := 120.0
-## How fast the town's clouds drift, in sky noise tiles per second (scripts/sky.gdshader).
-const SKY_WIND := Vector2(0.0035, 0.0012)
+## How fast the town's clouds drift, in plate widths per second (scripts/sky.gdshader).
+const SKY_WIND := Vector2(0.00046, 0.00012)
 ## The town's place and season for the sun: 42 degrees north, late October
 ## (dead leaves everywhere), when the sun's declination is about -12 degrees.
 ## The clocks are still on daylight time and the town lies east in its time
@@ -77,6 +77,9 @@ var time_hours := 3.0
 var weather := "foggy"
 var frozen := true
 var brightness := 1.0
+## Fraction of available daylight at this point in the fade. Windows in
+## the houses and the mill share the clock, even on overcast afternoons.
+var daylight_fraction := 0.0
 ## True in a world that is mostly outdoors (the town sets it): the presets'
 ## Outdoors values are used, and SDFGI reads no sky light.
 var outdoor := false
@@ -90,9 +93,9 @@ var _shown: LightingPreset      # what is on screen now (a preset, or a blend of
 var _shown_basis := Basis.IDENTITY
 var _fade_from: LightingPreset
 var _fade_from_basis := Basis.IDENTITY
+var _fade_from_daylight := 0.0
 var _fade := 1.0                # 0..1; 1 = no cross-fade running
 var _clock_tick := 0.0
-var _sky: Sky
 var _town_sky: Sky
 var _town_sky_material: ShaderMaterial
 var _sky_time := 0.0
@@ -160,19 +163,40 @@ func _look_selftest() -> void:
 	_no_save = true
 	set_frozen(true, false)
 	var ok := true
+	var window_fade := true
+	var checked_dawn := false
+	var window_light := true
+	var front := main.get_node_or_null("daylight_win_living_front") as SpotLight3D
+	var rear := main.get_node_or_null("daylight_win_dining_rear") as SpotLight3D
 	for tid in TIME_IDS:
 		for w in WEATHER_CHOICES:
 			var id := "%s_%s" % [tid, w]
 			set_weather(w, false)
 			set_time(TIMES[TIME_IDS.find(tid)], false)
 			var mid_fade := false
+			var before := daylight_fraction
+			var after := smoothstep(-4.0, 14.0, sun_angles(time_hours).x)
 			var deadline := Time.get_ticks_msec() + int(FADE_SECONDS * 1000.0) + 3000
 			while Time.get_ticks_msec() < deadline:
 				await get_tree().process_frame
 				if _fade > 0.3 and _fade < 0.7:
 					mid_fade = true
+					var expected := lerpf(before, after, smoothstep(0.0, 1.0, _fade))
+					window_fade = window_fade and is_equal_approx(daylight_fraction, expected)
+					if before == 0.0 and after == 1.0:
+						checked_dawn = true
 				if _fade >= 1.0:
 					break
+			if not front or not rear:
+				window_light = false
+			elif id == "0300_foggy":
+				window_light = window_light and not front.visible and not rear.visible
+			elif id == "1000_clear":
+				# Sun in the southeast. Front glass receives warmer light.
+				window_light = window_light and front.visible and rear.visible
+				window_light = window_light and front.light_color.b < rear.light_color.b
+			elif id == "1000_foggy":
+				window_light = window_light and front.light_energy > 0.0 and rear.visible
 			var want: LightingPreset = presets[id]
 			var key: DirectionalLight3D = main.moon
 			var energy := want.outdoor_key_energy if outdoor else want.key_energy
@@ -180,6 +204,10 @@ func _look_selftest() -> void:
 			ok = ok and good
 			print("TEST look %s: reached %s, faded %s, key %.2f, street lights %s, lamps x%.1f" % [
 				id, _shown == want, mid_fade, key.light_energy, "on" if want.street_lights_on else "off", want.lamp_energy_scale])
+	window_fade = window_fade and checked_dawn
+	ok = ok and window_fade and window_light
+	print("TEST sun and overcast at opposite windows: ", "PASS" if window_light else "FAIL")
+	print("TEST daylight follows the entire sky fade: ", "PASS" if window_fade else "FAIL")
 	# Normal sits between Sunny and Foggy in every way that matters, at every time
 	var between := true
 	for tid in TIME_IDS:
@@ -196,6 +224,30 @@ func _look_selftest() -> void:
 			between = false
 	ok = ok and between
 	print("TEST normal weather between sunny and foggy at all six times, cloudier than sunny: %s" % ("PASS" if between else "FAIL"))
+	# A camera may reverse halfway through a doorway, even with the clock stopped.
+	var probe := Environment.new()
+	var thin: LightingPreset = presets["1000_clear"]
+	var thick: LightingPreset = presets["1000_foggy"]
+	TownAtmosphere.light(probe, thin)
+	var clear_density := probe.fog_density
+	TownAtmosphere.light(probe, thick)
+	var outdoor_density := probe.fog_density
+	var fog_ok := outdoor_density > clear_density and probe.fog_height_density > 0.0
+	TownAtmosphere.distance_fog(probe, thick, 0.5)
+	var mid_density := probe.fog_density
+	TownAtmosphere.distance_fog(probe, thick, 1.0)
+	fog_ok = fog_ok and probe.fog_height_density == 0.0 and probe.fog_sun_scatter == 0.0
+	fog_ok = fog_ok and probe.fog_light_color.is_equal_approx(thick.distance_fog_color)
+	fog_ok = fog_ok and is_equal_approx(probe.fog_density, thick.distance_fog_density)
+	fog_ok = fog_ok and is_equal_approx(mid_density, (probe.fog_density + outdoor_density) * 0.5)
+	TownAtmosphere.distance_fog(probe, thick, 0.0)
+	fog_ok = fog_ok and is_equal_approx(probe.fog_density, outdoor_density)
+	fog_ok = fog_ok and probe.fog_light_color.is_equal_approx(TownAtmosphere.horizon(thick))
+	print("TEST town fog follows weather and doorway: ", "PASS" if fog_ok else "FAIL")
+	var meadow := _town_sky_material.get_shader_parameter("meadow") as Texture2D
+	var sky_ok := (meadow == null) == outdoor
+	print("TEST meadow loaded only for the standalone house: ", "PASS" if sky_ok else "FAIL")
+	ok = ok and fog_ok and sky_ok
 	# the sun: due south at 12:15, up at about 07:00 and down at about 17:35
 	var noon := sun_angles(SOLAR_NOON)
 	var rise := 0.0
@@ -311,7 +363,7 @@ func _set_look_id(id: String) -> bool:
 	return true
 
 
-## The look on screen now: one of the twelve presets, or a blend while fading
+## The look on screen now: one of the twenty-four looks, or a blend while fading
 ## or while the clock runs. (world.gd reads its fog values from this.)
 func preset() -> LightingPreset:
 	return _shown if _shown else presets[look_id()]
@@ -321,7 +373,7 @@ func _basis_of(p: LightingPreset) -> Basis:
 	return _model_key_basis if p.use_model_angle else p.key_basis()
 
 
-## The look for the current clock time and weather: one of the twelve presets
+## The look for the current clock time and weather: one of the twenty-four looks
 ## exactly on the hour, a blend of the two nearest in between. Between two
 ## daylight times the sun is put where it really is at that minute.
 func _target() -> Array:
@@ -487,6 +539,7 @@ func _start_fade() -> void:
 		return
 	_fade_from = _shown
 	_fade_from_basis = _shown_basis
+	_fade_from_daylight = daylight_fraction
 	_fade = 0.0
 
 
@@ -545,7 +598,7 @@ func set_frozen(value: bool, save := true) -> void:
 		_save_settings()
 
 
-## Show one of the twelve looks at once, with no fade (screenshots, checks).
+## Show one of the twenty-four looks at once, with no fade (screenshots, checks).
 func set_preset(id: String, save := true) -> void:
 	if not _set_look_id(id):
 		return
@@ -612,32 +665,31 @@ func _process(delta: float) -> void:
 				_save_settings()
 
 
-## The town's sky: scripts/sky.gdshader with this look's values. The clouds'
+## Both the town and standalone porch see the same sky. The clouds'
 ## drift is moved on in _process (see _drift_sky).
 func _push_town_sky(env: Environment, p: LightingPreset) -> void:
 	if not _town_sky:
-		var noise := NoiseTexture2D.new()
-		noise.width = 256
-		noise.height = 256
-		noise.seamless = true
-		noise.generate_mipmaps = true
-		var fast := FastNoiseLite.new()
-		fast.noise_type = FastNoiseLite.TYPE_PERLIN
-		fast.frequency = 0.02
-		fast.fractal_octaves = 3
-		noise.noise = fast
 		_town_sky_material = ShaderMaterial.new()
 		_town_sky_material.shader = load("res://scripts/sky.gdshader")
-		_town_sky_material.set_shader_parameter("noise_tex", noise)
+		_town_sky_material.set_shader_parameter("fair_sky", load("res://assets/finishes/altocumulus.png"))
+		_town_sky_material.set_shader_parameter("low_cloud", load("res://assets/finishes/stratus.png"))
+		if not outdoor:
+			var path := "res://assets/finishes/hausdorf_meadow_2k.hdr"
+			_town_sky_material.set_shader_parameter("meadow", load(path))
 		_town_sky = Sky.new()
 		_town_sky.sky_material = _town_sky_material
 		_town_sky.radiance_size = Sky.RADIANCE_SIZE_64
 		# the clouds move a little every frame: spread the reflection update over frames
 		_town_sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	var m := _town_sky_material
+	if not outdoor:
+		# Fade the trees before dense fog switches to a flat background.
+		var visibility := 1.0 - smoothstep(0.50, 0.98, p.distance_fog_sky_affect)
+		m.set_shader_parameter("meadow_visibility", visibility)
 	m.set_shader_parameter("top_color", p.sky_top_color)
 	m.set_shader_parameter("horizon_color", p.sky_horizon_color)
-	m.set_shader_parameter("haze_color", p.outdoor_distance_fog_color)
+	m.set_shader_parameter("haze_color", TownAtmosphere.horizon(p))
+	m.set_shader_parameter("haze_height", lerpf(0.19, 0.62, TownAtmosphere.mist(p)))
 	m.set_shader_parameter("cloud_cover", p.sky_clouds)
 	m.set_shader_parameter("cloud_lit", p.sky_cloud_lit)
 	m.set_shader_parameter("cloud_shade", p.sky_cloud_shade)
@@ -665,40 +717,35 @@ func _drift_sky(delta: float) -> void:
 func _push(p: LightingPreset, key_basis: Basis) -> void:
 	if not main:
 		return
+	# Fade the *amount* between the two solar elevations. Interpolating the
+	# hours themselves would pass through noon when jumping across midnight.
+	var sun_up := smoothstep(-4.0, 14.0, sun_angles(time_hours).x)
+	daylight_fraction = lerpf(_fade_from_daylight, sun_up, smoothstep(0.0, 1.0, _fade))
 	var high: bool = GraphicsQuality.advanced(main.quality)
 	var env: Environment = main.world_env.environment
 	env.background_color = p.background_color
-	if outdoor:
+	if outdoor or p.sky_gradient:
 		_push_town_sky(env, p)
-	elif p.sky_gradient:
-		if not _sky:
-			_sky = Sky.new()
-			_sky.sky_material = ProceduralSkyMaterial.new()
-			_sky.radiance_size = Sky.RADIANCE_SIZE_64
-		var sky_mat := _sky.sky_material as ProceduralSkyMaterial
-		sky_mat.sky_top_color = p.sky_top_color
-		sky_mat.sky_horizon_color = p.sky_horizon_color
-		sky_mat.ground_horizon_color = p.sky_horizon_color
-		sky_mat.ground_bottom_color = p.sky_horizon_color.darkened(0.4)
-		sky_mat.sky_curve = 0.12
-		sky_mat.sun_angle_max = 6.0
-		env.sky = _sky
-		env.background_mode = Environment.BG_SKY
 	else:
 		env.background_mode = Environment.BG_COLOR
-	env.ambient_light_color = p.ambient_color
-	env.ambient_light_energy = p.outdoor_ambient_energy if outdoor else p.ambient_energy
+	get_tree().call_group(
+		"weather_surfaces", "update_paving", p, GraphicsQuality.detailed(main.quality)
+	)
 	env.volumetric_fog_density = p.outdoor_volumetric_fog_density if outdoor else p.volumetric_fog_density
 	env.volumetric_fog_albedo = p.volumetric_fog_albedo
-	env.volumetric_fog_emission = p.outdoor_volumetric_fog_emission if outdoor else p.volumetric_fog_emission
-	env.volumetric_fog_anisotropy = p.volumetric_fog_anisotropy
 	env.volumetric_fog_length = p.volumetric_fog_length
 	env.volumetric_fog_gi_inject = p.volumetric_fog_gi_inject
-	env.fog_light_color = p.outdoor_distance_fog_color if outdoor else p.distance_fog_color
-	env.fog_density = p.outdoor_distance_fog_density if outdoor else p.distance_fog_density
 	env.fog_sky_affect = p.outdoor_sky_fog if outdoor else p.distance_fog_sky_affect
 	if outdoor:
 		env.volumetric_fog_sky_affect = p.outdoor_sky_fog
+		TownAtmosphere.light(env, p)
+	else:
+		env.ambient_light_color = p.ambient_color
+		env.ambient_light_energy = p.ambient_energy
+		env.volumetric_fog_emission = p.volumetric_fog_emission
+		env.volumetric_fog_anisotropy = p.volumetric_fog_anisotropy
+		env.fog_light_color = p.distance_fog_color
+		env.fog_density = p.distance_fog_density
 	var exposure := (p.outdoor_exposure_high if high else p.outdoor_exposure_low) if outdoor \
 		else (p.exposure_high if high else p.exposure_low)
 	env.tonemap_exposure = exposure * brightness
@@ -714,6 +761,9 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 	var key: DirectionalLight3D = main.moon
 	if key:
 		key.light_color = p.key_color
+		if outdoor:
+			var moonlight := 0.39 * TownAtmosphere.darkness(p)
+			key.light_color = p.key_color.lerp(Color(0.65, 0.78, 1.0), moonlight)
 		key.light_energy = p.outdoor_key_energy if outdoor else p.key_energy
 		key.light_angular_distance = p.key_angular_distance
 		key.shadow_enabled = p.key_shadows
@@ -773,31 +823,26 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 		hud.text += "   F2 time   F4 world   F6 free cam"
 
 
-## How far the sun's shadows reach out in the town by day, High and Low.
-## The moon's are kept to 26 m, which is right for the house and for the town
-## at night, where the fog and the dark end them sooner. In daylight the cut
-## showed: every house, pole and tree past a few lots stood in full sun, and
-## their shadows slid in as the player walked up the street.
-const SUN_SHADOW_REACH := {"high": 110.0, "low": 60.0}
-const SUN_SHADOW_OPACITY_HIGH := 0.68
-
-
+## Preserve close shadows in bad weather by using less of the map on
+## distant buildings hidden in mist. The house keeps its original key.
 func _sun_shadow(key: DirectionalLight3D, p: LightingPreset, high: bool) -> void:
-	var sun := outdoor and _sunlit(p)
-	key.directional_shadow_max_distance = SUN_SHADOW_REACH["high" if high else "low"] if sun else _model_shadow.x
-	# The far splits are what reach that far; blending hides the step between them
-	# that showed as a line across the road (High only: it costs a little).
-	key.directional_shadow_blend_splits = sun and high
-	key.directional_shadow_fade_start = 0.75 if sun else 0.8
-	# A sun on a clear day draws a crisper edge than the moon through cloud.
-	key.shadow_blur = (1.0 if p.sky_sun_disc > 0.5 else 1.4) if sun else _model_shadow.y
-	# On High the sun reaches 110 m, and the hospital across from 14 Ashgrove
-	# (17 Ashgrove, two storeys and 22 m long) laid a block of near-black over
-	# the house and the street. The sky's light gets into a real shadow that
-	# size: it stays, drawn lighter, and its edge a little softer.
-	key.shadow_opacity = SUN_SHADOW_OPACITY_HIGH if sun and high else 1.0
-	if sun and high:
-		key.shadow_blur *= 1.35
+	if not outdoor:
+		key.directional_shadow_max_distance = _model_shadow.x
+		key.shadow_blur = _model_shadow.y
+		return
+	var night := TownAtmosphere.darkness(p)
+	var obscured := maxf(night, TownAtmosphere.mist(p))
+	var reach := 110.0 if high else 60.0
+	key.directional_shadow_max_distance = lerpf(reach, 32.0, obscured)
+	key.directional_shadow_blend_splits = high
+	key.directional_shadow_fade_start = lerpf(0.75, 0.86, obscured)
+	key.shadow_normal_bias = 0.97
+	key.shadow_blur = lerpf(1.66, 1.21, p.sky_sun_disc)
+	# A veiled moon gives the water a much weaker direct highlight.
+	# Keep the street lamp reflections and the coverage of walls intact.
+	key.light_specular = lerpf(1.0, 0.58, TownAtmosphere.mist(p))
+	# On Forward+ some indirect sky reaches the street under long shadows.
+	key.shadow_opacity = lerpf(0.81, 0.97, night) if high else 1.0
 
 
 func _capture_base() -> void:

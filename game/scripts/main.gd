@@ -543,8 +543,12 @@ func set_quality(wanted: String) -> void:
 	env.sdfgi_energy = 1.0
 	env.ssr_enabled = high
 	env.ssao_enabled = true            # kept on Low: it is what seats objects on surfaces
-	env.ssao_radius = 1.2
-	env.ssao_intensity = 1.6
+	# Short contacts seat objects on the floor. Leave large-scale shade
+	# to GI so that a diffuse corner does not get darkened twice.
+	env.ssao_radius = 0.82 if high else 1.2
+	env.ssao_intensity = 1.46 if high else 1.6
+	env.ssao_detail = 0.68 if high else 0.5
+	env.ssao_light_affect = 0.14 if high else 0.0
 	env.ssil_enabled = high
 	env.glow_enabled = true
 	# Low keeps a little distance fog so the rooms do not go flat.
@@ -557,7 +561,7 @@ func set_quality(wanted: String) -> void:
 
 	var viewport := get_viewport()
 	GraphicsQuality.configure_view(viewport, level, edges, get_tree().has_group("outdoor_world"))
-	viewport.positional_shadow_atlas_size = 4096 if high else 2048
+	viewport.positional_shadow_atlas_size = 4096 if detailed else 2048
 	# Slots for the shadows of lamps, bulbs and tubes. The mill's every light casts
 	# shadows (so none shines through a wall), some forty in the wing alone: the
 	# default 85 slots ran out and lights lost half their shadow, leaving half a
@@ -566,7 +570,8 @@ func set_quality(wanted: String) -> void:
 	viewport.positional_shadow_atlas_quad_1 = Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_16
 	viewport.positional_shadow_atlas_quad_2 = Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_64
 	viewport.positional_shadow_atlas_quad_3 = Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_64
-	RenderingServer.directional_shadow_atlas_set_size(8192 if ultra else (4096 if high else 2048), true)
+	var atlas := 8192 if ultra else (4096 if detailed else 2048)
+	RenderingServer.directional_shadow_atlas_set_size(atlas, true)
 	if moon:
 		moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if high \
 			else DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -711,9 +716,36 @@ func _take_screenshots(args: PackedStringArray) -> void:
 
 ## `-- --selftest`: walk the player up the stairs and open the front door,
 ## with no rendering needed. Prints what happened and quits.
+func _test_porch() -> void:
+	var looks := get_node("LightingPresets") as LightingPresets
+	var lawn := house.get_node("yard_ground").get_active_material(0) as ShaderMaterial
+	var road := house.get_node("street_road").material_override as ShaderMaterial
+	var path := house.get_node("yard_paths").material_override as ShaderMaterial
+	var saved := looks.look_id()
+	var fixture := house.get_node("porch_light") as MeshInstance3D
+	var lamp := house.get_node("light_porch") as OmniLight3D
+	var off := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var passes := fixture.cast_shadow == off and lamp.shadow_enabled
+	var ok := lawn != null and road != null and path != null
+	for id in ["1000_clear", "0300_foggy"]:
+		looks.set_preset(id, false)
+		var wet := WetPaving.moisture(looks.preset())
+		passes = passes and lamp.visible == looks.preset().porch_lights_on
+		passes = passes and (lamp.light_energy > 0.0) == lamp.visible
+		ok = ok and not lawn.get_shader_parameter("painted")
+		ok = ok and is_equal_approx(lawn.get_shader_parameter("wetness"), wet)
+		ok = ok and is_equal_approx(road.get_shader_parameter("moisture"), wet)
+		ok = ok and is_equal_approx(path.get_shader_parameter("moisture"), wet)
+	looks.set_preset(saved, false)
+	print("TEST porch ground follows the weather: ", "PASS" if ok else "FAIL")
+	print("TEST porch lamp clears its shade and follows the clock: ", "PASS" if passes else "FAIL")
+
+
 func _self_test() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+	if house.has_node("yard_ground"):
+		_test_porch()
 	var front: Node3D = null
 	for door in _doors:
 		if String(door.name) == "door_front":
