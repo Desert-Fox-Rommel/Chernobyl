@@ -137,6 +137,8 @@ func _drop(kind: String, from: Vector3, district := false) -> void:
 	body.max_contacts_reported = 1
 	body.linear_damp = 0.25
 	body.angular_damp = ROLL_DAMP.get(kind, 0.6)
+	if kind == "cone":
+		body.set_meta("shin", 0.1)                          # wide at the foot, but it is the shin that knocks it over (player.gd)
 	if body.mass < LIGHT:
 		body.set_meta("light", true)
 		var main := get_tree().current_scene
@@ -188,8 +190,13 @@ func _shape(kind: String) -> Shape3D:
 		return _shapes[kind]
 	var s: Shape3D
 	match kind:
-		"cone":
-			var c := CylinderShape3D.new(); c.radius = 0.16; c.height = 0.7; s = c
+		"cone":                                            # its square foot: over it goes, but it does not roll off
+			var c := ConvexPolygonShape3D.new()
+			var pts := PackedVector3Array()
+			for at: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				pts.append_array([Vector3(at.x * 0.2, -0.35, at.y * 0.2), Vector3(at.x * 0.2, -0.32, at.y * 0.2), Vector3(at.x * 0.025, 0.35, at.y * 0.025)])
+			c.points = pts
+			s = c
 		"bucket":
 			var c := CylinderShape3D.new(); c.radius = 0.15; c.height = 0.3; s = c
 		"crate":

@@ -333,7 +333,10 @@ func _push_props(moving: Vector3) -> void:
 		var dir := -hit.get_normal()
 		dir.y = maxf(dir.y, 0.0) * 0.3
 		var share := PUSH_SHARE * clampf(30.0 / maxf(body.mass, 1.0), 0.15, 1.0)
-		body.apply_impulse(dir.normalized() * speed * share * body.mass, hit.get_position() - body.global_position)
+		var at := hit.get_position() - body.global_position
+		if body.has_meta("shin") and body.global_basis.y.y > 0.7:
+			at.y = body.get_meta("shin")
+		body.apply_impulse(dir.normalized() * speed * share * body.mass, at)
 
 
 ## Light props (cans, bottles, buckets, boxes) are not collided with at all
