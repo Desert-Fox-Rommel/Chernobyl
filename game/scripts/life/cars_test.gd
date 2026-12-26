@@ -103,6 +103,14 @@ static func _standing(traffic: StreetTraffic) -> void:
 				bad[other.name] = "touches"
 		say(bad.is_empty(), "the %s at %.0f, %.0f stands on its wheels with room round it %s" % [car.kind, car.position.x, car.position.z, bad if bad else ""])
 	say(kinds.size() == 8, "%d kinds of car: %s" % [kinds.size(), " ".join(kinds.keys())])
+	# the map of what the sky sees was read while the town loaded: the rain has to stop at their roofs, and nowhere else
+	var sky := Climate.current.heights
+	var dry := []
+	for car: StreetCar in traffic.parked:
+		var middle := car.global_transform * Vector3(0, 0, (car.front - car.back) / 2.0)
+		if sky.at(middle.x, middle.z) < car.position.y + 0.9:
+			dry.append(car.kind)
+	say(dry.is_empty() and sky.at(-0.2, 3.4) < 0.0, "rain and snow lie on the roofs of the parked cars, and on the lawn of 14 %s" % [dry if dry else ""])
 
 
 # --- The player's own ---------------------------------------------------------------------------

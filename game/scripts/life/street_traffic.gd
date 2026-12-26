@@ -259,16 +259,18 @@ func _line_up() -> void:
 
 func _put_down(car: StreetCar, data: Dictionary) -> void:
 	car.setup(data["kind"], data["paint"], data["plate"], "", "m", data["dirt"], data.get("option", ""), data.get("rust", 0.0))
-	add_child(car)
-	car.add_to_group("street_cars")
-	if car.locked:
-		car.add_to_group(Usable.GROUP)
 	var at: Vector3 = data["at"]
 	var turn := Basis(Vector3.UP, deg_to_rad(at.z))
 	# the place given is the middle of the car, not its axle
 	var middle := Vector3(at.x, 0.0, at.y) - turn * Vector3(0, 0, (car.front - car.back) / 2.0)
 	middle.y = _ground(at.x, at.y)
+	# before it comes into the world: only the first place holds for the physics at once, and
+	# the weather looks for roofs before the next one would (climate/sky_heights.gd)
 	car.transform = Transform3D(turn, middle)
+	add_child(car)
+	car.add_to_group("street_cars")
+	if car.locked:
+		car.add_to_group(Usable.GROUP)
 	car.reset_physics_interpolation()
 
 
