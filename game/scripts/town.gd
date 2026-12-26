@@ -422,7 +422,7 @@ func _process(delta: float) -> void:
 		if _shadow_timer <= 0.0:
 			_shadow_timer = 0.5
 			_update_shadows(main)
-			_update_mill(main)
+			_update_mill(main.get("world_env"))
 		_update_halos()
 		_update_indoor_fog(main, delta)
 	if _life:
@@ -549,11 +549,15 @@ func _update_halos() -> void:
 ## leaves a faint shape of it by itself. Low's distance fog would erase it, so
 ## in thick fog on Low it is drawn unshaded and unfogged, a little darker than
 ## the fog: a silhouette. In thin fog (Clear Day) it is drawn as the building it is.
-func _update_mill(main: Node) -> void:
+func _update_mill(world_env: WorldEnvironment) -> void:
+	# A build step can yield to _process before Main installs the sky.
+	# Keep the mesh untouched until a lighting preset can drive its fog.
+	if not world_env or not world_env.environment:
+		return
 	var mill := get_node_or_null("Town/backdrop_mill") as MeshInstance3D
 	if not mill:
 		return
-	var env: Environment = main.world_env.environment
+	var env := world_env.environment
 	var camera := get_viewport().get_camera_3d()
 	if not _advanced_quality and env.fog_density > 0.02 and camera and camera.global_position.z < 103.0:
 		if not _mill_shape:

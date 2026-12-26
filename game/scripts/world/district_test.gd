@@ -75,6 +75,7 @@ func _district() -> void:
 	player.set_first_person(false)
 	var falls := int(player.get("falls"))
 	_check_street()
+	_check_mill_startup()
 	_check_weather()
 	_check_reflections()
 	_check_photo_selection()
@@ -180,6 +181,25 @@ func _check_photo_selection() -> void:
 	var absent := "res://no_matching_file.png"
 	selected = selected and UserPhotos.surface_path(absent) == absent
 	_result("mill photos match the selected library and keep their relief", selected)
+
+
+func _check_mill_startup() -> void:
+	# Exercise both incomplete loading states without changing the live sky.
+	var mill := town.get_node("Town/backdrop_mill") as MeshInstance3D
+	var saved := mill.material_override
+	var marker := StandardMaterial3D.new()
+	mill.material_override = marker
+	var sky := WorldEnvironment.new()
+	town.call("_update_mill", null)
+	town.call("_update_mill", sky)
+	var kept := mill.material_override == marker
+	sky.environment = Environment.new()
+	sky.environment.fog_density = 0.0
+	town.call("_update_mill", sky)
+	var cleared := mill.material_override == null
+	mill.material_override = saved
+	sky.free()
+	_result("mill waits for the sky and clears its fog override in daylight", kept and cleared)
 
 
 func _check_reflections() -> void:

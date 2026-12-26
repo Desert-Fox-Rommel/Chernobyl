@@ -4,7 +4,9 @@
 
 The review starts from `aa21e34`. The same 16 cameras cover the street,
 a porch, the market and the mill at 03:00 Foggy, 06:00 Normal, 10:00 Clear
-and 17:00 Clear. The earlier Bigger World survey starts below.
+and 17:00 Clear. See the [paired images, measurements and remaining
+hardware checks](CHANGELOG_VISUAL_REMASTER.md). The earlier Bigger World
+survey starts below.
 
 | What the camera showed | Change |
 | --- | --- |
@@ -29,6 +31,7 @@ and 17:00 Clear. The earlier Bigger World survey starts below.
 | From the actual shoulder camera at night the coat was almost black on the front steps. Toggling the 14 Ashgrove porch lamp made no difference. Its emitter sat inside a shell that cast a shadow in every direction. | [HouseLights](../game/scripts/house_lights.gd) restores the [Blender fixture’s](../projects/01-house-interior/hb/exterior.py) shadow exclusion on the small metal and frosted-glass housing. The original light stays in place at the same power. Walls, railings and the player still cast shadows. |
 | On a clear day the edge of the standalone lawn cut straight into empty sky. | The [house sky](TIME_WEATHER.md#indoors-and-outdoors) continues the grass into a distant meadow and bare woodland. This is a background for the house preview. The playable town keeps its own terrain. |
 | Under the portrait key light the worker’s cheek and the bridge of his nose shone like hard plastic. The stubble broke up into bright specks in profile. | The [worker materials](../game/scripts/character_look.gd) soften the pore normals, keep skin reflectance near 2.8% at normal incidence and reserve the small, sharp highlight for the eyes. [Blender](../projects/03-character/worker_preview.py) uses the same tint and relief. |
+| A test of the branch alongside the latest town code caught a frame where the mill tried to read the fog before the game had created its environment. | [Town lighting](../game/scripts/town.gd) leaves the distant mill alone until the environment is ready. The [district check](../game/scripts/world/district_test.gd) exercises both incomplete states and verifies that clear air removes the override. |
 
 ## Bigger World survey
 
