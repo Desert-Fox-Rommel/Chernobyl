@@ -11,11 +11,11 @@ extends RefCounted
 ## shade   brightness of the light that comes from the whole sky, by day and by night
 ## lamps   how far the lamps come on in daytime because it is dark
 const KINDS := {
-	"windy": {"label": "Windy", "mix": 0.45, "fog": 0.03, "sun": Vector2(0.42, 0.42), "sky": Vector2(0.96, 0.84), "shade": Vector2(1.08, 0.96), "lamps": 0.0, "colour": 0.90, "tint": Color(0.98, 1.0, 1.03)},
-	"drizzle": {"label": "Drizzle", "mix": 0.7, "fog": 0.26, "sun": Vector2(0.09, 0.24), "sky": Vector2(1.02, 0.76), "shade": Vector2(1.25, 0.92), "lamps": 0.0, "colour": 0.86, "tint": Color(0.98, 1.0, 1.02)},
-	"rain": {"label": "Rain", "mix": 0.75, "fog": 0.27, "sun": Vector2(0.05, 0.17), "sky": Vector2(0.86, 0.56), "shade": Vector2(1.18, 0.82), "lamps": 0.25, "colour": 0.84, "tint": Color(0.96, 1.0, 1.05)},
-	"storm": {"label": "Storm", "mix": 0.8, "fog": 0.33, "sun": Vector2(0.03, 0.09), "sky": Vector2(0.52, 0.30), "shade": Vector2(0.86, 0.60), "lamps": 0.75, "colour": 0.80, "tint": Color(0.93, 1.0, 1.02)},
-	"snow": {"label": "Snow", "mix": 0.8, "fog": 0.30, "sun": Vector2(0.10, 0.30), "sky": Vector2(1.30, 1.12), "shade": Vector2(1.38, 1.08), "lamps": 0.15, "colour": 0.84, "tint": Color(0.98, 1.0, 1.04)},
+	"windy": {"label": "Windy", "mix": 0.45, "fog": 0.03, "sun": Vector2(0.42, 0.42), "sky": Vector2(0.96, 0.84), "shade": Vector2(1.30, 0.96), "lamps": 0.0, "colour": 0.90, "tint": Color(0.98, 1.0, 1.03)},
+	"drizzle": {"label": "Drizzle", "mix": 0.7, "fog": 0.26, "sun": Vector2(0.09, 0.24), "sky": Vector2(1.02, 0.76), "shade": Vector2(1.72, 0.92), "lamps": 0.0, "colour": 0.86, "tint": Color(0.98, 1.0, 1.02)},
+	"rain": {"label": "Rain", "mix": 0.75, "fog": 0.27, "sun": Vector2(0.05, 0.17), "sky": Vector2(0.86, 0.56), "shade": Vector2(1.66, 0.82), "lamps": 0.25, "colour": 0.84, "tint": Color(0.96, 1.0, 1.05)},
+	"storm": {"label": "Storm", "mix": 0.8, "fog": 0.33, "sun": Vector2(0.03, 0.09), "sky": Vector2(0.52, 0.30), "shade": Vector2(1.20, 0.60), "lamps": 0.75, "colour": 0.80, "tint": Color(0.93, 1.0, 1.02)},
+	"snow": {"label": "Snow", "mix": 0.8, "fog": 0.30, "sun": Vector2(0.10, 0.30), "sky": Vector2(1.30, 1.12), "shade": Vector2(1.70, 1.08), "lamps": 0.15, "colour": 0.84, "tint": Color(0.98, 1.0, 1.04)},
 }
 
 

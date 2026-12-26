@@ -340,7 +340,7 @@ func _show(cam: Camera3D, delta: float) -> void:
 		_quality = main.quality
 		falling.set_quality(_quality)
 	var p := presets.preset()
-	var sky := p.ambient_color.srgb_to_linear() * p.outdoor_ambient_energy * 0.95
+	var sky := TownAtmosphere.fill(p).srgb_to_linear() * TownAtmosphere.energy(p)
 	var light := Vector3(sky.r, sky.g, sky.b) + Vector3.ONE * lightning.glow * 0.5
 	var at := cam.global_position
 	var covered := maxf(heights.shelter(at), 1.0 if cabin > 0.0 else 0.0)
@@ -354,9 +354,9 @@ func _show(cam: Camera3D, delta: float) -> void:
 	if absf(wet - _wet_shown) > 0.01:
 		_wet_shown = wet
 		_wet_everything()
-	# faster clouds in a stronger wind
+	# faster clouds in a stronger wind (they turn round the sky, the low ones ahead of the high)
 	if presets._town_sky_material and not _still:
-		_clouds += Vector2(wind.x, wind.y) * 0.0036 * (0.6 + strength * strength * 0.9) * delta
+		_clouds += LightingPresets.SKY_WIND * (0.5 + strength * strength * 0.5) * delta
 		presets._town_sky_material.set_shader_parameter("drift", _clouds)
 
 
@@ -422,17 +422,12 @@ func _note(m: Material, seen: Dictionary) -> void:
 	var b := m as BaseMaterial3D
 	if b and WETTABLE.has(b.resource_name):
 		_wettable.append([b, b.roughness, b.albedo_color, b.metallic_specular, WETTABLE[b.resource_name]])
-	elif m is ShaderMaterial and (m as ShaderMaterial).get_shader_parameter("moisture") != null:
-		_wettable.append([m, 0.0, Color.WHITE, 0.0, []])
 
 
 func _wet_everything() -> void:
+	# the roads, lawns, leaves, trees and parked cars have shaders that know how damp they are (WetPaving.moisture)
+	get_tree().call_group("weather_surfaces", "update_paving", presets.preset(), GraphicsQuality.detailed(main.quality))
 	for w: Array in _wettable:
-		if w[0] is ShaderMaterial:
-			# paving that has its own idea of how damp it is (it follows the look): never drier than the rain
-			var m := w[0] as ShaderMaterial
-			m.set_shader_parameter("moisture", lerpf(float(m.get_shader_parameter("moisture")), 1.0, wet))
-			continue
 		var b := w[0] as BaseMaterial3D
 		var how: Array = w[4]
 		b.roughness = float(w[1]) * lerpf(1.0, how[0], wet)

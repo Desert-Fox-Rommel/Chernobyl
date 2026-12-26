@@ -100,6 +100,10 @@ Shaders have the same as global values: `climate_wind`, `climate_drift`,
   how long it lasts and what it can turn into. If its light is new as well, add it
   to `climate_looks.gd`.
 - **A new material that gets wet** goes into `WETTABLE` by its name.
+- **The roads, lawns, leaves, trees and parked cars** have shaders that know how damp
+  they are: `WetPaving.moisture()` works it out from the look and counts the rain in,
+  and `Climate` has it worked out again while the wet comes or goes. A new one of that
+  sort takes its number there, not from `WETTABLE`.
 - **Something new that walks** gets a line in `GAITS` (`snow_tracks.gd`).
 - **Whoever ought to mind thunder** joins the group `Climate.MINDS_THUNDER` and has
   a `thunder(metres, from)`.

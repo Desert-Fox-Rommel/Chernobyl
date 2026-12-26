@@ -12,7 +12,15 @@ const BASE := {
 	"hair": "character_4.png",
 	"boots": "character_7.png",
 }
-const WEAVES := {"canvas": 0.82, "rib": 0.91, "flannel": 0.65, "hide": 0.8, "hardware": 0.16}
+# Match worker_preview.py. Vertex colours carry dye, rubbed hems and shadow.
+const WEAVES := {
+	"canvas": ["duck", 0.74],
+	"denim": ["selvedge", 0.8],
+	"rib": ["fisherman", 0.85],
+	"flannel": ["buffalo", 0.47],
+	"hide": ["buckskin", 0.88],
+	"hardware": ["enamel", 0.28],
+}
 
 
 static func apply(model: Node, flat := false) -> int:
@@ -43,22 +51,27 @@ static func _finish(m: StandardMaterial3D, kind: String, flat: bool) -> bool:
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
 	if flat:
 		return kind in BASE
+	# Use one white point for the skin and eye whites. Keep the
+	# cheek response broad and reserve the crisp highlight for the eye.
+	if kind in ["skin", "eyes"]:
+		m.albedo_color = Color("e1e5ec")
 	match kind:
 		"skin":
 			_tex(m, "albedo_texture", "skin_face.png")
-			_maps(m, "skin_nor.jpg", "skin_rough.jpg", 1.0)
-			m.roughness = 0.85
+			_maps(m, "skin_nor.jpg", "skin_rough.jpg", 0.50)
+			m.roughness = 0.97
+			m.metallic_specular = 0.35
 			m.subsurf_scatter_enabled = GraphicsQuality.forward_plus()
 			m.subsurf_scatter_strength = 0.35
 			m.subsurf_scatter_skin_mode = true
 			m.rim_enabled = true
-			m.rim = 0.12
+			m.rim = 0.045
 			m.rim_tint = 0.6
 		"eyes":
 			m.roughness = 0.08
-			m.metallic_specular = 0.6
+			m.metallic_specular = 0.40
 			m.clearcoat_enabled = true
-			m.clearcoat = 1.0
+			m.clearcoat = 0.65
 			m.clearcoat_roughness = 0.03
 		"lashes":
 			m.roughness = 0.7
@@ -76,21 +89,16 @@ static func _finish(m: StandardMaterial3D, kind: String, flat: bool) -> bool:
 
 
 static func _weave(m: StandardMaterial3D, kind: String, flat: bool) -> bool:
-	var name := "workwear/" + ("hide" if kind == "hardware" else kind)
+	var weave: Array = WEAVES[kind]
 	m.vertex_color_use_as_albedo = true
 	m.vertex_color_is_srgb = true
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	if not _tex(m, "albedo_texture", name + ".png"):
-		return false
 	if flat:
-		return true
-	_maps(m, name + "_normal.png", "", WEAVES[kind])
-	m.roughness_texture = m.albedo_texture
-	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_ALPHA
-	m.roughness = 1.0
+		m.albedo_texture = load(SurfacePlates.DIRECTORY + weave[0] + ".png")
+		return m.albedo_texture != null
+	SurfacePlates.bind_maps(m, weave[0], weave[1])
+	m.ao_light_affect = 0.17
 	if kind == "hardware":
 		m.metallic = 0.77
-		m.roughness = 0.73
 	elif kind == "rib":
 		m.rim_enabled = true
 		m.rim = 0.14

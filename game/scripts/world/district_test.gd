@@ -75,6 +75,10 @@ func _district() -> void:
 	player.set_first_person(false)
 	var falls := int(player.get("falls"))
 	_check_street()
+	_check_mill_startup()
+	_check_weather()
+	_check_reflections()
+	_check_photo_selection()
 	_check_crowns()
 	await _route(
 		"streets, market, school, glasshouse and open garage", Vector3(-23, -0.51, 14.15), WEST
@@ -115,6 +119,11 @@ func _check_street() -> void:
 		var t := Vector3(tangents[i], tangents[i + 1], tangents[i + 2])
 		valid = valid and t.is_finite() and t.is_normalized()
 	_result("sealed repairs on all five road cuts", centres == 5 and valid)
+	var paving := patches.get_active_material(0) as ShaderMaterial
+	var ready := paving != null
+	for uniform in ["aggregate", "water", "relief", "response"]:
+		ready = ready and paving.get_shader_parameter(uniform) is Texture2D
+	_result("repair cut has stone, water, normal and packed surface maps", ready)
 	if UserPhotos.enabled():
 		var water := UserPhotos.small(UserPhotos.PUDDLE)
 		var shared := false
@@ -148,6 +157,112 @@ func _check_street() -> void:
 					reached += 1
 					break
 		_result("ground mist extends over five new outdoor areas", reached == 5)
+
+
+func _check_photo_selection() -> void:
+	var selected := true
+	for key in ["floor", "tile", "varnish", "shutter", "plaster", "brick"]:
+		var m := MillKit.material(key) as ORMMaterial3D
+		var file: String = MillKit.SETS[key][0]
+		var name := file.get_file()
+		var path := MillKit.TEX + file
+		if UserPhotos.enabled():
+			path = UserPhotos.USER + UserPhotos.REPLACE.get(name, name)
+		selected = selected and m.albedo_texture.resource_path == path
+		selected = selected and m.normal_texture != null
+	var sheet := MillKit.material(MillWing.PILLOW_KEY) as StandardMaterial3D
+	var cover := MillKit.material(MillWing.BLANKET_KEY) as StandardMaterial3D
+	var screen := MillKit.material("privacy") as ORMMaterial3D
+	var cotton := sheet.normal_scale < cover.normal_scale
+	cotton = cotton and sheet.albedo_texture == cover.albedo_texture
+	cotton = cotton and cover.albedo_texture != screen.albedo_texture
+	var gathered := screen.albedo_texture.resource_path.get_file() == "curtain_hospital.png"
+	_result("curtain folds stay off the bedding", cotton and gathered == UserPhotos.enabled())
+	var absent := "res://no_matching_file.png"
+	selected = selected and UserPhotos.surface_path(absent) == absent
+	_result("mill photos match the selected library and keep their relief", selected)
+
+
+func _check_mill_startup() -> void:
+	# Exercise both incomplete loading states without changing the live sky.
+	var mill := town.get_node("Town/backdrop_mill") as MeshInstance3D
+	var saved := mill.material_override
+	var marker := StandardMaterial3D.new()
+	mill.material_override = marker
+	var sky := WorldEnvironment.new()
+	town.call("_update_mill", null)
+	town.call("_update_mill", sky)
+	var kept := mill.material_override == marker
+	sky.environment = Environment.new()
+	sky.environment.fog_density = 0.0
+	town.call("_update_mill", sky)
+	var cleared := mill.material_override == null
+	mill.material_override = saved
+	sky.free()
+	_result("mill waits for the sky and clears its fog override in daylight", kept and cleared)
+
+
+func _check_reflections() -> void:
+	var sample := WetPaving.new()
+	var road := sample.surface("road")
+	var kerb := sample.surface("sidewalk")
+	var gl := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	sample.weather(1.0, true)
+	var pass_one := road.next_pass as ShaderMaterial
+	var ok := (pass_one != null) == gl and kerb.next_pass == null
+	if pass_one:
+		var mask := road.get_shader_parameter("water") as Texture2D
+		ok = ok and mask != null and pass_one.get_shader_parameter("water") == mask
+	sample.weather(1.0, false)
+	ok = ok and road.next_pass == null
+	sample.weather(0.49, true)
+	ok = ok and road.next_pass == null
+	sample.weather(0.97, true)
+	_result("wet road reuses one GL pass on detailed tiers", ok and road.next_pass == pass_one)
+
+
+func _check_weather() -> void:
+	var detail := town.get_node("WorldPass/CarTreeDetail") as CarTreeDetail
+	var looks := town.get_parent().get_node("LightingPresets") as LightingPresets
+	var patch := town.get_node("Town/road_patches") as MeshInstance3D
+	var road := patch.get_active_material(0) as ShaderMaterial
+	var yards := town.get("_yards") as YardSurfaces
+	var plots := yards._lawns.size() >= 3 and yards._materials.has("leaves")
+	var cards := yards._materials.get("leaf_card") as StandardMaterial3D
+	plots = plots and cards != null and cards.uv1_scale == Vector3(0.5, 0.5, 1)
+	plots = plots and cards.backlight_enabled
+	var lawn_filter := BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	plots = plots and cards.texture_filter == lawn_filter
+	for turf in yards._lawns:
+		for slot in ["grass_arm", "grass_normal", "dirt_arm", "dirt_normal", "leaf_normal", "water"]:
+			plots = plots and turf.get_shader_parameter(slot) is Texture2D
+	var saved := looks.look_id()
+	var previous := 0.0
+	var synced := road != null
+	var maps := true
+	var names := {}
+	for look in ["1000_clear", "0300_foggy"]:
+		looks.set_preset(look, false)
+		var wetness := WetPaving.moisture(looks.preset())
+		synced = synced and wetness > previous
+		synced = synced and is_equal_approx(road.get_shader_parameter("moisture"), wetness)
+		for plant in yards._wet:
+			plots = plots and is_equal_approx(plant.get_shader_parameter("wetness"), wetness)
+		for surface in detail._exposed:
+			var file := surface.shader.resource_path.get_file().get_basename()
+			names[file] = true
+			synced = synced and is_equal_approx(surface.get_shader_parameter("wetness"), wetness)
+			if file in ["bark", "car_tyre"]:
+				var prefix := "bark" if file == "bark" else "tyre"
+				for suffix in ["_nrm", "_orm"]:
+					maps = maps and surface.get_shader_parameter(prefix + suffix) is Texture2D
+			if file in ["car_paint", "car_glass"]:
+				maps = maps and surface.get_shader_parameter("drops_tex") is Texture2D
+		previous = wetness
+	looks.set_preset(saved, false)
+	_result("tree, leaf, car and street wetness follow both presets", synced and names.size() == 6)
+	_result("lawns, banks and leaf cutouts share relief and follow the rain", plots)
+	_result("bark and rubber relief, cavities and rain normals are resident", maps)
 
 
 func _check_crowns() -> void:

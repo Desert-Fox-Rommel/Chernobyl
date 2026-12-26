@@ -2,7 +2,7 @@
 
 a game. it's a town. go walk around.
 
-![town at night](game/screenshots/town/front_door_night_high.png)
+![Porch light reflecting in the wet street at 14 Ashgrove, Compatibility Ultra](docs/visual-remaster/ashgrove-night.jpg)
 
 ## get it
 
@@ -28,7 +28,8 @@ The red car at the gate is yours. **E** gets in, WASD drives, **V** changes
 the view. **F5** changes the weather.
 
 [Walking map](docs/bigger-world/walk.svg) · [Controls](game/README.md) ·
-[Bigger World changes and screenshots](docs/CHANGELOG_BIGGER_WORLD.md)
+[Bigger World changes and screenshots](docs/CHANGELOG_BIGGER_WORLD.md) ·
+[Visual remaster and performance](docs/CHANGELOG_VISUAL_REMASTER.md)
 
 ## update it
 

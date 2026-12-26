@@ -93,9 +93,16 @@ static func _storm(c: Climate) -> void:
 	if road:
 		var m := road[0] as BaseMaterial3D
 		say(m.roughness < float(road[1]) * 0.6 and m.albedo_color.v < (road[2] as Color).v * 0.8, "the pavement is dark and shines")
+	# the road's own shader (world/wet_paving.gd) under a sunny sky, first with the rain still on it, then dry
+	var tar := (c.get_tree().get_first_node_in_group("outdoor_world").get("_paving") as WetPaving).surface("road")
 	c.choose("clear", true, false)
+	c.presets._show_target()
+	c._wet_everything()
+	say(float(tar.get_shader_parameter("moisture")) > 0.99, "the sun comes out on a wet road")
 	_pass_time(c, 200.0)
 	c._wet_everything()
+	var left: float = tar.get_shader_parameter("moisture")
+	say(left < 0.8 and is_equal_approx(left, WetPaving.moisture(c.presets.preset())), "and it dries to the damp of the season (%.2f)" % left)
 	say(c.rain == 0.0 and c.wet == 0.0 and c.falling.flow == 0.0, "it dries: rain %.2f, wet %.2f" % [c.rain, c.wet])
 	if road:
 		var m := road[0] as BaseMaterial3D

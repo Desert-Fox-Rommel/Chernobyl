@@ -6,8 +6,8 @@ extends Node
 ##
 ## - **Post-processing** (post_fx.gdshader): fine film grain that sits in the
 ##   shadows, a soft vignette, a cool-shadow / warm-light split tone and a
-##   gentle contrast curve; on High also a trace of chromatic aberration at
-##   the edges of the frame.
+##   gentle shoulder. The detailed presets restore low-contrast texture
+##   and soften jagged GL silhouettes without touching the menus.
 ## - **The flashlight** gets a real beam pattern: a hot centre, a darker band,
 ##   the bright ring of the reflector, a dim spill, and a lens that has not
 ##   been cleaned (light_projector).
@@ -39,6 +39,9 @@ const ROOMS := {
 ## Ceiling corners for cobwebs: room, which corner (x sign, z sign).
 const WEBS := [["hall", -1, -1], ["hall", 1, 1], ["living", 1, -1], ["living", 1, 1], ["kitchen", 1, -1],
 	["kitchen", -1, -1], ["landing", -1, 1], ["bedroom", 1, -1], ["bathroom", 1, 1], ["bathroom", -1, -1]]
+## Spare bit between the residences and the actor. Keep the screen
+## pass out of the seven room reflections, including the porch.
+const CONTACT_LAYER := 1 << 18
 const HOUSE := Rect2(-0.5, -8.5, 8.8, 9.0)
 const MILL := Rect2(-44.0, 138.3, 82.0, 45.0)
 
@@ -53,6 +56,7 @@ var breath: GPUParticles3D
 
 var _quality := ""
 var _post_mat: ShaderMaterial
+var _contact: MeshInstance3D
 var _mist_mat: ShaderMaterial
 var _tv_mat: ShaderMaterial
 var _tv_light: Light3D
@@ -71,6 +75,7 @@ static func attach(main_node: Node) -> GraphicsExtras:
 
 
 func _ready() -> void:
+	_room_reflections()
 	_make_post()
 	_attributes = CameraAttributesPractical.new()
 	_cookie = _flashlight_cookie()
@@ -93,6 +98,21 @@ func _house() -> Node3D:
 	return null
 
 
+## The house is built first, then the smaller items on counters and shelves.
+## Include both in the one-time captures. A room can light the player without
+## baking them into the glass or reflecting the kitchen across a street batch.
+func _room_reflections() -> void:
+	var home := _house()
+	if not home:
+		return
+	for piece: GeometryInstance3D in home.find_children("*", "GeometryInstance3D", true, false):
+		piece.layers |= HouseLights.HOME_LAYER
+	for probe in home.get_parent().get_children():
+		if probe is ReflectionProbe:
+			probe.cull_mask = HouseLights.HOME_LAYER
+			probe.reflection_mask = HouseLights.HOME_LAYER | HouseLights.ACTOR_LAYER
+
+
 # --- Post-processing ---------------------------------------------------------------------
 
 func _make_post() -> void:
@@ -107,9 +127,32 @@ func _make_post() -> void:
 	post.material = _post_mat
 	layer.add_child(post)
 	post.visible = not "--no-post" in OS.get_cmdline_user_args()
-	if "--no-grain" in OS.get_cmdline_user_args():    # comparison captures: no grain or fringes
+	if post.visible and RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		_make_contact_shade()
+	if "--no-grain" in OS.get_cmdline_user_args():    # comparison captures without grain
 		_post_mat.set_shader_parameter("grain", 0.0)
-		_post_mat.set_shader_parameter("aberration", 0.0)
+
+
+## Draw over opaque geometry only. Keep the quad out of shadow maps,
+## scene lighting and reflections. The vertex shader places it in clip
+## space so switching to the free camera needs no transform update.
+func _make_contact_shade() -> void:
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2.0, 2.0)
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://scripts/graphics/contact_shade.gdshader")
+	mat.render_priority = -120
+	_contact = MeshInstance3D.new()
+	_contact.name = "ContactShade"
+	_contact.mesh = quad
+	_contact.material_override = mat
+	_contact.layers = CONTACT_LAYER
+	_contact.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_contact.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	_contact.ignore_occlusion_culling = true
+	_contact.extra_cull_margin = 16384.0
+	_contact.visible = false
+	add_child(_contact)
 
 
 # --- The flashlight ----------------------------------------------------------------------------
@@ -558,7 +601,10 @@ func _apply_quality(q: String) -> void:
 	_quality = q
 	var high := GraphicsQuality.advanced(q)
 	var detailed := GraphicsQuality.detailed(q)
-	_post_mat.set_shader_parameter("high", detailed)
+	if _contact:
+		_contact.visible = detailed
+	_post_mat.set_shader_parameter("detailed", detailed)
+	_post_mat.set_shader_parameter("filter_edges", detailed and not GraphicsQuality.forward_plus())
 	for v in mist:
 		v.visible = high
 	var filtering := Viewport.ANISOTROPY_8X if q == "medium" else Viewport.ANISOTROPY_4X
@@ -568,8 +614,13 @@ func _apply_quality(q: String) -> void:
 	if high:
 		var fog_size := 128 if q == "ultra" else 96
 		RenderingServer.environment_set_volumetric_fog_volume_size(fog_size, fog_size)
-		RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_HIGH, true, 0.5, 2, 50.0, 300.0)
-		RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_HIGH, true, 0.5, 4, 50.0, 300.0)
+		var half_size := q != "ultra"
+		RenderingServer.environment_set_ssao_quality(
+			RenderingServer.ENV_SSAO_QUALITY_HIGH, half_size, 0.5, 2, 50.0, 300.0
+		)
+		RenderingServer.environment_set_ssil_quality(
+			RenderingServer.ENV_SSIL_QUALITY_HIGH, half_size, 0.5, 4, 50.0, 300.0
+		)
 	else:
 		RenderingServer.environment_set_volumetric_fog_volume_size(64, 64)
 		RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_MEDIUM, true, 0.5, 2, 50.0, 300.0)
@@ -627,7 +678,17 @@ func _self_test() -> void:
 	print("TEST gfx: flashlight beam pattern on: %s" % ("PASS" if good else "FAIL"))
 	# Both worlds share the same seven room probes. The renderer reserves
 	# every atlas slot up front, at full cubemap resolution even on Low.
-	var probes := main.find_children("*", "ReflectionProbe", true, false).size()
+	var rooms := main.find_children("*", "ReflectionProbe", true, false)
+	var probes := rooms.size()
+	var gl := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	good = (_contact != null) == (gl and post.visible)
+	for probe: ReflectionProbe in rooms:
+		good = good and probe.cull_mask == HouseLights.HOME_LAYER
+		good = good and probe.reflection_mask == (HouseLights.HOME_LAYER | HouseLights.ACTOR_LAYER)
+		if _contact:
+			good = good and (probe.cull_mask & _contact.layers) == 0
+	ok = ok and good
+	print("TEST gfx: room captures exclude street, player and post: ", "PASS" if good else "FAIL")
 	var slots := int(ProjectSettings.get_setting_with_override(
 		"rendering/reflections/reflection_atlas/reflection_count"
 	))
@@ -649,25 +710,32 @@ func _self_test() -> void:
 	await _wait(3)
 	good = (cam.attributes == _attributes) == forward and env.volumetric_fog_enabled == forward
 	good = good and env.fog_enabled != forward and viewport.use_taa == forward
+	good = good and _post_mat.get_shader_parameter("detailed")
+	good = good and _post_mat.get_shader_parameter("filter_edges") != forward
 	good = good and is_equal_approx(viewport.scaling_3d_scale, 1.0)
 	good = good and viewport.anisotropic_filtering_level == Viewport.ANISOTROPY_16X
 	if forward:
 		good = good and mist.size() == 4 and mist[0].visible
 	else:
 		good = good and viewport.screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED
+	good = good and (_contact == null or _contact.visible)
 	ok = ok and good
 	print("TEST gfx: High uses effects available on the selected renderer: %s" % ("PASS" if good else "FAIL"))
 	main.call("set_quality", "ultra")
 	await _wait(3)
 	good = viewport.msaa_3d == (Viewport.MSAA_4X if forward else Viewport.MSAA_2X)
 	good = good and is_equal_approx(viewport.scaling_3d_scale, 1.0)
+	good = good and (_contact == null or _contact.visible)
 	ok = ok and good
 	print("TEST gfx: Ultra MSAA and native scale: %s" % ("PASS" if good else "FAIL"))
 	main.call("set_quality", "medium")
 	await _wait(3)
 	good = not env.volumetric_fog_enabled and viewport.anisotropic_filtering_level == Viewport.ANISOTROPY_8X
+	good = good and not _post_mat.get_shader_parameter("detailed")
+	good = good and not _post_mat.get_shader_parameter("filter_edges")
 	good = good and is_equal_approx(viewport.scaling_3d_scale, 0.72 if town else 0.86)
 	good = good and viewport.msaa_3d == Viewport.MSAA_DISABLED
+	good = good and (_contact == null or not _contact.visible)
 	ok = ok and good
 	print("TEST gfx: Medium keeps distance fog with 8x filtering: %s" % ("PASS" if good else "FAIL"))
 	main.call("set_quality", "low")
@@ -677,6 +745,7 @@ func _self_test() -> void:
 	good = good and viewport.msaa_3d == Viewport.MSAA_DISABLED
 	if not mist.is_empty():
 		good = good and not mist[0].visible
+	good = good and (_contact == null or not _contact.visible)
 	ok = ok and good
 	print("TEST gfx: Low releases the camera effects and restores 4x filtering: %s" % ("PASS" if good else "FAIL"))
 	print("TEST gfx-selftest passed: ", ok)

@@ -1,6 +1,41 @@
-# Asset credits · Bigger World
+# Asset credits
 
-## Added on this branch
+## Visual remaster
+
+The [finish library](../game/assets/finishes/) contains 22 original colour,
+cloud and coverage images made for Chernobyl with OpenAI image generation.
+Those images are project artwork under the applicable OpenAI terms.
+The standalone house also uses one CC0 panorama.
+
+[Hausdorf Meadow](https://polyhaven.com/a/hausdorf_meadow) by Grzegorz Wronkowski,
+via [Poly Haven](https://polyhaven.com/license), is available under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+The [2K Radiance file](https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/hausdorf_meadow_2k.hdr)
+is stored unchanged as [hausdorf_meadow_2k.hdr](../game/assets/finishes/hausdorf_meadow_2k.hdr)
+at 2048 × 1024. Its checksum matches
+[the provider’s file record](https://api.polyhaven.com/files/hausdorf_meadow).
+The sky shader uses the field and bare trees behind the standalone lot.
+
+| Files | Use |
+| --- | --- |
+| `altocumulus.png`, `stratus.png` | Original 1774 × 887 autumn cloud plates for open sky and overcast, sampled together for the sky and reflections. |
+| `macadam.png`, `aggregate.png`, `rainfall.png` | Asphalt, eroded concrete and the water coverage mask, 1254 × 1254 each. |
+| `sill.png`, `eggshell.png`, `sheathing.png`, `shingle.png` | Nine courses of worn clapboard, chalked trim paint, decking and asphalt shingles. The lap tile uses 1254 × 1014 pixels of the original plate. |
+| `kiln.png`, `enamel.png` | Fired brick in a running bond (1254 × 1150), chipped industrial paint (1254 × 1254). |
+| `oak.png`, `walnut.png`, `rosehip.png`, `pinstripe.png`, `porcelain.png`, `limewash.png` | Rubbed floor finish and veneer, faded printed papers, glazed bath tile and fine plaster. These 1254 × 1254 plates serve the original rooms and the streamed homes. |
+| `duck.png`, `selvedge.png`, `fisherman.png`, `buffalo.png`, `buckskin.png` | Worn cotton duck, denim, rib knit, brushed plaid and leather, 1254 × 1254 each. The game and packed Blender scene use the same originals. Metal fittings reuse `enamel.png`. The ward bedding and upholstered seats share `duck.png`. The privacy screens use the existing `curtain_hospital.png`. |
+| `bark_oak_{n,orm}.png`, `tyre_rubber_{n,orm}.png` | Data maps derived from the existing [oak and rubber photographs](../game/assets/town/textures/gen/). The car shaders reuse the project’s `glass_dirty_nor.png` and the new `rainfall.png`. |
+| `dead_lawn_{n,orm}.png`, `mud_ground_{n,orm}.png`, `dead_leaves_atlas_{n,orm}.png` | Relief and surface response from the [existing ground plates](../game/assets/town/textures/gen/). The lawn, old leaf piles and clumps also reuse the original `dry_decay_leaves` set, `fallen_leaves_ground.png` and `weeds_atlas.png`. |
+
+For a surface called `name.png`, `name_n.png` contains tangent normals
+and `name_orm.png` packs cavities in red and roughness in green. The blue
+channel is zero for dielectrics. [Godot's offline conversion](../scripts/bake-finishes.gd)
+derives those data channels from the corresponding image. It does not
+paint any part of the base colour. Run it from the repository root with
+`godot --headless --path game --script ../scripts/bake-finishes.gd`,
+then run the regular Godot import.
+
+## Bigger World
 
 No new third-party art was downloaded for this update. All new shapes
 and printed designs were made for this project. Godot, its export templates,

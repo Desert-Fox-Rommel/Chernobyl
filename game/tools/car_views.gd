@@ -143,7 +143,10 @@ func _run() -> void:
 		await RenderingServer.frame_post_draw
 		var path := out.path_join(p[0] + ".png")
 		root.get_viewport().get_texture().get_image().save_png(path)
-		print("VIEW ", path, " ", climate.call("describe"), "   draws %d" % RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+		print("VIEW ", path, " ", climate.call("describe"), "   draws %d, textures %d MB, meshes %d MB" % [
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576,
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576])
 	quit()
 
 
