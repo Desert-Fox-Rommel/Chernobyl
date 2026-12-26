@@ -576,12 +576,12 @@ func _faces(h: House, r: Room, at: Vector3) -> float:
 	return most
 
 
-## A room upstairs, rather one that looks at `at`.
-func _room_to(h: House, at: Vector3, by_chance: float) -> Room:
+## A room upstairs, rather one that looks at `at`. `dark`: not one whose lamp burns all night.
+func _room_to(h: House, at: Vector3, by_chance: float, dark := false) -> Room:
 	var best: Room = null
 	var most := -2.0
 	for r in h.rooms:
-		if r.upstairs and r.sleeper == "":
+		if r.upstairs and r.sleeper == "" and not (dark and r.night):
 			var how := _faces(h, r, at) + rng.randf() * by_chance
 			if how > most:
 				most = how
@@ -634,7 +634,7 @@ func woken(at: Vector3, reach := 75.0, how_many := 1.0) -> void:
 
 
 func _look_what_it_was(h: House, home: Array) -> void:
-	var r := _room_to(h, h.wake_at, 0.15)
+	var r := _room_to(h, h.wake_at, 0.15, true)
 	if r == null or h.hush > 0.0 or not r.path.is_empty():
 		return
 	_visit(h, r, home[rng.randi() % home.size()], "look")

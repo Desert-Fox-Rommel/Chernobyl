@@ -776,6 +776,7 @@ static func _windows(folk: Townsfolk, player: CharacterBody3D, main: Node) -> vo
 	at.call(23.0)
 	var before := w.lit(beth)
 	at.call(23.3, false)
+	beth.restless = 999.0                      # nobody gets up again while this counts the lamps
 	var together := {"most": 0, "last": beth.rooms.filter(func(r: HomeWindows.Room) -> bool: return r.on).size(), "steps": 0}
 	pass_time.call(75.0, func() -> void:
 		var now := beth.rooms.filter(func(r: HomeWindows.Room) -> bool: return r.on).size()
@@ -806,7 +807,10 @@ static func _windows(folk: Townsfolk, player: CharacterBody3D, main: Node) -> vo
 	var room := w._room_to(beth, folk.eye, 0.0)
 	room.off_in = 5.0
 	w._visit(beth, room, "peter", "look")
-	pass_time.call(5.5)
+	for i in int(12.0 / TICK):                 # until he is at the window
+		w._process(TICK)
+		if room.at.y < 0.4:
+			break
 	var there := room.at.y < 0.4 and room.on
 	var torch := player.get("flashlight") as SpotLight3D
 	var lamp_was := [torch.visible, torch.global_transform]
