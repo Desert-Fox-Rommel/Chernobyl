@@ -433,6 +433,8 @@ func step(delta: float) -> void:
 			_wait(delta, to_guest)
 		"turn":
 			_turn(delta)
+		"start":
+			_start(delta)
 		"stand":
 			_stand(delta)
 		"chat":
@@ -911,7 +913,7 @@ func _bolt(from: Vector3, nerve: String) -> void:
 
 ## A car comes straight at them: out of its way, at a run, and a word after it.
 func jump_aside(car: Node3D) -> void:
-	if not state in ["stand", "walk", "wait", "chat", "turn"] or _scare > 0.0:
+	if not state in ["stand", "walk", "wait", "chat", "turn", "start"] or _scare > 0.0:
 		return
 	var across := car.global_basis.x
 	var side := signf((position - car.global_position).dot(across))
@@ -1009,6 +1011,33 @@ func feel_weather(climate: Climate) -> void:
 	if _roof != Vector3.INF and rain < 0.05 and state in ["stand", "walk"] and _rng.randf() < 0.25:
 		_roof = Vector3.INF
 		go(_which)
+
+
+## Thunder from that way. A near clap goes right through them.
+func thunder(metres: float, from: Vector3) -> void:
+	if state in ["home", "duck", "up", "run", "sit_down", "sit_up"] or spec.get("nerve", "") == "none":
+		return
+	glance(position + Vector3(from.x, 0.35, from.z).normalized() * 30.0)
+	if metres > 900.0 or chatting or _scare > 0.0 or not state in ["stand", "walk", "wait"]:
+		return
+	_before = "stand" if state == "stand" else "walk"
+	_flinch = _rng.randf_range(1.5, 2.6)
+	state = "start"
+	partner = null
+	body.play("nervous", 0.22)
+
+
+func _start(delta: float) -> void:
+	_speed = move_toward(_speed, 0.0, 5.0 * delta)
+	_flinch -= delta
+	if chatting:
+		state = "chat"
+	elif _flinch <= 0.0:
+		state = _before
+		_clip_time = 0.0
+
+var _before := "stand"
+var _flinch := 0.0
 
 
 ## Something far off that everybody hears: they stop and look that way.

@@ -66,6 +66,7 @@ static func attach(world_root: Node3D) -> Townsfolk:
 	t.name = "Townsfolk"
 	t.world = world_root
 	t.map = WalkMap.walk_map()
+	t.add_to_group(Climate.MINDS_THUNDER)
 	world_root.add_child(t)
 	await t._gather()
 	return t
@@ -275,9 +276,26 @@ func _hours(at_once := false) -> void:
 		p.look_at_clock(h, at_once or (jumped and not is_same(p.plan(h), p.stops)))
 
 
-## The shift horn of a mill that has had no steam for three years. Twice.
+## Thunder (climate.gd). They look up; right overhead they start, and somebody says what everybody thinks.
+func thunder(metres: float, from: Vector3) -> void:
+	var nearest: Townsperson = null
+	for p in people:
+		if not p.visible or eye.distance_to(p.position) > 70.0:
+			continue
+		p.thunder(metres, from)
+		if guest != Vector3.INF and (nearest == null or p.position.distance_to(guest) < nearest.position.distance_to(guest)):
+			nearest = p
+	if metres < 1000.0 and nearest and nearest.position.distance_to(guest) < 7.5 and not nearest.chatting and randf() < 0.6:
+		get_tree().create_timer(1.1, false).timeout.connect(func() -> void:
+			if is_instance_valid(nearest) and nearest.visible:
+				Talk.remark(nearest, "thunder"))
+
+
+## The shift horn of a mill that has had no steam for three years. Twice. And for five minutes its stack smokes.
 func horn() -> void:
 	Talk.learn("tone")
+	if Climate.current:
+		Climate.current.hearths.steam_up(300.0)
 	for p in people:
 		if p.visible:
 			p.hark(MILL)

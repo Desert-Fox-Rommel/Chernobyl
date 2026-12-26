@@ -415,6 +415,7 @@
   "in_way": ["Excuse me.", "Sorry, could I get by?", "After you. No? All right.", "Don't mind me."],
   "car": ["Hey! Hey! There's people here!", "Slow down!", "Are you out of your mind?", "Watch it!"],
   "horn": ["All right, all right.", "I heard you.", "What? What is it?", "Some of us live here."],
+  "thunder": ["Lord. That was right on top of us.", "That one was close.", "One, two... it's coming this way.", "Get inside, if you've any sense."],
   "greet_day": ["Hello.", "Morning."],
   "greet_night": ["Evening."]
  },

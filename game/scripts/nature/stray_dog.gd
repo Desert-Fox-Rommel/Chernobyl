@@ -220,12 +220,28 @@ func _shake() -> void:
 	_t = 1.5
 
 
-func _to_shelter() -> void:
+func _to_shelter(afraid := false) -> void:
 	var dry := map.shelter(position, 34.0)
 	_mood = "shelter"
 	_t = 2.0
 	if dry != Vector3.INF and not map.covered(position.x, position.z):
-		go(dry, "trot", 2.6)
+		go(dry, "run" if afraid else "trot", 5.8 if afraid else 2.6)
+
+
+## Thunder: under a roof it lies flat and whines, in the open it runs for one. Beside a friend it stays.
+func thunder() -> void:
+	if acting() or _mood == "flee":
+		return
+	if rng.randf() < 0.7:
+		cry("dog_whine", -5.0, rng.randf_range(0.94, 1.08), 6.0)
+	if _friend > 0.0:
+		return
+	if map.covered(position.x, position.z) and not on_way():
+		_mood = "shelter"
+		rest = "lie"
+		_t = 25.0
+	else:
+		_to_shelter(true)
 
 
 func _run_from(from: Vector3, least: float, most: float) -> void:

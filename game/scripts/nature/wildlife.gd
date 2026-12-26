@@ -78,6 +78,7 @@ static func attach(world_root: Node3D) -> Wildlife:
 	w.name = "Wildlife"
 	w.world = world_root
 	w.map = WalkMap.walk_map()
+	w.add_to_group(Climate.MINDS_THUNDER)
 	world_root.add_child(w)
 	w._let_out()
 	return w
@@ -335,6 +336,21 @@ func frighten(at: Vector3) -> void:
 		if a.visible:
 			a.startle(at)
 	birds.startle(at)
+
+
+## Thunder (climate.gd). Overhead it is worse than a shot; the dog minds it from far off.
+func thunder(metres: float, from: Vector3) -> void:
+	var way := Vector3(from.x, 0.0, from.z).normalized()
+	for a in animals:
+		if not a.visible:
+			continue
+		if a is StrayDog:
+			if metres < 2400.0:
+				(a as StrayDog).thunder()
+		elif metres < 800.0:
+			a.startle(a.position + way * 9.0)
+	if metres < 800.0 and birds:
+		birds.startle(eye + way * 25.0)
 
 
 ## Far off, now and then: coyotes, a fox, a horned owl; by day a raven.

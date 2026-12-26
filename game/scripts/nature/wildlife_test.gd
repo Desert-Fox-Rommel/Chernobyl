@@ -35,6 +35,7 @@ static func run(world: Node3D) -> void:
 	_squirrel(w, player)
 	_cat(w, player)
 	_dog(w, player)
+	_thunder(w)
 	_deer(w, player)
 	_night(w, main)
 	_rabbit_in_the_road(w)
@@ -267,6 +268,28 @@ static func _dog(w: Wildlife, player: CharacterBody3D) -> void:
 	say(hint == "pat the dog" and worst[0] < 12.0 and d.gap < 3.2, "the dog comes along for 37 m, never more than %.1f m behind, and stops %.1f m away" % [worst[0], d.gap])
 	d._friend = 0.0
 	player.global_position = Vector3(3.0, 0.5, -3.0)
+
+
+## Thunder overhead: the dog runs for a roof and lies down there, the herd is off.
+static func _thunder(w: Wildlife) -> void:
+	var d := w.dog
+	d.put(w.map.on_ground(2.0, 9.4), 0.0)
+	d._mood = "idle"
+	d._t = 30.0
+	d.rest = "stand"
+	d._act = 0.0
+	w.thunder(300.0, Vector3(0.9, 0.3, 0.1))
+	var ran := d.legs == "run" and d.on_way()
+	var t := _live(w, 20.0, func() -> bool: return not d.on_way())
+	var dry := w.map.covered(d.position.x, d.position.z)
+	w.thunder(500.0, Vector3(0.9, 0.3, 0.1))
+	_live(w, 0.5)
+	say(ran and dry and d.rest == "lie", "thunder sends the dog under a roof in %.0f s, and there it lies" % t)
+	say(w.herd.mood in ["running", "gone"], "and the deer are off")
+	_live(w, 12.0)
+	d._mood = "idle"
+	d._t = 1.0
+	w.herd.settle(0)
 
 
 static func _deer(w: Wildlife, player: CharacterBody3D) -> void:

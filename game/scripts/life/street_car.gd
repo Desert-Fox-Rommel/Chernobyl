@@ -468,9 +468,18 @@ func use_at() -> Vector3:
 func use(_player: Node3D) -> void:
 	_tried += 1
 	hear("locked", -4.0, to_local(use_at()))
-	if _tried % 3 == 0 and kind in ["sedan", "hatch", "cruiser"]:
-		_alarm = 13.0
-		signal_to(2)
+	if _tried % 3 == 0 and has_alarm():
+		set_off(13.0)
+
+
+func has_alarm() -> bool:
+	return kind in ["sedan", "hatch", "cruiser", "wagon"]
+
+
+## Horn and all four signals, until it has had enough.
+func set_off(seconds: float) -> void:
+	_alarm = seconds
+	signal_to(2)
 
 
 func set_lamps(on: bool) -> void:

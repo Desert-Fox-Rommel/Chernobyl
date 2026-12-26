@@ -106,6 +106,7 @@ static func attach(world_root: Node3D) -> StreetTraffic:
 	var t := StreetTraffic.new()
 	t.name = "StreetTraffic"
 	t.world = world_root
+	t.add_to_group(Climate.MINDS_THUNDER)
 	world_root.add_child(t)
 	t._rng.seed = 14
 	t._survey()
@@ -349,6 +350,25 @@ func _shoo(car: StreetCar) -> void:
 	for p in get_tree().get_nodes_in_group("townsfolk"):
 		if p is Townsperson and p.visible and p.position.distance_to(nose) < 3.5 and absf(car.to_local(p.position).x) < car.half + 0.5:
 			p.jump_aside(car)
+
+
+## A clap of thunder overhead sets off the alarm of a parked car, as it did in every street in those years.
+func thunder(metres: float, _from: Vector3) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if metres > 800.0 or now < _quiet_until or _rng.randf() > 0.6:
+		return
+	var cam := get_viewport().get_camera_3d()
+	var nearest: StreetCar = null
+	for car in parked:
+		if car.locked and car.has_alarm() and car.signals == 0 and not car.beacons and cam and car.global_position.distance_to(cam.global_position) < 110.0:
+			if nearest == null or car.global_position.distance_to(cam.global_position) < nearest.global_position.distance_to(cam.global_position):
+				nearest = car
+	if nearest:
+		_quiet_until = now + 150.0
+		nearest.set_off(11.0)
+		honked(nearest)
+
+var _quiet_until := 0.0
 
 
 ## Somebody leans on the horn: those near by look up, and have something to say about it.

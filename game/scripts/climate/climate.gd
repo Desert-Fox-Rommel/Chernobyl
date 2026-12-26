@@ -46,6 +46,7 @@ const KINDS := {
 ## In this order on F5 and in the menus.
 const ORDER := ["clear", "normal", "hazy", "foggy", "windy", "drizzle", "rain", "storm", "snow"]
 const SECTION := "climate"
+const MINDS_THUNDER := "minds_thunder"        # a group: whoever is in it has thunder(metres, from)
 const FIRST_CHANGE := 70.0             # seconds into a game before the weather first turns
 const TURN_SECONDS := 22.0             # the light takes this long to follow weather that changes by itself
 
@@ -71,6 +72,8 @@ var falling: Precipitation
 var lightning: Lightning
 var sound: ClimateSound
 var tracks: SnowTracks
+var hearths: Hearths
+var breaths: Breaths
 
 var kind := "normal"
 var auto := true
@@ -142,11 +145,16 @@ func _ready() -> void:
 	tracks = SnowTracks.new()
 	tracks.setup(self, falling.lying)
 	add_child(tracks)
+	hearths = Hearths.new()
+	add_child(hearths)
+	breaths = Breaths.new()
+	add_child(breaths)
 	lightning = Lightning.new()
 	add_child(lightning)
 	sound = ClimateSound.new()
 	add_child(sound)
-	lightning.struck.connect(sound.roll)
+	lightning.struck.connect(func(metres: float) -> void: sound.roll(metres, lightning.from))
+	sound.heard.connect(func(metres: float, from: Vector3) -> void: get_tree().call_group(MINDS_THUNDER, "thunder", metres, from))
 	var town := get_tree().get_first_node_in_group("outdoor_world")
 	var leaves := town.get_node_or_null("FallingLeaves") as FallingLeaves
 	if leaves:
@@ -176,6 +184,7 @@ func settle() -> void:
 	temperature = _usual_temperature()
 	_since = 60.0
 	_wet_shown = -1.0
+	hearths.settle(self)
 
 
 # --- Which weather ---------------------------------------------------------------
@@ -332,9 +341,13 @@ func _show(cam: Camera3D, delta: float) -> void:
 		falling.set_quality(_quality)
 	var p := presets.preset()
 	var sky := p.ambient_color.srgb_to_linear() * p.outdoor_ambient_energy * 0.95
-	falling.update(cam, rain, snowing, snow, Vector3(sky.r, sky.g, sky.b) + Vector3.ONE * lightning.glow * 0.5)
+	var light := Vector3(sky.r, sky.g, sky.b) + Vector3.ONE * lightning.glow * 0.5
 	var at := cam.global_position
 	var covered := maxf(heights.shelter(at), 1.0 if cabin > 0.0 else 0.0)
+	falling.update(cam, rain, snowing, snow, light)
+	hearths.update(self, delta, light)
+	Things.mist().set_shader_parameter("sky_light", light)
+	breaths.update(main, breath(), covered, delta)
 	falling.keep_out(cabin)
 	sound.in_car = cabin > 0.0
 	sound.update(delta, covered, rain, snowing, falling.flow, strength, gust, 1.0 - wet)

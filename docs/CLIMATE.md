@@ -46,9 +46,21 @@ box is ticked again. Both are saved. `-- --climate=storm` starts with one.
 - **Wind** comes in gusts, and one gust goes through the trees, the grass, the
   leaves in the air, the wires, the rain and the sound of it.
 - **Lightning** is seen first and heard later, at 343 metres a second.
+- **Thunder** is minded when it is heard. Everybody looks that way; a clap overhead
+  makes people start and say so, sends the dog under the nearest roof, the deer
+  into the wood and the pigeons up, and now and then sets off the alarm of a
+  parked car.
 - **Temperature** follows the hour and the weather. Below nine degrees breath and
   exhausts show. `feels_like()` takes wind and rain off it, and by that the
   neighbours put on caps, scarves and gloves.
+- **Breath** comes out of everybody in the cold: the neighbours, the player, the
+  dog, the deer. Out of doors only, a street lamp or a torch behind it lights it
+  up, and after a run it comes in short puffs.
+- **Smoke** stands over the houses in which somebody lives, and tells who is up:
+  the oven of the bakery from half past two in the morning, the stoves when people
+  rise and when they come home. It bends with the wind; a gale tears it. Nobody
+  lives under the other chimneys. The stack of the mill has been cold since 1995,
+  though at ten past ten in the evening it is worth another look.
 - **People, animals, cars** mind it: umbrellas, doorways, wipers, lamps, longer
   braking distances, a dog that shakes itself ([more](TOWNSFOLK.md)). Snow settles
   on caps and shoulders and melts on hands, laps, shoes and fur.
@@ -67,6 +79,8 @@ box is ticked again. Both are saved. `-- --climate=storm` starts with one.
 | `precipitation.gd` | drops, sheets of rain, splashes, flakes, dripping eaves, the lying snow; all of it moves in shaders |
 | `snow_tracks.gd` | the tracks: a map of trodden snow, 2 cm to the pixel, which `snow_cover.gdshader` reads |
 | `lightning.gd` | the stroke, its light and its thunder |
+| `hearths.gd` | the smoke over the chimneys: who has a fire at which hour |
+| `breaths.gd` | the breath of the player and of the animals; the neighbours' is in `life/person_body.gd` |
 | `climate_sound.gd` | rain in the open and on the roof, eaves, wind, blowing leaves; duller indoors |
 
 Others ask `Climate.current` (there is none in the house world):
@@ -87,6 +101,8 @@ Shaders have the same as global values: `climate_wind`, `climate_drift`,
   to `climate_looks.gd`.
 - **A new material that gets wet** goes into `WETTABLE` by its name.
 - **Something new that walks** gets a line in `GAITS` (`snow_tracks.gd`).
+- **Whoever ought to mind thunder** joins the group `Climate.MINDS_THUNDER` and has
+  a `thunder(metres, from)`.
 - The number of drops and flakes goes by the graphics quality (`DROPS`, `FLAKES` in
   `precipitation.gd`).
 - The other self-tests and the picture tools get still, dry air, so that they show
@@ -102,4 +118,5 @@ scripts/game-selftests.sh climate
 
 It turns the clock through a storm, a dry spell, a snowfall and a thaw: every kind
 has a look for every hour, the streets go back to exactly what they were, tracks
-come and go, and lightning leaves the light as it found it.
+come and go, there is smoke where somebody has a fire, breath shows out in the cold
+and not indoors, and lightning leaves the light as it found it.

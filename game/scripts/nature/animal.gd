@@ -454,6 +454,15 @@ func _swing(delta: float) -> void:
 		_turn_bone(_tail[i], Basis(Vector3.UP, sin(_wag_phase - i * 0.7) * (0.25 + 0.28 * _wag)))
 
 
+## Where its breath comes out, `out` metres from the head's joint, and which way.
+func muzzle(out: float) -> Array[Vector3]:
+	if _neck.is_empty():
+		return [global_position, Vector3.UP]
+	var head := skeleton.global_transform * skeleton.get_bone_global_pose(_neck[-1][0])
+	var ahead := (skeleton.global_basis * (skeleton.get_bone_global_pose(_neck[-1][0]).basis.orthonormalized() * _ahead)).normalized()
+	return [head.origin + ahead * out, ahead]
+
+
 func _shine() -> void:
 	if _eye == null:
 		return

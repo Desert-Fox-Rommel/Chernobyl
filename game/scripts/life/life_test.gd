@@ -57,6 +57,7 @@ static func run(world: Node3D) -> void:
 	await _hours(folk, traffic, main)
 	await _rain(folk)
 	_cold(folk)
+	_thunder(folk, traffic)
 	await _horn(folk)
 	print("TEST life-selftest passed: ", ok)
 	world.get_tree().quit(0 if ok else 1)
@@ -725,9 +726,34 @@ static func _cold(folk: Townsfolk) -> void:
 	climate.settle()
 
 
+## A clap overhead: everybody starts, and goes on with what they did; the alarm of a parked car goes off.
+static func _thunder(folk: Townsfolk, traffic: StreetTraffic) -> void:
+	var about := folk.people.filter(func(p: Townsperson) -> bool: return p.visible and p.state in ["stand", "walk", "wait"] and p.spec.get("nerve", "") != "none" \
+			and folk.eye.distance_to(p.position) < 70.0)
+	var was := {}
+	for p: Townsperson in about:
+		was[p] = p.position
+	folk.thunder(300.0, Vector3(0.8, 0.4, 0.4))
+	var started: int = about.filter(func(p: Townsperson) -> bool: return p.state == "start").size()
+	for i in int(4.0 / TICK):
+		for p: Townsperson in about:
+			live(p)
+	var on: int = about.filter(func(p: Townsperson) -> bool: return p.state != "start" and p.position.distance_to(was[p]) < 8.0).size()
+	say(started >= 3 and started == about.size() and on == about.size(), "thunder overhead: %d of %d start, and %d go on" % [started, about.size(), on])
+	traffic._quiet_until = 0.0
+	for n in 12:                                         # it does not go off every time
+		traffic.thunder(300.0, Vector3.UP)
+	var wailing := traffic.parked.filter(func(c: StreetCar) -> bool: return c._alarm > 0.0)
+	say(wailing.size() == 1, "and one parked car's alarm goes off (%s)" % ", ".join(wailing.map(func(c: StreetCar) -> String: return c.kind)))
+	for c: StreetCar in wailing:
+		c._alarm = 0.0
+		c.signal_to(0)
+
+
 static func _horn(folk: Townsfolk) -> void:
 	Talk.known.clear()
 	folk.horn()
 	await folk.get_tree().create_timer(1.0).timeout
 	var listening := folk.people.filter(func(p): return p.visible and p._harking > 0.0).size()
 	say(Talk.known.has("tone") and listening >= 5, "at the horn %d stop and look at the mill" % listening)
+	say(Climate.current.hearths.steam > 200.0, "and its stack begins to smoke")

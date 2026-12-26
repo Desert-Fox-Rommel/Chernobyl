@@ -581,7 +581,7 @@ func _breathe(delta: float, near: bool) -> void:
 			_breath.emitting = false
 		return
 	if _breath == null:
-		_breath = Things.vapour(Color(0.80, 0.84, 0.90, 0.16), 0.30, 14, 1.5, 0.12)
+		_breath = Things.breath(0.28, chilly)
 		add_child(_breath)
 	_breathing += delta / (2.4 if player.speed_scale > 1.2 or clip in ["run", "jog", "walk_fast"] else 3.7)
 	var phase := fposmod(_breathing, 1.0)
@@ -593,6 +593,6 @@ func _breathe(delta: float, near: bool) -> void:
 		var mouth := head.origin + facing * 0.13 + Vector3(0, 0.02, 0)
 		_breath.position = skeleton.transform * mouth
 		_breath.direction = (facing + Vector3(0, -0.12, 0)).normalized()
-		_breath.initial_velocity_min = 0.25
-		_breath.initial_velocity_max = 0.55
-		(_breath.mesh as QuadMesh).size = Vector2.ONE * lerpf(0.16, 0.30, chilly)
+		_breath.initial_velocity_min = 0.45
+		_breath.initial_velocity_max = 0.90
+		Things.breath_as_cold(_breath, chilly)

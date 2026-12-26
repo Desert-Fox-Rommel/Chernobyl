@@ -4,9 +4,10 @@ extends RefCounted
 ##
 ## Every kind has a look for every hour; the map knows the roofs; a storm wets
 ## the streets and a dry spell dries them back to what they were; snow comes with
-## frost and melts, and feet and tyres leave their marks in it; left alone the weather visits every kind; a stroke of
-## lightning leaves the light as it found it; and in the other tests the air stands
-## still.
+## frost and melts, and feet and tyres leave their marks in it; there is smoke where
+## somebody has a fire, and breath in the cold; left alone the weather visits every
+## kind; a stroke of lightning leaves the light as it found it; and in the other
+## tests the air stands still.
 
 static var ok := true
 
@@ -29,6 +30,8 @@ static func run(climate: Climate) -> void:
 	_storm(climate)
 	_snow(climate)
 	_tracks(climate)
+	_smoke(climate)
+	_breath(climate)
 	_changes(climate)
 	await _flash(climate)
 	_menu(climate)
@@ -148,6 +151,62 @@ static func _tracks(c: Climate) -> void:
 	_pass_time(c, 160.0)
 	t._process(0.02)
 	say(t._sheets.is_empty() and t.depth(Vector2(street.x + 0.72, street.z + 0.10)) == 0.0, "they go with the snow")
+
+
+## The oven of the bakery at night, the stoves in the evening, nothing at the mill; and the wind takes it along.
+static func _smoke(c: Climate) -> void:
+	var h := c.hearths
+	var off := PackedStringArray()
+	for who: String in Hearths.CHIMNEYS:
+		var at: Vector3 = Hearths.CHIMNEYS[who]["at"]
+		var top := -INF
+		for n in 25:
+			top = maxf(top, c.heights.at(at.x - 0.5 + 0.25 * (n % 5), at.z - 0.5 + 0.25 * int(n / 5.0)))
+		var high := at.y - top                          # the hall's solid has no chimneys, and the mill lies beyond the map
+		if who != "mill" and (high < -0.1 or high > (1.35 if who == "bakery" else 0.35)):
+			off.append("%s: %.2f for %.2f" % [who, top, at.y])
+	say(off.is_empty(), "every fire has its chimney %s" % [off])
+	var was: float = c.presets.time_hours
+	var seen := {}
+	for hour: float in [3.0, 13.0, 20.0]:
+		c.presets.time_hours = hour
+		h.settle(c)
+		seen[hour] = Array(h.fires).slice(0, Hearths.CHIMNEYS.size())
+	var night: Array = seen[3.0]
+	var evening: Array = seen[20.0]
+	say(night[0] > 0.6 and night.slice(1).max() < 0.5 and evening[0] == 0.0 and evening.slice(1, 6).min() > 0.5 and evening[6] == 0.0,
+		"the bakery's oven at three (%.2f), the stoves at eight (%.2f and more), the mill never" % [night[0], evening.slice(1, 6).min()])
+	h.steam_up(60.0)
+	for i in 400:
+		h.update(c, 0.1, Vector3.ONE * 0.3)
+	say(h.burns("mill"), "but it could")
+	h.steam = 0.0
+	var gone: Vector2 = (h._paint.get_shader_parameter("gone") as PackedVector2Array)[20]
+	say(gone.normalized().dot(c.wind) > 0.99 and gone.length() > 2.0, "smoke ten seconds old is %.0f m down the wind" % gone.length())
+	c.presets.time_hours = was
+	h.settle(c)
+
+
+## Out in the cold, not in a house, and in short puffs after a run.
+static func _breath(c: Climate) -> void:
+	var feel: Node = c.main.get_node("GameFeel")
+	var fresh: float = feel.get("stamina")
+	var count := func(cold: float, cover: float, stamina: float) -> int:
+		feel.set("stamina", stamina)
+		var n := 0
+		var before := false
+		for i in 200:
+			c.breaths.update(c.main, cold, cover, 0.1)
+			n += int(c.breaths.shows() and not before)
+			before = c.breaths.shows()
+		return n
+	var calm: int = count.call(1.0, 0.0, 1.0)
+	var spent: int = count.call(1.0, 0.0, 0.0)
+	var inside: int = count.call(1.0, 1.0, 1.0)
+	var mild: int = count.call(0.0, 0.0, 1.0)
+	feel.set("stamina", fresh)
+	say(calm >= 4 and calm <= 6 and spent >= 12 and inside == 0 and mild == 0,
+		"breath: %d in twenty seconds, %d after a run, %d indoors, %d when it is mild" % [calm, spent, inside, mild])
 
 
 static func _changes(c: Climate) -> void:

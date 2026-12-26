@@ -9,6 +9,8 @@ const DIR := "res://assets/climate/"
 const LOOPS := ["rain_light", "rain_heavy", "rain_roof", "drips", "wind_low", "wind_high", "leaves_blow"]
 const SILENT := -60.0
 
+signal heard(metres: float, from: Vector3)       # thunder, as it gets here
+
 var shelter := 0.0                   # 0 in the open .. 1 indoors, eased
 var in_car := false                  # a car's roof sounds of itself (life/my_car.gd), not like a house
 
@@ -49,8 +51,9 @@ func _ready() -> void:
 
 
 ## Thunder from a stroke `metres` away: later and duller the further it is.
-func roll(metres: float) -> void:
-	_due.append({"in": metres / Lightning.SOUND, "metres": metres})
+func roll(metres: float, from := Vector3.UP) -> void:
+	_due.append({"in": metres / Lightning.SOUND, "metres": metres, "from": from})
+	_due.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["in"] < b["in"])
 
 
 func update(delta: float, covered: float, rain: float, snowing: float, flow: float, strength: float, gust: float, dry: float) -> void:
@@ -69,7 +72,9 @@ func update(delta: float, covered: float, rain: float, snowing: float, flow: flo
 	for d in _due:
 		d["in"] -= delta
 	while not _due.is_empty() and _due[0]["in"] <= 0.0:
-		_play_thunder(_due.pop_front()["metres"])
+		var now: Dictionary = _due.pop_front()
+		_play_thunder(now["metres"])
+		heard.emit(now["metres"], now["from"])
 
 
 func _play_thunder(metres: float) -> void:
