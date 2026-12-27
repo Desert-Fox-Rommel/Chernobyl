@@ -28,6 +28,7 @@ const DRY := 0.92                    # grip
 const WET := 0.62
 const SNOW := 0.24
 const EYE := Vector3(0.075, 0.085, 0.0)       # from the top of the neck to between the eyes: ahead, up
+const SILL := Vector2(0.94, 1.33)    # foot and top of the windscreen
 const HEATER := 13.0                 # seconds until the windscreen is free of rime
 const CABIN := 1.9                   # metres round the eyes where no rain falls
 const HINTS := [["W  S", "gas, brake"], ["A  D", "steer"], ["Space", "handbrake"], ["H", "horn"], ["L", "lamps"], ["V", "view"], ["E", "get out"]]
@@ -64,6 +65,7 @@ var _water := 0.0
 var _white := 0.0
 var _ice := 0.0                      # rime on the windows, as the night has left it
 var _heat := 0.0                     # what the heater has cleared: 1 the windscreen, 2 all of them
+var _rime: ShaderMaterial            # the frozen windows, seen from outside
 var _cab: AudioStreamPlayer
 var _drum: AudioStreamPlayer
 var _hiss: AudioStreamPlayer
@@ -318,7 +320,7 @@ func _furnish() -> void:
 	for w in _wipers:
 		_glass.set_shader_parameter("pivot_l" if w.name == &"wiper_l" else "pivot_r", w.position)
 	_glass.set_shader_parameter("sweep", deg_to_rad(SWEEP))
-	_glass.set_shader_parameter("sill", Vector2(0.94, 1.33))
+	_glass.set_shader_parameter("sill", SILL)
 	_cab = _loop("inside")
 	_drum = _loop("roof_rain")
 	_hiss = _loop("radio")
@@ -398,7 +400,10 @@ func set_view(from_seat: bool) -> void:
 ## The glass that knows rain is only there for whoever looks through it. From outside it is
 ## frozen over like that of any other car, until the heater has been on for a while.
 func _glaze(on: bool) -> void:
-	var plain: Material = CarLooks.ice() if _heat < 0.6 else CarLooks.glass()
+	if _rime == null:
+		_rime = CarLooks.ice().duplicate()
+		_rime.set_shader_parameter("sill", SILL)
+	var plain: Material = _rime if _heat < 2.0 else CarLooks.glass()
 	for pane: Array in _panes:
 		(pane[0] as MeshInstance3D).set_surface_override_material(pane[1], _glass if on else plain)
 	if on and Climate.current:
@@ -809,7 +814,12 @@ func _wet_glass(delta: float) -> void:
 	var c := Climate.current
 	if c == null:
 		return
+	var was := _heat
 	_heat = move_toward(_heat, 2.0 if running else 0.0, delta / (HEATER if running else 300.0))
+	if _heat != was:
+		_rime.set_shader_parameter("heat", _heat)
+		if (was < 2.0) != (_heat < 2.0) and not inside:
+			_glaze(false)
 	if not inside:
 		return
 	var open := c.heights.shelter(global_position + Vector3.UP * 2.2) < 0.5

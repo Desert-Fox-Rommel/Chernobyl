@@ -273,17 +273,24 @@ static func _ice(traffic: StreetTraffic, presets: Node) -> void:
 	car._heat = 0.0
 	car._glaze(false)
 	var pane: Array = car._panes[0]
-	var outside: bool = (pane[0] as MeshInstance3D).get_surface_override_material(pane[1]) == CarLooks.ice()
+	var outside: bool = (pane[0] as MeshInstance3D).get_surface_override_material(pane[1]) == car._rime
 	car._glaze(true)
 	var ice := car._ice
 	var took := 0.0
 	while car._heat < 1.0 and took < 60.0:
 		car._wet_glass(0.1)
 		took += 0.1
+	var screen := took
+	var seat := car.inside
+	car.inside = false                                  # and from behind it is seen to clear as well
 	car._glaze(false)
-	var clear: bool = (pane[0] as MeshInstance3D).get_surface_override_material(pane[1]) == CarLooks.glass()
+	while car._heat < 2.0 and took < 60.0:
+		car._wet_glass(0.1)
+		took += 0.1
+	var clear: bool = (pane[0] as MeshInstance3D).get_surface_override_material(pane[1]) == CarLooks.glass() and is_equal_approx(car._rime.get_shader_parameter("heat"), 2.0)
+	car.inside = seat
 	car._glaze(car.inside)
-	say(outside and ice > 0.9 and took > 6.0 and took < 20.0 and clear, "the windows have frozen over; the heater clears the windscreen in %.0f s" % took)
+	say(outside and ice > 0.9 and screen > 6.0 and screen < 20.0 and clear, "the windows have frozen over; the heater clears the windscreen in %.0f s and all of them in %.0f" % [screen, took])
 	var frozen := PackedStringArray()
 	for p in traffic.parked:
 		for mesh: MeshInstance3D in p.find_children("*", "MeshInstance3D", true, false):

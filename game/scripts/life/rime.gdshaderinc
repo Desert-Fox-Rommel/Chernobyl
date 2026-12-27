@@ -39,13 +39,32 @@ float _rime_flowers(vec2 p) {
 	return clamp(0.27 + 0.40 * coarse + 0.42 * fine - 0.18 * r, 0.0, 1.0);
 }
 
+// A door's window from the side, the others along their slope.
+vec2 _rime_place(vec3 at, vec3 n) {
+	return abs(n.z) > 0.72 ? at.xy : vec2(at.z, (at.y - at.x * sign(n.x)) * 0.72);
+}
+
+// How much of it the heater of the car has left. `heat`: 1 the windscreen is clear, 2 all of
+// them; `sill`: foot and top of the windscreen. It blows up from two slots in the dash.
+float left_by_heater(vec3 at, vec3 n, float heat, vec2 sill) {
+	if (heat <= 0.0) {
+		return 1.0;
+	}
+	vec2 p = _rime_place(at, n);
+	float ragged = (_rime_blot(p * 14.0) - 0.5) * 0.16 + (_rime_blot(p * 47.0) - 0.5) * 0.07;
+	if (n.x > 0.35) {
+		float vents = min(abs(at.z - 0.34), abs(at.z + 0.34)) * 0.9;
+		return smoothstep(0.0, 0.14, (at.y - sill.x) / (sill.y - sill.x) + vents + ragged + 0.18 - heat * 1.55);
+	}
+	return smoothstep(0.0, 0.25, 1.15 - (heat - 1.0) * 1.4 + ragged * 2.0 - (at.y - sill.x) * 0.4);
+}
+
 // `at` on the car in metres, `n` the way the pane faces, `cold` how hard it has frozen, `seed` of this car.
 float rime_on_glass(vec3 at, vec3 n, float cold, float seed) {
 	if (cold < 0.01) {
 		return 0.0;
 	}
-	// a door's window from the side, the others along their slope
-	vec2 p = (abs(n.z) > 0.72 ? at.xy : vec2(at.z, (at.y - at.x * sign(n.x)) * 0.72)) + fract(seed) * 7.0;
+	vec2 p = _rime_place(at, n) + fract(seed) * 7.0;
 	float soft = clamp((fwidth(p.x) + fwidth(p.y)) * 55.0, 0.0, 1.0);      // from afar only the mean of it
 	float flower = 0.6;
 	if (soft < 0.99) {

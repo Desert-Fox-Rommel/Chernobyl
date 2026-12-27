@@ -142,15 +142,7 @@ void fragment() {
 	METALLIC = 0.0;
 	ROUGHNESS = mix(0.06, 0.8, snowy);
 	if (ice > 0.01) {
-		float icy = rime_on_glass(at, n, ice, 0.0);
-		float ragged = (_rime_blot(p * 14.0) - 0.5) * 0.16 + (_rime_blot(p * 47.0) - 0.5) * 0.07;
-		if (n.x > 0.35) {
-			float h = (at.y - sill.x) / (sill.y - sill.x);
-			float vents = min(abs(at.z - 0.34), abs(at.z + 0.34)) * 0.9;      // it blows up from two slots in the dash
-			icy *= smoothstep(0.0, 0.14, h + vents + ragged + 0.18 - heat * 1.55);
-		} else {
-			icy *= smoothstep(0.0, 0.25, 1.15 - (heat - 1.0) * 1.4 + ragged * 2.0 - (at.y - sill.x) * 0.4);
-		}
+		float icy = rime_on_glass(at, n, ice, 0.0) * left_by_heater(at, n, heat, sill);
 		// nothing to be seen through it but the light of what is behind, scattered by every crystal
 		vec3 glow = vec3(0.0);
 		float turn = _rime_dice(floor(p * 700.0)) * TAU;
