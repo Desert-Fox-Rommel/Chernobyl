@@ -100,6 +100,10 @@ static func _storm(c: Climate) -> void:
 	if road:
 		var m := road[0] as BaseMaterial3D
 		say(m.roughness < float(road[1]) * 0.6 and m.albedo_color.v < (road[2] as Color).v * 0.8, "the pavement is dark and shines")
+	# (a dry stain on a wet road is a pale patch)
+	var wetter := func(stain: Array) -> float: return (stain[0] as Decal).modulate.v / maxf((stain[1] as Color).v, 0.001)
+	var stains: Array = c._stains.map(wetter)
+	say(stains.size() > 100 and stains.max() < 0.7, "so are %d stains, cracks and patches on it" % stains.size())
 	# the road's own shader (world/wet_paving.gd) under a sunny sky, first with the rain still on it, then dry
 	var tar := (c.get_tree().get_first_node_in_group("outdoor_world").get("_paving") as WetPaving).surface("road")
 	c.choose("clear", true, false)
@@ -114,6 +118,8 @@ static func _storm(c: Climate) -> void:
 	if road:
 		var m := road[0] as BaseMaterial3D
 		say(is_equal_approx(m.roughness, road[1]) and m.albedo_color.is_equal_approx(road[2]), "the pavement is as it was")
+	stains = c._stains.map(wetter)
+	say(is_equal_approx(stains.min(), 1.0) and is_equal_approx(stains.max(), 1.0), "and the stains on it")
 
 
 ## The puddles are pictures by day (world/standing_water.gd). A picture of the sky in the lamplight is a hole in the road.
@@ -143,6 +149,9 @@ static func _snow(c: Climate) -> void:
 	c.choose("snow", true, false)
 	_pass_time(c, 120.0)
 	say(c.snowing > 0.7 and c.snow > 0.95 and c.temperature < 1.0, "snow lies %.2f deep at %.1f degrees" % [c.snow, c.temperature])
+	var cards := Climate.ground_cards(c.get_tree().get_first_node_in_group("outdoor_world"))
+	var over := cards.filter(func(card: Array) -> bool: return (card[2] as BaseMaterial3D).render_priority >= c.falling.lying.render_priority)
+	say(cards.size() > 50 and over.is_empty(), "it covers the cracks and the tyre marks, %d meshes of them %s" % [cards.size(), over])
 	c.choose("normal", true, false)
 	_pass_time(c, 160.0)
 	say(c.snow == 0.0 and c.snowing == 0.0, "it melts")
@@ -435,24 +444,27 @@ static func _dusk(c: Climate) -> void:
 	for kind: String in Climate.ORDER:
 		c.presets.weather = kind
 		for way: Array in [[13.0, 23.0], [10.0, 3.0]]:
-			var before := [INF, INF, INF]
+			var before := [INF, INF, INF, INF]
 			for i in 41:
 				var hour := lerpf(way[0], way[1], i / 40.0)
 				c.presets.time_hours = hour
-				var p: LightingPreset = c.presets._target()[0]
+				var look: Array = c.presets._target()
+				var p: LightingPreset = look[0]
+				var from: Vector3 = (look[1] as Basis).z                # where the sun or the moon is
 				var sky := NightLook._brightness(p)
 				var share := NightLook.sky_share(p)
 				var flat := TownAtmosphere.fill(p).srgb_to_linear().get_luminance() * TownAtmosphere.energy(p)
-				var now := [sky, NightLook.sky_gain(p, true) * sky * p.outdoor_exposure_high,
-					(flat * (1.0 - share) + NightLook.sky_gain(p, false) * sky * share) * p.outdoor_exposure_low]
-				for j in 3:
+				var shade := NightLook.sky_gain(p, true) * sky * p.outdoor_exposure_high
+				var now := [sky, shade, (flat * (1.0 - share) + NightLook.sky_gain(p, false) * sky * share) * p.outdoor_exposure_low,
+					0.35 * shade + Vector2(from.x, from.z).length() * p.outdoor_key_energy * p.outdoor_exposure_high]       # a fence that faces it
+				for j in 3 if hour > 6.0 and hour < 17.0 else 4:          # (by day a low sun does light a fence more than a high one)
 					if now[j] > before[j] * 1.2:
-						wrong.append("%s %.2f %s" % [kind, hour, ["sky", "high", "low"][j]])
+						wrong.append("%s %.2f %s" % [kind, hour, ["sky", "high", "low", "fence"][j]])
 					before[j] = minf(before[j], now[j])
 				c.presets._sun_shadow(key, p, true)
 				if p.sky_sun_disc + p.sky_moon_disc < 0.05 and key.light_specular > 0.01:
 					glare.append("%s %.2f" % [kind, hour])
-	say(wrong.is_empty(), "every evening gets darker and every morning lighter, sky and shade, on all qualities %s" % " ".join(wrong))
+	say(wrong.is_empty(), "every evening gets darker and every morning lighter, sky, shade and fences, on all qualities %s" % " ".join(wrong))
 	say(glare.is_empty(), "no glare in the windows from a sun or moon behind cloud %s" % " ".join(glare))
 	c.presets.weather = was[0]
 	c.presets.time_hours = was[1]

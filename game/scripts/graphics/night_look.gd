@@ -62,6 +62,9 @@ const FILE := "res://presets/night_look.tres"
 @export var evening_shade := Vector2(1.6, 2.1)
 ## Under a closed lid there is no red in the evening: it has the night's own sky, so many times as bright.
 @export_range(1.0, 6.0, 0.01) var evening_sky := 2.6
+## And one side of that sky is the lighter one, where the sun went down or will come up: at least so many times the
+## night's moon.
+@export_range(0.0, 3.0, 0.01) var evening_side := 1.0
 ## What the wet ground sends back up, under eaves and branches.
 @export_range(0.0, 2.0, 0.01) var ground_bounce := 0.60
 ## How much of the sky comes through a leaf: what one sees of a crown from below.
@@ -218,6 +221,8 @@ static func _from_command_line(look: NightLook) -> void:
 ## The times of LightingPresets that are night. Dawn (06:00) and sunset (17:00) stay as they were made.
 const NIGHTS := ["0300", "2000"]
 const SKY_COLOURS := ["sky_top_color", "sky_horizon_color", "sky_cloud_lit", "sky_cloud_shade", "outdoor_distance_fog_color"]
+const LIGHTS := ["key_color", "outdoor_key_energy", "outdoor_key_volumetric_fog_energy", "key_angular_distance", "key_elevation_deg",
+	"street_energy_scale", "outdoor_street_fog_energy", "outdoor_street_halo_low"]
 
 
 ## The looks on either side of the night, with the night and the day each of them stands between.
@@ -284,16 +289,43 @@ func _dress(p: LightingPreset, kind: String, evening: bool) -> void:
 
 
 ## An evening or an early morning is never darker than the night beside it. (The looks were made for a night that was
-## black: at five in the rain one saw less than at midnight.) The sky they were made with is kept for the next time.
+## black: at five in the rain one saw less than at midnight.) What they were made with is kept for the next time.
 func _lead_over(p: LightingPreset, dark: LightingPreset, day: LightingPreset, kind: String) -> void:
-	if not p.has_meta("made"):
-		p.set_meta("made", SKY_COLOURS.map(func(what: String) -> Color: return p.get(what)))
+	if p.has_meta("made"):
+		_give_back(p, p.get_meta("made"))
+	else:
+		p.set_meta("made", (SKY_COLOURS + LIGHTS).map(func(what: String) -> Variant: return p.get(what)))
 	var closed := overcast(kind) > 0.7
-	for i in SKY_COLOURS.size():
-		p.set(SKY_COLOURS[i], lighter(dark.get(SKY_COLOURS[i]), evening_sky) if closed else p.get_meta("made")[i])
+	if closed:
+		for what: String in SKY_COLOURS:
+			p.set(what, lighter(dark.get(what), evening_sky))
+		_lighter_side(p, evening_side * dark.outdoor_key_energy / p.outdoor_exposure_high)
+		p.street_energy_scale = dark.street_energy_scale                         # the lamps have long been warm by then
+		p.outdoor_street_fog_energy = lamp_in_air
+		p.outdoor_street_halo_low = lamp_glow
 	var wanted := (evening_shade.y if closed else evening_shade.x) * dark.shade_light / p.outdoor_exposure_high
 	p.shade_light = maxf(_flat(p), minf(wanted, 0.8 * day.shade_light))      # (a foggy noon is not bright either)
 	p.air_light = 0.5 if closed else 0.0
+
+
+## The sun is all but down and the cloud is thick, but the sky on its side stays the lighter one: as wide as the
+## moon is there, from a third of the way up, with little of the red. (Without it a white fence was darker at five
+## than at three in the night.) The mist keeps the light it had.
+func _lighter_side(p: LightingPreset, at_least: float) -> void:
+	var was := p.outdoor_key_energy
+	if was >= at_least:
+		return
+	p.outdoor_key_energy = at_least
+	p.outdoor_key_volumetric_fog_energy *= was / at_least
+	p.key_color = moon_color.lerp(p.key_color, 0.35)
+	p.key_angular_distance = moon_width.y
+	p.key_elevation_deg = maxf(p.key_elevation_deg, 28.0)
+
+
+## 1 while the lamps are the light of the street: all night, and on an evening or a morning under a closed lid, when
+## they burn as at night. What is wet shows them then.
+static func lamplit(p: LightingPreset) -> float:
+	return maxf(p.night, minf(p.air_light * 2.0, 1.0))
 
 
 ## A look as it was made, before all this.
@@ -301,9 +333,15 @@ static func as_made(p: LightingPreset) -> LightingPreset:
 	if not p.has_meta("made"):
 		return p
 	var m: LightingPreset = p.duplicate()
-	for i in SKY_COLOURS.size():
-		m.set(SKY_COLOURS[i], p.get_meta("made")[i])
+	_give_back(m, p.get_meta("made"))
+	m.remove_meta("made")                      # what is mixed from it is made with something else
 	return m
+
+
+static func _give_back(p: LightingPreset, made: Array) -> void:
+	var what: Array = SKY_COLOURS + LIGHTS
+	for i in what.size():
+		p.set(what[i], made[i])
 
 
 ## So many times the flat light it was made with a look has in the shade: more than 1 for an evening that was too

@@ -393,7 +393,7 @@ func _target() -> Array:
 			var b: LightingPreset = presets["%s_%s" % [TIME_IDS[(i + 1) % n], weather]]
 			var m := _mix(a, _basis_of(a), b, _basis_of(b), into / span)
 			if _sunlit(a) and _sunlit(b):
-				m[1] = sun_basis(time_hours)
+				m[1] = sun_basis(time_hours, minf(a.key_elevation_deg, b.key_elevation_deg))
 			return m
 	var p: LightingPreset = presets[look_id()]
 	return [p, _basis_of(p)]
@@ -589,10 +589,11 @@ static func sun_angles(hours: float) -> Vector2:
 	return Vector2(rad_to_deg(el), rad_to_deg(az))
 
 
-## The key light's turn for the sun at `hours` (as LightingPreset.key_basis).
-static func sun_basis(hours: float) -> Basis:
+## The key light's turn for the sun at `hours` (as LightingPreset.key_basis), never lower than `lowest`: behind a
+## closed lid of cloud it is the light side of the sky, and that is higher than the sun (NightLook._lighter_side).
+static func sun_basis(hours: float, lowest := -90.0) -> Basis:
 	var a := sun_angles(hours)
-	var el := deg_to_rad(a.x)
+	var el := deg_to_rad(maxf(a.x, lowest))
 	var az := deg_to_rad(a.y)
 	var from := Vector3(sin(az) * cos(el), sin(el), -cos(az) * cos(el))
 	return Basis.looking_at(-from, Vector3.UP if absf(from.y) < 0.999 else Vector3.FORWARD)

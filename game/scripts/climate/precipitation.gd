@@ -6,6 +6,7 @@ extends Node3D
 ## calls, however hard it rains. The boxes and cylinders follow the camera;
 ## `SkyHeights` tells the shaders where the roofs are.
 
+const UNDER_SNOW := -110                 # the order in which cards on the ground are drawn (climate.gd)
 const DROPS := {"low": 2200, "medium": 3000, "high": 5200, "ultra": 7000}
 const SPLASHES := {"low": 420, "medium": 600, "high": 1100, "ultra": 1500}
 const FLAKES := {"low": 2600, "medium": 3400, "high": 6500, "ultra": 9000}
@@ -130,7 +131,7 @@ func _make_cover() -> void:
 	_cover.mesh = quad
 	var m := _material("snow_cover")
 	m.set_shader_parameter("noise_tex", load(NOISE))
-	m.render_priority = -100                       # under every other see-through thing
+	m.render_priority = UNDER_SNOW + 10            # under every other see-through thing but what lies on the ground
 	_cover.material_override = m
 	lying = m
 	_cover.extra_cull_margin = 16000.0

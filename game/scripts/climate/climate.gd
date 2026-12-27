@@ -62,6 +62,8 @@ const WETTABLE := {
 	"wood_weathered": [0.72, 0.72, 0.45], "porch_deck": [0.62, 0.78, 0.5], "plywood": [0.75, 0.75, 0.45],
 	"brick": [0.72, 0.80, 0.45], "siding": [0.78, 0.88, 0.45], "leaves": [0.55, 0.72, 0.5], "decal_leaves": [0.55, 0.72, 0.5],
 	"decal_litter": [0.62, 0.70, 0.5], "leaf_mound": [0.65, 0.62, 0.5],
+	"decal_crack": [0.50, 0.62, 0.6], "decal_oil": [0.35, 0.62, 0.7], "decal_tyre": [0.45, 0.42, 0.6],
+	"decal_grime": [0.60, 0.70, 0.5], "decal_moss": [0.70, 0.75, 0.5], "decal_moss_strip": [0.70, 0.75, 0.5], "decal_streaks": [0.65, 0.75, 0.5],
 	"m_ground_dirt": [0.6, 0.7, 0.5], "lawn_dead": [0.75, 0.75, 0.45], "lawn_leafy": [0.7, 0.75, 0.45], "grass_card": [0.8, 0.8, 0.45],
 	"metal_painted": [0.8, 0.95, 0.5], "metal_rust": [0.7, 0.82, 0.5],
 	# what lies about out there (small_props.gd), and the papers the wind has let go of (wind_litter.gd)
@@ -111,6 +113,7 @@ var _bolt_in := 6.0
 var _noise := FastNoiseLite.new()
 var _rng := RandomNumberGenerator.new()
 var _wettable: Array = []              # [material, roughness, colour, specular, how it changes]
+var _stains: Array = []                # [decal on the ground, its colour when it is dry]
 var _wet_shown := -1.0
 var _given := {}                       # shader value -> last number sent
 var _flash_base := [0.0, Color.WHITE, 0.0]
@@ -482,6 +485,10 @@ func _flash() -> void:
 # --- Wet streets -------------------------------------------------------------------------
 
 func _find_wettable(town: Node) -> void:
+	_lay_under_snow(town)
+	for d: Decal in town.find_children("*", "Decal", true, false):
+		if d.cull_mask & 1 and d.global_basis.y.normalized().y > 0.7 and not heights.covered(d.global_position):
+			_stains.append([d, d.modulate])
 	var seen := {}
 	for mi: MeshInstance3D in town.find_children("*", "MeshInstance3D", true, false):
 		if mi.mesh:
@@ -492,6 +499,33 @@ func _find_wettable(town: Node) -> void:
 			_note(mm.material_override, seen)
 			for s in mm.multimesh.mesh.get_surface_count():
 				_note(mm.multimesh.mesh.surface_get_material(s), seen)
+
+
+## Tyre marks, cracks, oil, leaves and papers are cards a finger's breadth over the ground, and see-through things
+## come after the snow: they lay on top of it. These come before it.
+func _lay_under_snow(town: Node) -> void:
+	var own := {}
+	for card: Array in ground_cards(town):
+		var m := card[2] as BaseMaterial3D
+		if m.resource_name == "puddle":                        # (standing_water.gd has its own already)
+			m.render_priority = Precipitation.UNDER_SNOW
+			continue
+		if not own.has(m):
+			own[m] = m.duplicate()                             # on a wall or a windscreen it stays where it is
+			own[m].render_priority = Precipitation.UNDER_SNOW
+		(card[0] as MeshInstance3D).set_surface_override_material(card[1], own[m])
+
+
+## [mesh, surface, material] of all cards on the ground, in the streets and in the yards beside them.
+static func ground_cards(town: Node) -> Array:
+	var found := []
+	for named: String in ["decals*", "close_*"]:
+		for mi: MeshInstance3D in town.find_children(named, "MeshInstance3D", true, false):
+			for s in mi.mesh.get_surface_count() if mi.mesh else 0:
+				var m := mi.get_active_material(s) as BaseMaterial3D
+				if m and m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and (named == "decals*" or m.resource_name.begins_with("decal_")):
+					found.append([mi, s, m])
+	return found
 
 
 func _note(m: Material, seen: Dictionary) -> void:
@@ -514,6 +548,12 @@ func _wet_everything() -> void:
 		c.a = (w[2] as Color).a
 		b.albedo_color = c
 		b.metallic_specular = lerpf(w[3], maxf(how[2], w[3]), wet)
+	for stain: Array in _stains:
+		if is_instance_valid(stain[0]):
+			var d := stain[0] as Decal
+			var c: Color = (stain[1] as Color) * lerpf(1.0, 0.62, wet)          # as the road does; left dry they shone out of it
+			c.a = d.modulate.a                                                 # (standing_water.gd's)
+			d.modulate = c
 
 
 # --- For the others ------------------------------------------------------------------------

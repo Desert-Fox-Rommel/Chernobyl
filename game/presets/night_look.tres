@@ -24,6 +24,7 @@ sky_fill_clear = 2.0
 sky_fill_low = 0.75
 evening_shade = Vector2(1.6, 2.1)
 evening_sky = 2.6
+evening_side = 1.0
 ground_bounce = 0.6
 leaves = 0.25
 rim = 0.16
