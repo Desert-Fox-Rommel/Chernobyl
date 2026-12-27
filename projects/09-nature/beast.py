@@ -51,8 +51,9 @@ def wrap(a):
 
 # --- The skeleton and the skin ------------------------------------------------------------------
 
-def build(o, joints, voxel):
-    """Give the mesh `o` a skeleton. joints: name -> (y, z) on the middle line or (x, y, z) for the left side."""
+def build(o, joints, voxel, close=False):
+    """Give the mesh `o` a skeleton. joints: name -> (y, z) on the middle line or (x, y, z) for the left side.
+    close: the mesh has holes (where the eyes go, or the mouth), to be stopped for the closed copy."""
     at = {}
     for k, v in joints.items():
         if k == "tail":
@@ -81,7 +82,7 @@ def build(o, joints, voxel):
         e.head, e.tail = a, b
         e.parent = data.edit_bones[p] if p else None
     bpy.ops.object.mode_set(mode="OBJECT")
-    _skin(o, arm, [b[0] for b in bones], voxel)
+    _skin(o, arm, [b[0] for b in bones], voxel, close)
     o.parent = arm
     mod = o.modifiers.new("Armature", "ARMATURE")
     mod.object = arm
@@ -121,12 +122,19 @@ def parts(mesh):
     return sorted(np.split(order, cuts), key=len, reverse=True)
 
 
-def _skin(o, arm, names, voxel):
+def _skin(o, arm, names, voxel, close=False):
     """Weights from a clean, closed copy of the body; loose parts (eyes, antlers, claws) stay stiff."""
     body = o.copy()
     body.data = o.data.copy()
     bpy.context.scene.collection.objects.link(body)
     _pick(body)
+    if close:
+        bm = bmesh.new()
+        bm.from_mesh(body.data)
+        bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(body.data)
+        bm.free()
     r = body.modifiers.new("r", "REMESH")
     r.mode, r.voxel_size = "VOXEL", voxel
     bpy.ops.object.modifier_apply(modifier="r")

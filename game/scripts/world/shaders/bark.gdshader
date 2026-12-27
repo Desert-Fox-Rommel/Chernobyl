@@ -20,6 +20,7 @@ uniform float wetness : hint_range(0.0, 1.0) = 0.6;
 uniform float moss_amount : hint_range(0.0, 1.0) = 0.6;
 uniform vec3 damp_dir = vec3(-0.35, 0.0, -1.0);     // the side out of the sun
 global uniform float climate_wet;              // the rain (scripts/climate/climate.gd)
+global uniform float climate_edge;             // the rim at night
 
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -76,4 +77,6 @@ void fragment() {
 	SPECULAR = 0.35;
 	AO = dry.r;
 	AO_LIGHT_AFFECT = 0.25;
+	RIM = climate_edge;
+	RIM_TINT = 0.4;
 }

@@ -64,6 +64,7 @@ var _cookie: Texture2D
 var _attributes: CameraAttributesPractical
 var _breath_timer := 2.0
 var _weather_timer := 0.0
+var _night := -1.0                  # how far the film has the night's grade (NightLook.grade)
 
 
 static func attach(main_node: Node) -> GraphicsExtras:
@@ -127,10 +128,9 @@ func _make_post() -> void:
 	post.material = _post_mat
 	layer.add_child(post)
 	post.visible = not "--no-post" in OS.get_cmdline_user_args()
-	if post.visible and RenderingServer.get_current_rendering_method() == "gl_compatibility":
+	if post.visible and GraphicsQuality.compatibility():
 		_make_contact_shade()
-	if "--no-grain" in OS.get_cmdline_user_args():    # comparison captures without grain
-		_post_mat.set_shader_parameter("grain", 0.0)
+	add_to_group("night_look")
 
 
 ## Draw over opaque geometry only. Keep the quad out of shadow maps,
@@ -585,6 +585,7 @@ func _process(delta: float) -> void:
 	if q != _quality:
 		_apply_quality(q)
 	_update_camera()
+	_develop()
 	_weather_timer -= delta
 	if _mist_mat and _weather_timer <= 0.0:
 		_weather_timer = 1.0
@@ -607,24 +608,24 @@ func _apply_quality(q: String) -> void:
 	_post_mat.set_shader_parameter("filter_edges", detailed and not GraphicsQuality.forward_plus())
 	for v in mist:
 		v.visible = high
-	var filtering := Viewport.ANISOTROPY_8X if q == "medium" else Viewport.ANISOTROPY_4X
-	get_viewport().anisotropic_filtering_level = Viewport.ANISOTROPY_16X if detailed else filtering
-	if not GraphicsQuality.forward_plus():
+	GraphicsQuality.configure_effects(get_viewport(), q)
+
+
+## The film: the town's nights have a grade of their own (res://presets/night_look.tres).
+func _develop() -> void:
+	var presets := main.get_node_or_null("LightingPresets") as LightingPresets
+	var night := presets.preset().night if presets and presets.outdoor else 0.0
+	if is_equal_approx(night, _night):
 		return
-	if high:
-		var fog_size := 128 if q == "ultra" else 96
-		RenderingServer.environment_set_volumetric_fog_volume_size(fog_size, fog_size)
-		var half_size := q != "ultra"
-		RenderingServer.environment_set_ssao_quality(
-			RenderingServer.ENV_SSAO_QUALITY_HIGH, half_size, 0.5, 2, 50.0, 300.0
-		)
-		RenderingServer.environment_set_ssil_quality(
-			RenderingServer.ENV_SSIL_QUALITY_HIGH, half_size, 0.5, 4, 50.0, 300.0
-		)
-	else:
-		RenderingServer.environment_set_volumetric_fog_volume_size(64, 64)
-		RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_MEDIUM, true, 0.5, 2, 50.0, 300.0)
-		RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_MEDIUM, true, 0.5, 4, 50.0, 300.0)
+	_night = night
+	NightLook.current().grade(_post_mat, night)
+	if "--no-grain" in OS.get_cmdline_user_args():    # comparison captures without grain
+		_post_mat.set_shader_parameter("grain", 0.0)
+
+
+func night_look_changed() -> void:
+	_night = -1.0
+	_weather_timer = 0.0
 
 
 ## High: the far street softens a little; aiming down the sight in first
@@ -652,12 +653,15 @@ func _update_camera() -> void:
 ## Mist is thick on a foggy night, thin on a clear day, between the two in
 ## normal weather.
 func _update_mist() -> void:
-	var presets := main.get_node_or_null("LightingPresets")
+	var presets := main.get_node_or_null("LightingPresets") as LightingPresets
 	var amount := 1.0
 	if presets:
-		var thick: float = {"foggy": 1.0, "normal": 0.6}.get(presets.get("weather"), 0.4)
-		var day: bool = (presets.call("preset") as LightingPreset).sky_sun_disc > 0.2
-		amount = thick * (0.6 if day else 1.0)
+		var p := presets.preset()
+		var thick: float = {"foggy": 1.0, "normal": 0.6}.get(presets.weather, 0.4)
+		amount = thick * (0.6 if p.sky_sun_disc > 0.2 else 1.0)
+		if presets.outdoor and p.night > 0.0:
+			var ground: float = NightLook.current().ground_mist.get(presets.weather, 0.4)
+			amount = lerpf(amount, ground, p.night)
 	_mist_mat.set_shader_parameter("amount", amount)
 
 
@@ -680,7 +684,7 @@ func _self_test() -> void:
 	# every atlas slot up front, at full cubemap resolution even on Low.
 	var rooms := main.find_children("*", "ReflectionProbe", true, false)
 	var probes := rooms.size()
-	var gl := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	var gl := GraphicsQuality.compatibility()
 	good = (_contact != null) == (gl and post.visible)
 	for probe: ReflectionProbe in rooms:
 		good = good and probe.cull_mask == HouseLights.HOME_LAYER

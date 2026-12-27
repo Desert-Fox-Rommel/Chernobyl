@@ -12,6 +12,8 @@ uniform sampler2D leaf_tex : source_color, filter_linear_mipmap_anisotropic, rep
 uniform float wetness : hint_range(0.0, 1.0) = 0.6;
 uniform float wind : hint_range(0.0, 3.0) = 1.0;
 
+global uniform vec3 climate_night_sky;         // what a leaf lets through of the sky at night; black by day
+
 varying vec2 cell_uv;
 varying float shade;
 
@@ -48,4 +50,7 @@ void fragment() {
 	ROUGHNESS = 0.86 - 0.24 * wetness;
 	SPECULAR = 0.3;
 	BACKLIGHT = vec3(0.45, 0.28, 0.1);
+	if (PROJECTION_MATRIX[3][3] == 0.0) {        // not for the bounced light: this is no lamp
+		EMISSION = ALBEDO * climate_night_sky;
+	}
 }

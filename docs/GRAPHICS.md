@@ -15,8 +15,8 @@ the menu, command-line overrides and recommended hardware.
 | House resolution | 77% | 86% | Native | Native |
 | Town resolution | 58% | 72% | Native | Native |
 | Anisotropic filtering | 4× | 8× | 16× | 16× |
-| Forward+ street shadow limit | 0 | 1 | 3 | 3 |
-| Compatibility street shadow limit | 0 | 1 | 2 | 3 |
+| Forward+ street shadow limit | 0 | 1 | 4 | 6 |
+| Compatibility street shadow limit | 0 | 1 | 3 | 3 |
 | Forward+ MSAA | Off | Off | 2× | 4× |
 | Compatibility MSAA | Off | Off | Off | 2× |
 | Forward+ fog | Distance | Distance | Volumetric, 96 | Volumetric, 128 |
@@ -59,6 +59,9 @@ Forward+ High and Ultra use Godot’s native screen reflections.
 
 ## Exterior light
 
+The town's nights have a light of their own, with all its settings in one file:
+[The town at night](NIGHT_LIGHT.md). What follows is what they share with the day.
+
 [TownAtmosphere](../game/scripts/graphics/town_atmosphere.gd) keeps the
 horizon and distance fog the same colour. Street lamps fall off a little
 faster, leaving cooler space between pools of light. Fog settles near
@@ -71,6 +74,13 @@ less emission in thick fog. The distant shadow limit recedes in mist
 and at night. A clear day keeps the full 110 m on Forward+ High and
 Ultra and 60 m on Compatibility. High gets a 4096 directional shadow
 atlas on both renderers.
+
+Lamps, moon and sun draw whatever throws their shadows once more, the sun
+several times over. So a thing of many materials throws its shadow from one
+plain mesh that is not seen itself: [the town's houses, parked cars and
+poles](../game/scripts/world/town_shade.gd), [number 14](../game/scripts/world/house_shade.gd)
+and [the cars that drive](../game/scripts/life/car_looks.gd). Wire and lattice
+keep the picture that cuts their holes.
 
 ## Room reflections
 
@@ -99,7 +109,7 @@ The project still uses reflection probes. No warnings are filtered.
 
 * **The street** has fresh grain each frame, most visible in shadow,
   a soft vignette and a gentle contrast curve. The split tone keeps the
-  shadows cool and the sodium lights warm. The [film pass](../game/scripts/graphics/post_fx.gdshader)
+  shadows cool and the street lamps warm. The [film pass](../game/scripts/graphics/post_fx.gdshader)
   keeps RGB aligned so lettering and wire do not show coloured fringes.
   On High and Ultra a diagonal neighbourhood restores local contrast in
   cloth and grain. On Compatibility the same samples steer the filter

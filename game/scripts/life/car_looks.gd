@@ -33,8 +33,8 @@ const TWO_TONE := {
 }
 const LAMPS := {                     # colour of the lens, and of the light through it
 	"lens": [Color(0.80, 0.83, 0.85, 0.24), Color(1.0, 0.88, 0.66)], "bulb": [Color(0.93, 0.91, 0.85), Color(1.0, 0.86, 0.62)],
-	"tail": [Color(0.33, 0.012, 0.012), Color(1.0, 0.03, 0.02)], "amber": [Color(0.72, 0.25, 0.02), Color(1.0, 0.42, 0.04)],
-	"reverse": [Color(0.72, 0.72, 0.69), Color(1.0, 0.95, 0.85)], "beacon": [Color(0.66, 0.27, 0.02), Color(1.0, 0.45, 0.05)],
+	"tail": [Color(0.33, 0.012, 0.012), Color(1.0, 0.03, 0.02)], "amber": [Color(0.72, 0.25, 0.02), Color(1.0, 0.54, 0.07)],
+	"reverse": [Color(0.72, 0.72, 0.69), Color(1.0, 0.95, 0.85)], "beacon": [Color(0.66, 0.27, 0.02), Color(1.0, 0.57, 0.09)],
 	"red": [Color(0.42, 0.015, 0.02), Color(1.0, 0.03, 0.03)], "blue": [Color(0.015, 0.04, 0.42), Color(0.05, 0.16, 1.0)],
 }
 

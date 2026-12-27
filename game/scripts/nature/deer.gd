@@ -188,18 +188,7 @@ func held_up(car: StreetCar) -> void:
 		stop()
 		return
 	_run(true)
-	var here := car.to_local(position)
-	var there := car.to_local(route[leg])
-	var nose := car.front + 1.2
-	var tail := -car.back - 1.2
-	var end := nose if absf(nose - here.z) + absf(nose - there.z) < absf(tail - here.z) + absf(tail - there.z) else tail
-	var side := (car.half + 0.9) * (1.0 if here.x >= 0.0 else -1.0)
-	var way := PackedVector3Array([position])
-	for x: float in ([side, -side] if there.x * side < 0.0 else [side]):
-		var p := car.to_global(Vector3(x, 0.0, end))
-		way.append(Vector3(p.x, ground(p.x, p.z), p.z))
-	way.append_array(route.slice(leg))
-	follow(way, legs, pace)
+	go_round(car, 1.2)
 
 
 func arrived() -> void:

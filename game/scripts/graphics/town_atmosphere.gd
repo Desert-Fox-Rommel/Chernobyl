@@ -19,13 +19,23 @@ static func horizon(p: LightingPreset) -> Color:
 	return Color(c.r * gain, c.g * gain, c.b * gain)
 
 
+## The light in the shade that has one colour and comes from everywhere: all of it by day, at night the little
+## that is left of it in the darkest corners (the rest is the sky's: shade(), graphics/night_look.gd).
 static func fill(p: LightingPreset) -> Color:
-	return p.ambient_color.lerp(p.sky_horizon_color, 0.14 * (1.0 - darkness(p)))
+	var c := p.ambient_color.lerp(p.sky_horizon_color, 0.14 * (1.0 - darkness(p)))
+	return c.lerp(NightLook.current().shadow_fill_color, NightLook.turned(p)) if p.night > 0.0 else c
 
 
 static func energy(p: LightingPreset) -> float:
 	# Keep a little more skylight in the pools between sodium lamps.
-	return p.outdoor_ambient_energy * lerpf(0.79, 0.95, darkness(p))
+	var e := p.outdoor_ambient_energy * lerpf(0.79, 0.95, darkness(p)) * NightLook.lift(p)
+	return lerpf(e, NightLook.current().shadow_fill / (1.0 - NightLook.FROM_SKY), NightLook.turned(p)) if p.night > 0.0 else e
+
+
+## What the whole sky throws on something that floats in it: rain, smoke, breath. Linear.
+static func skylight(p: LightingPreset) -> Color:
+	var flat := fill(p).srgb_to_linear() * energy(p)
+	return flat.lerp(NightLook.current().from_sky(p), NightLook.turned(p)) if p.night > 0.0 else flat
 
 
 static func distance_fog(env: Environment, p: LightingPreset, inside: float) -> void:
@@ -43,9 +53,28 @@ static func distance_fog(env: Environment, p: LightingPreset, inside: float) -> 
 	env.fog_sun_scatter = scatter if GraphicsQuality.forward_plus() else 0.0
 
 
-static func light(env: Environment, p: LightingPreset) -> void:
+## The light in the shade. By day one flat colour; at night most of it is the sky's own, brighter on what faces up.
+static func shade(env: Environment, p: LightingPreset) -> void:
 	env.ambient_light_color = fill(p)
 	env.ambient_light_energy = energy(p)
+	var share := NightLook.sky_share(p)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY if share > 0.0 else Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_sky_contribution = share
+
+
+## Behind the walls the sky is only what the windows let in. `inside` 0..1: how far the eye is in there. The bounced
+## light of High and Ultra sees the walls and does this by itself.
+static func shade_indoors(env: Environment, p: LightingPreset, inside: float) -> void:
+	var look := NightLook.current()
+	var share := NightLook.sky_share(p) * (1.0 - inside)
+	var weight := inside * p.night
+	env.ambient_light_color = fill(p).lerp(look.room_fill_color, weight)
+	env.ambient_light_energy = lerpf(energy(p) * (1.0 - NightLook.sky_share(p)), look.room_fill, weight) / (1.0 - share)
+	env.ambient_light_sky_contribution = share
+
+
+static func light(env: Environment, p: LightingPreset) -> void:
+	shade(env, p)
 	distance_fog(env, p, 0.0)
 	# Direct light still scatters through the bank. Reduce the uniform
 	# emission in denser air so lamps and windows can model its depth.

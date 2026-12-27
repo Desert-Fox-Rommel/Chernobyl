@@ -136,6 +136,7 @@ func _build() -> void:
 	bus = StreetCar.new()
 	bus.name = "MillBus"
 	bus.setup("bus", PAINT, 2, "", "m", 0.85, "mill", 0.12)
+	bus.position.y = -40.0                     # not for a moment in the hall of number 14, where the middle of the world is
 	add_child(bus)
 	bus.add_to_group("street_cars")
 	bus.open_door(0.0)

@@ -8,6 +8,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, specular_disabled, ambient_light_disabled;
 
 #include "res://scripts/climate/climate.gdshaderinc"
+#include "res://scripts/climate/lit_drop.gdshaderinc"
 
 uniform vec3 eye;
 uniform vec3 box = vec3(20.0, 12.0, 20.0);
@@ -51,6 +52,5 @@ void fragment() {
 }
 
 void light() {
-	// a drop throws light every way, so a street lamp lights the rain all round it
-	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * (LIGHT_IS_DIRECTIONAL ? 0.10 : 0.55) / PI;
+	DIFFUSE_LIGHT += through_drop(LIGHT_COLOR * ATTENUATION * (LIGHT_IS_DIRECTIONAL ? 0.10 : 0.55) / PI, VIEW, LIGHT);
 }

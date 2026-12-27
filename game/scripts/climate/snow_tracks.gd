@@ -170,9 +170,9 @@ func _everyone() -> void:
 				_walk(p, "boot" if p.spec["sex"] == "m" else "shoe", 1.0 if p.state == "run" else 0.64, 0.085)
 	if _wild:
 		for a in _wild.animals:
-			if GAITS.has(a.kind) and a.visible and not a.held:
-				var how: Array = GAITS[a.kind]
-				_walk(a, how[0], how[1], how[2])
+			if GAITS.has(a.family) and a.visible and not a.held:
+				var how: Array = GAITS[a.family]
+				_walk(a, how[0], how[1] * a.grown, how[2] * a.grown)
 	if _traffic and climate.snow > LIES:
 		for d in _traffic.everyone:
 			_roll(d.car)
@@ -196,8 +196,8 @@ func _warm_ones(eye: Vector3) -> void:
 	if _wild:
 		for a in _wild.animals:
 			var gap := eye.distance_squared_to(a.global_position)
-			if gap < 1600.0 and FURRY.has(a.kind) and a.is_visible_in_tree():
-				near.append([gap, Vector4(a.global_position.x, a.global_position.z, 1000.0, FURRY[a.kind])])
+			if gap < 1600.0 and FURRY.has(a.family) and a.is_visible_in_tree():
+				near.append([gap, Vector4(a.global_position.x, a.global_position.z, 1000.0, FURRY[a.family])])
 	if _traffic:                                         # in a car it is dry: snow stays on the roof
 		for d in _traffic.everyone:
 			var gap := eye.distance_squared_to(d.car.global_position)

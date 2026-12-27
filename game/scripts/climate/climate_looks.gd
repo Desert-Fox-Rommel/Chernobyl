@@ -22,8 +22,8 @@ const KINDS := {
 ## Put the looks of every kind at every time into LightingPresets' table.
 static func add_to(presets: LightingPresets) -> void:
 	for id: String in LightingPresets.TIME_IDS:
-		var clear: LightingPreset = presets.presets[id + "_clear"]
-		var foggy: LightingPreset = presets.presets[id + "_foggy"]
+		var clear := NightLook.as_made(presets.presets[id + "_clear"])
+		var foggy := NightLook.as_made(presets.presets[id + "_foggy"])
 		for kind: String in KINDS:
 			presets.presets["%s_%s" % [id, kind]] = make(clear, foggy, kind)
 

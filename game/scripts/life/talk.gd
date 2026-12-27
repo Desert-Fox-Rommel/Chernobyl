@@ -28,6 +28,13 @@ const NEWS := {
 	"bus": "tell %s about the bus",
 	"children": "tell %s about the school bus",
 	"pumpkin": "talk to %s",
+	"bobbin": "ask %s about the dog",
+	"duchess": "ask %s about the dog",
+	"waffles": "ask %s about the dog",
+	"the judge": "ask %s about the little dog",
+	"major": "ask %s about the old dog",
+	"turnip": "ask %s about the dog",
+	"crumb": "ask %s about the dog",
 }
 
 static var current: Talk

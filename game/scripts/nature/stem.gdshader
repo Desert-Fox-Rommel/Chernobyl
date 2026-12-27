@@ -6,6 +6,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 #include "res://scripts/world/shaders/detail.gdshaderinc"
 
 global uniform float climate_wet;
+global uniform float climate_edge;             // the rim at night
 
 uniform sampler2D bark_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D bark_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -30,4 +31,6 @@ void fragment() {
 	NORMAL_MAP = texture(bark_nrm, UV * tile).rgb;
 	ROUGHNESS = mix(0.72, 0.38, climate_wet);
 	SPECULAR = 0.35;
+	RIM = climate_edge;
+	RIM_TINT = 0.4;
 }

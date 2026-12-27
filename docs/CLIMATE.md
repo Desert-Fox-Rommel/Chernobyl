@@ -34,9 +34,11 @@ box is ticked again. Both are saved. `-- --climate=storm` starts with one.
 
 - **Rain** stops at the roofs. A map of the topmost surface over every 40 cm of the
   town tells the drops where to end, so the porch is dry a step behind the edge
-  where the gutter runs over. Splashes and rings are where the drops land.
+  where the gutter runs over. Splashes and rings are where the drops land. At
+  night a drop shows where it falls past a lamp, and hardly anywhere else.
 - **Streets** are dark and shine after 20 seconds of rain and are dry again two and
-  a half minutes after it. Steps splash on them.
+  a half minutes after it. Steps splash on them. At night every lamp, window and
+  headlight draws a long broken streak on them ([more](NIGHT_LIGHT.md)).
 - **Snow** lies after a good minute on everything that has no roof, thin at first,
   and melts in under two, sooner in rain. It crunches underfoot.
 - **Tracks.** Everything that treads or rolls on lying snow leaves its mark: the
@@ -117,7 +119,9 @@ Climate.current.tracks.mark("boot", Vector2(x, z), yaw)
 
 Shaders have the same as global values: `climate_wind`, `climate_drift`,
 `climate_rain`, `climate_wet`, `climate_snowing`, `climate_snow`, `climate_frost`
-and `climate_sun` (the way to the sun, and how far it has thawed what it reaches).
+and `climate_sun` (the way to the sun, and how far it has thawed what it reaches);
+for the night `climate_night_sky` (what a leaf lets through of it) and `climate_edge`
+(the `RIM` of whatever a lamp or the moon stands behind).
 
 - **A new kind** is a line in `KINDS` (`climate.gd`): how much falls, how it blows,
   how much colder than the air the ground gets on such a night (`chill`: that is what

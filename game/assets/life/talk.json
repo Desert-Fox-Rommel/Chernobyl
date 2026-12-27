@@ -19,6 +19,7 @@
    "tone": ["Did you hear it? Tell me you didn't hear the horn.|There's no steam in that place. There hasn't been for three years."],
    "bus": ["Line four. So it still keeps to the timetable.|Somebody ought to tell it there's nobody left down there to fetch."],
    "log": ["You read his book? Then you know as much as the county does.|More. You went and looked."],
+   "bobbin": ["Bobbin. Named for the part that never stops going round.|She used to start barking a full second before the horn blew. Every shift. I never did work that out."],
    "bye": ["Mind how you go.", "Get some sleep. One of us should."],
    "greet_night": ["Evening. Or whatever this is.", "You're up late."],
    "greet_day": ["Morning, neighbour.", "Holding up?"]
@@ -80,6 +81,7 @@
    "rain": ["My mother called this good weather for ducks and undertakers."],
    "snow": ["School's cancelled. Well. It was cancelled anyway."],
    "fog": ["You could lose a whole town in this. We're halfway there."],
+   "the judge": ["The Judge. He sits up there and hands it down to anyone who goes past.|He let you touch him? Then you've been acquitted."],
    "bye": ["Bring the dish back.", "Button that up, it's cold."],
    "greet_day": ["Good morning, dear.", "Hello again."],
    "greet_night": ["Good evening, dear."]
@@ -97,6 +99,7 @@
    "toby_after": ["I took him a bit of fish. He looked at me like I was late.", "He won't come home, you know. He's got a whole market now. I go and sit with him."],
    "rain": ["He hates the wet. He'll be under something. He's clever like that."],
    "snow": ["I looked for paw prints first thing. Isn't that silly."],
+   "the judge": ["He barks at everything he can see. I find that restful.|It's when he looks down Mill Road and doesn't bark that I go in."],
    "bye": ["If you see him, don't chase him. Just sit down. He'll come.", "Thank you for asking."],
    "greet_day": ["Hello, love.", "Morning."],
    "greet_night": ["Oh. You startled me."]
@@ -111,6 +114,7 @@
    ],
    "rain": ["And now the gutters. Listen to that. He'll be thrilled."],
    "snow": ["That's it. That's the last winter. I mean it this time."],
+   "major": ["Fourteen years old. My sister's building doesn't take dogs.|It's the first sensible reason Ray has come up with."],
    "bye": ["Think about it. It's a good kitchen.", "Don't tell Ray I said six."],
    "greet_day": ["Hello there.", "Hi."],
    "greet_night": ["Good night."]
@@ -126,6 +130,7 @@
    "rain": ["Gutters are holding. You hear that? Diane, you hear that?"],
    "snow": ["Pretty, isn't it. I've always said it's pretty here."],
    "tone": ["There's no power on that horn. I pulled it.|I pulled it."],
+   "major": ["Major. Deaf as a post. He slept right through the thirtieth of October.|Some nights I look at him and I'm jealous."],
    "bye": ["Watch your step on that corner, the flagstone's up.", "Take it easy."],
    "greet_day": ["How's the house?", "Hey there."],
    "greet_night": ["Evening."]
@@ -220,6 +225,7 @@
    "children": ["Emma says they keep a seat for her. On the school bus. The one that doesn't go anywhere.|I drive her to Ridge myself. I drive her every single day."],
    "rain": ["There go my candles."],
    "snow": ["Pumpkins in the snow. It looks like the calendar from the bank."],
+   "waffles": ["That's Waffles. Emma was four. It was that or Princess Truck.|He's met everybody on this street twice, and he's still surprised."],
    "bye": ["Take a pumpkin if you like. Please. Take three.", "Say hi to Emma if she's at the window."],
    "greet_day": ["Hi!", "Morning!"],
    "greet_night": ["Oh, hi. Everything all right?"]
@@ -236,6 +242,7 @@
    "snow": ["Well, that's the leaves taken care of."],
    "frost": ["You can't rake it when it's white. It's like combing glass."],
    "wind": ["Look at that. Look at that! There goes the whole pile."],
+   "waffles": ["He's meant to be a retriever. He brings back half of it.|He's afraid of the rake."],
    "bye": ["If you've got a spare rake, I've got a spare afternoon.", "Back to it."],
    "greet_day": ["Morning! Careful, they're slippery.", "Hey, fourteen."],
    "greet_night": ["Late for raking."]
@@ -268,6 +275,7 @@
    "rain": ["Rain's good for bread. Slow rise. Everything in a hurry is bad bread."],
    "snow": ["Flour on the inside, flour on the outside."],
    "frost": ["Mornings like this I leave the oven door open and call it advertising."],
+   "crumb": ["Crumb's not mine. She works nights, same as I do.|I pay her in rye. She sleeps on the job."],
    "bye": ["Come by at five.", "Go on, it's on the house. It's always on the house."],
    "greet_night": ["Mind the tray.", "You're too early for rolls."],
    "greet_day": ["Hungry?", "Hello, sweetheart."]
@@ -284,6 +292,7 @@
    "rain": ["Drum doesn't mind the rain. Hear it hiss?"],
    "snow": ["In Port-au-Prince my mother has this on a postcard. She thinks I made it up."],
    "tone": ["That. That's what I heard that Monday. That's why I backed up so fast.|That's the only reason I was anywhere near that tree."],
+   "duchess": ["She had me pinned in that bay for a day and a half. What did you do, just hold your hand out?|Huh. I went through a whole ham."],
    "bye": ["Stay warm.", "Come back if you find a chainsaw."],
    "greet_night": ["Come and get warm.", "Hey, my friend."],
    "greet_day": ["Hey, my friend."]
@@ -303,6 +312,7 @@
    "frost": ["Don't touch the barrier with your bare hand. The last fellow left some of himself on it."],
    "fog": ["You see the fire from the road? Good. Somebody ought to see something."],
    "tone": ["Nobody say anything. Just put another plank on."],
+   "duchess": ["Duchess. She's guarding the garage.|There's nothing in it. Nobody tell her."],
    "bye": ["Watch the third step up the hill, it's rotten.", "Take a coal for the road. That's a joke."],
    "greet_night": ["Grab a crate.", "Evening."],
    "greet_day": ["Hey."]
@@ -380,6 +390,7 @@
    "snow": ["A blanket. The ground likes a blanket."],
    "frost": ["That's the dahlias done. They'll be black by noon.|It's all right. They had a good year."],
    "pumpkin": ["Heard somebody's been shooting pumpkins. Fine.|Next year I plant you a row of your own."],
+   "turnip": ["Turnip. He digs, I plant. We've never once discussed it.|There's a spot by the top fence he won't dig. I don't plant it either."],
    "bye": ["Take a pumpkin.", "Mind the rake."],
    "greet_day": ["Ah, fourteen! Come, look at this one.", "Good, good. Mind the row."],
    "greet_night": ["Who's there? I have a hoe."]

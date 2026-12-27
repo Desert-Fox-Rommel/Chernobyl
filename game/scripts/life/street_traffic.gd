@@ -225,16 +225,16 @@ func _line_up() -> void:
 		var car := StreetCar.new()
 		car.name = "TrafficCar_" + String(data["kind"])
 		car.setup(data["kind"], data["paint"], data["plate"], data["who"], data["sex"])
-		add_child(car)
-		car.start(false)
-		car.add_to_group("street_cars")
 		var d := Drive.new()
 		d.car = car
 		d.night = data.get("night", false)
 		d.s = routes[0].length() * float(data["from"])
 		drives.append(d)
 		everyone.append(d)
-		_set_down(d)
+		_set_down(d)                       # before it comes into the world, as below: or it stands on number 14's lawn for a moment
+		add_child(car)
+		car.start(false)
+		car.add_to_group("street_cars")
 		car.reset_physics_interpolation()
 	for data: Dictionary in PARKED:
 		var car := SchoolBus.new() if data["kind"] == "bus" else StreetCar.new()

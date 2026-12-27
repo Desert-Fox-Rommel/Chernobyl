@@ -30,8 +30,9 @@ func think(dt: float) -> void:
 	if gap < 4.2 + wild.guest_speed * 0.9:
 		_bolt(wild.guest)
 		return
-	if wild.dog and wild.dog.visible and wild.dog.position.distance_to(position) < 5.0:
-		_bolt(wild.dog.position)
+	var dog := wild.dog_near(self, 5.0)
+	if dog:
+		_bolt(dog.position)
 		return
 	for d in wild.traffic_near(position, 13.0 if map.kind(position.x, position.z) == WalkMap.ROAD else 5.5):
 		if absf(d.v) > 1.0:
@@ -55,11 +56,12 @@ func think(dt: float) -> void:
 
 func _bolt(from: Vector3) -> void:
 	var to := away_from(from, 9.0, 17.0)
-	if to == Vector3.INF:
-		return
-	var way := map.path(position, to, false, false)
-	if way.size() < 2:
-		return
+	var way := map.path(position, to, false, false) if to != Vector3.INF else PackedVector3Array()
+	if way.size() < 2:                             # a garden with a fence round it: then to somewhere it can see
+		to = away_from(from, 4.0, 10.0, 24, true)
+		if to == Vector3.INF:
+			return
+		way = PackedVector3Array([position, to])
 	var zigzag := PackedVector3Array([way[0]])
 	var side := 1.0 if rng.randf() < 0.5 else -1.0
 	for i in range(1, way.size()):

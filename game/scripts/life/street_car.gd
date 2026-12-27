@@ -497,7 +497,7 @@ func signal_to(side: int) -> void:
 	signals = side
 	_blink = 0.0
 	if side == 2 and _hazard.is_empty():
-		_hazard = [_wash(Color(1.0, 0.45, 0.06), 6.5, Vector3(0, 0.75, front + 0.05)), _wash(Color(1.0, 0.45, 0.06), 6.5, Vector3(0, 0.75, -back - 0.05))]
+		_hazard = [_wash(Color(1.0, 0.54, 0.08), 6.5, Vector3(0, 0.75, front + 0.05)), _wash(Color(1.0, 0.54, 0.08), 6.5, Vector3(0, 0.75, -back - 0.05))]
 	set_process(is_processing() or side != 0)
 	_show_lamps()
 
@@ -536,7 +536,7 @@ func _find_beacons() -> void:
 			light.spot_angle = 34.0
 			light.spot_angle_attenuation = 0.8
 			light.light_energy = 7.0
-			light.light_volumetric_fog_energy = 3.0
+			light.light_volumetric_fog_energy = 1.8
 			light.light_bake_mode = Light3D.BAKE_DISABLED
 			light.distance_fade_enabled = true
 			light.distance_fade_begin = 70.0
