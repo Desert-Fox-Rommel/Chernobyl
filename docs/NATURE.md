@@ -16,7 +16,7 @@ all of it moves with the same wind and gets wet in the same rain.
 
 | Who | Where | What they do |
 | --- | --- | --- |
-| Four white-tailed deer | A front lawn on Ashgrove, the lots behind it, the allotments, the wood | Graze, look up, step away. Come too close, run or shoot and they bound over the fences and out of the map; the herd turns up somewhere else a few minutes later. |
+| Four white-tailed deer | A front lawn on Ashgrove, the lots behind it, the allotments, the wood | Graze, look up, step away. Come too close, run or shoot and they bound over the fences, round a car if one is in the way, and out of the map; the herd turns up somewhere else a few minutes later. |
 | A stray dog | Its own round of bins, posts and doorsteps | Smells, sits, barks at cars and cats. Walk up slowly and pat it (**E**) and it comes along for a few minutes. Runs from shots, finds a roof in the rain and shakes itself after it. Afraid of thunder. |
 | Three cats | Number 14's porch, 16's porch, the market square | Sit, wash, doze, stalk along the fences; can be stroked (**E**). |
 | Rabbits, grey squirrels | Lawns, allotments; six of the garden trees | A squirrel goes up its tree and round the back of the trunk from you. |

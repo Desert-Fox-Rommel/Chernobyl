@@ -611,7 +611,7 @@ func _build_menu() -> void:
 	box.move_child(row, 3)
 	row = presets._row(box, "Climate")
 	_auto_box = CheckBox.new()
-	_auto_box.text = "CHANGES BY ITSELF"
+	_auto_box.text = "CHANGES BY ITSELF   (F5: the next weather)"
 	_auto_box.toggled.connect(func(on: bool) -> void: set_auto(on))
 	row.add_child(_auto_box)
 	box.move_child(row, 4)
