@@ -43,8 +43,14 @@ static func run(world: Node3D) -> void:
 	_thunder(w)
 	_deer(w, player)
 	_night(w, main)
+	# Time does not pass for the people in what follows: whoever is crossing the road would stand there for ever.
+	var folk := w.get_tree().get_nodes_in_group("townsfolk").filter(func(p: Node3D) -> bool: return p.visible)
+	for p: Node3D in folk:
+		p.visible = false
 	_rabbit_in_the_road(w)
 	_traffic(w, player)
+	for p: Node3D in folk:
+		p.visible = true
 	say(_shrunk < 0.01, "their bones keep their size (off by %.4f at most)" % _shrunk)
 	print("TEST wildlife-selftest passed: ", ok)
 	world.get_tree().quit(0 if ok else 1)
@@ -177,8 +183,16 @@ static func _traffic(w: Wildlife, player: CharacterBody3D) -> void:
 				still[d] = 0.0 if d.v > 0.05 else float(still.get(d, 0.0)) + TICK
 				if still[d] > worst:
 					worst = still[d]
-					why = "%s at %.0f, %.0f, for a %s" % [d.car.kind, d.car.position.x, d.car.position.z, d.blocker]
+					why = "%s at %.0f, %.0f, for a %s" % [d.car.kind, d.car.position.x, d.car.position.z, _who_stands_near(d.car) if d.blocker == "person" else d.blocker]
 	say(w.traffic.laps - laps >= 5 and worst < 45.0, "in three minutes the cars came round %d times; the longest stop took %.0f s (%s)" % [w.traffic.laps - laps, worst, why])
+
+
+static func _who_stands_near(car: StreetCar) -> String:
+	var nose := car.global_position + car.global_basis.z * car.front
+	var near := car.get_tree().get_nodes_in_group("townsfolk") + car.get_tree().get_nodes_in_group("animals")
+	near = near.filter(func(n: Node3D) -> bool: return n.visible)
+	near.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_to(nose) < b.global_position.distance_to(nose))
+	return "%s %.1f m off" % [near[0].name, near[0].global_position.distance_to(nose)] if near else "nobody"
 
 
 ## Let the animals live for so long, or until `done`; returns how long it took. The

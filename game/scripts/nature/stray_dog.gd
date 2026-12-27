@@ -99,13 +99,13 @@ func think(dt: float) -> void:
 			if not on_way():
 				if _wet > 0.35:
 					_shake()
-				elif rest != "lie" and _t <= 0.0:
-					rest = "lie" if rng.randf() < 0.6 else "sit"
-					_t = 30.0
-				if wild.rain < 0.05 and rng.randf() < 0.03:
+				elif _t <= 0.0 and wild.rain < 0.05 and rest != "stand":       # it is over, and it has waited a while
 					_mood = "idle"
 					rest = "stand"
 					_t = 2.0
+				elif _t <= 0.0 and rest != "lie":
+					rest = "lie" if rng.randf() < 0.6 else "sit"
+					_t = rng.randf_range(15.0, 35.0)
 
 
 func _next_haunt() -> void:

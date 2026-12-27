@@ -57,7 +57,7 @@ const FILE := "res://presets/night_look.tres"
 @export_range(0.5, 4.0, 0.01) var sky_fill_clear := 2.0
 ## Dusk and dawn stay as they were made, but their shade has at least so many times the light it has in the night
 ## beside them: under an open sky, and under a closed lid of cloud.
-@export var evening_shade := Vector2(1.35, 2.1)
+@export var evening_shade := Vector2(1.6, 2.1)
 ## Under a closed lid there is no red in the evening: it has the night's own sky, so many times as bright.
 @export_range(1.0, 6.0, 0.01) var evening_sky := 2.6
 ## What the wet ground sends back up, under eaves and branches.

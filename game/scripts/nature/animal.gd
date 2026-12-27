@@ -336,7 +336,7 @@ func crying() -> bool:
 
 ## A run of the kind that shakes someone off: the open place farthest from
 ## `from` among some within these distances.
-func away_from(from: Vector3, least: float, most: float, tries := 14) -> Vector3:
+func away_from(from: Vector3, least: float, most: float, tries := 14, in_sight := false) -> Vector3:
 	var best := Vector3.INF
 	var score := -INF
 	for i in tries:
@@ -346,8 +346,10 @@ func away_from(from: Vector3, least: float, most: float, tries := 14) -> Vector3
 		var z := position.z + cos(a) * r
 		if not map.open(x, z) or map.kind(x, z) == WalkMap.BOARDS:
 			continue
-		var s := Vector2(x - from.x, z - from.z).length() + (4.0 if map.clear(position, Vector3(x, 0, z), hooves) else 0.0) \
-			+ (2.0 if map.kind(x, z) == WalkMap.SOFT else 0.0)
+		var straight := map.clear(position, Vector3(x, 0, z), hooves)
+		if in_sight and not straight:
+			continue
+		var s := Vector2(x - from.x, z - from.z).length() + (4.0 if straight else 0.0) + (2.0 if map.kind(x, z) == WalkMap.SOFT else 0.0)
 		if s > score:
 			score = s
 			best = map.on_ground(x, z)
