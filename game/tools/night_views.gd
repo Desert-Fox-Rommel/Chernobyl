@@ -345,7 +345,9 @@ func _copy_mesh(from: GeometryInstance3D, to: GeometryInstance3D) -> void:
 				drawn_as = RenderingServer.mesh_get_surface(mesh.get_rid(), i)["primitive"]
 			var m: Material = list[i]
 			var arrays := _all_arrays(mesh.surface_get_arrays(i), m)
-			copy.add_surface_from_arrays(drawn_as as Mesh.PrimitiveType, arrays)
+			# what its own arrays (CUSTOM0 to 3) are made of: the washing on the line has some
+			var own := (mesh as ArrayMesh).surface_get_format(i) & 0x1FFE000 if mesh is ArrayMesh else 0
+			copy.add_surface_from_arrays(drawn_as as Mesh.PrimitiveType, arrays, [], {}, own)
 			copy.surface_set_material(i, _copy_material(m))
 			var made_for := "%s | %d" % [_kind_of(copy.surface_get_material(i)), copy.surface_get_format(i) & 0x1FFF]
 			_kinds[made_for] = int(_kinds.get(made_for, 0)) + 1

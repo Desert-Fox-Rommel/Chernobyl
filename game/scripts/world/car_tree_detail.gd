@@ -241,7 +241,7 @@ func trees() -> void:
 	_fallen(town_trees, bark)
 	for tree: Array in town_trees:
 		var at: Vector3 = (tree[0] as Transform3D).origin
-		wp.decal(PhotoTextures.GEN + "fallen_leaves_ground.png", at + Vector3(0, 0.2, 0), Vector3.DOWN, rng.randf_range(3.0, 4.2), rng.randf_range(3.0, 4.2), 1.0,
+		wp.decal(PhotoTextures.GEN + "fallen_leaves_ground.png", at, Vector3.DOWN, rng.randf_range(3.0, 4.2), rng.randf_range(3.0, 4.2), 0.7,
 			Color(0.9, 0.84, 0.78), Vector3(rng.randf() - 0.5, 0, rng.randf() - 0.5).normalized(), 45.0)
 
 

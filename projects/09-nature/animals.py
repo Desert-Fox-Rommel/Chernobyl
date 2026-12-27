@@ -26,7 +26,7 @@ from mathutils.bvhtree import BVHTree
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
-from beast import Frame, Rig, build, bump, parts, smooth, step, wave        # noqa: E402
+from beast import Body, Frame, Rig, build, bump, parts, smooth, step, wave  # noqa: E402
 
 SOURCE = ROOT / "assets/cache/animals"
 OUT = ROOT / "game/assets/animals"
@@ -573,7 +573,8 @@ def dog():
              hip=(0.055, 0.275, 0.50), stifle=(0.075, 0.235, 0.335), hock=(0.072, 0.398, 0.215), hball=(0.070, 0.392, 0.045), htip=(0.070, 0.335, 0.012),
              blade=(0.045, -0.155, 0.61), shoulder=(0.068, -0.245, 0.465), elbow=(0.070, -0.140, 0.365), carpus=(0.070, -0.165, 0.145), fball=(0.070, -0.183, 0.045), ftip=(0.070, -0.243, 0.012))
     J = {n: ([tuple(c * k for c in v) for v in vs] if n == "tail" else tuple(c * k for c in vs)) for n, vs in J.items()}
-    rig = build(o, J, 0.011)
+    skin = Body(o, J, 0.011, 0.45)
+    rig = skin.rig
     rig.stand(0.325 * k, -0.235 * k, 0.012 * k)
     rig.slides = ("neck2", "head")
     shut = -0.30                                           # the wolf was modelled with its mouth open
@@ -597,35 +598,52 @@ def dog():
         tail(fr, 0.35, 0.30 * wave(t, 9) * (0.4 + 0.6 * bump(t, 0.2, 0.9)), 0.4)
         return fr
 
-    def sit(t, talk=0.0):
-        fr = base(0.12, t * 14)
-        fr.shift = Vector((0, -0.145 * k, -0.375 * k + 0.002 * wave(t, 4)))
-        fr.turn = (-0.80, 0, 0)
+    def seat():
+        fr = base()
         for side, s in (("L", 1), ("R", -1)):
             fr.lie["hind_" + side] = ((164, -36, 176, 181), 9 * s)
             fr.feet["fore_" + side] = (0.02 * k, 0.0, 0.0, -0.008 * s)
         fr.add(["spine"], pitch=-0.10)
+        fr.add(["chest"], pitch=0.18)
+        return fr, skin.sit(fr)
+    seated, lean = seat()
+
+    def sit(t):
+        fr = base(0.12, t * 14)
+        fr.shift = seated.shift + Vector((0, 0, 0.002 * wave(t, 4)))
+        fr.turn, fr.feet, fr.lie = seated.turn, dict(seated.feet), dict(seated.lie)
+        fr.add(["spine"], pitch=-0.10)
         fr.add(["chest"], pitch=0.18 + 0.010 * wave(t, 4))
-        fr.add(["neck", "neck2"], pitch=0.10 + 0.03 * wave(t), yaw=0.16 * wave(t, 1, 0.15))
-        fr.add(["head"], pitch=0.42, yaw=0.18 * wave(t, 1, 0.1), roll=0.10 * bump(t, 0.55, 0.8))
-        fr.add(["tail1"], pitch=1.52)
-        fr.add(["tail2"], pitch=0.05, yaw=0.45 * wave(t, 7) * bump(t, 0.3, 0.95))
-        fr.add(["tail3"], pitch=0.0, yaw=0.30 * wave(t, 7, -0.1) * bump(t, 0.3, 0.95))
+        up = lean - 0.80
+        fr.add(["neck", "neck2"], pitch=0.10 + 0.42 * up + 0.03 * wave(t), yaw=0.16 * wave(t, 1, 0.15))
+        fr.add(["head"], pitch=0.42 + 0.58 * up, yaw=0.18 * wave(t, 1, 0.1), roll=0.10 * bump(t, 0.55, 0.8))
+        going = bump(t, 0.3, 0.95)
+        skin.tail_down(fr, 0.0, 0.45 * going * wave(t, 7), 0.30 * going * wave(t, 7, -0.1), thick=0.040)
         return fr
 
-    def lie(t):
+    def flat():
+        """Let down until the skin touches the floor."""
         fr = base(0.0)
-        fr.shift = Vector((0, 0, -0.337 * k + 0.004 * wave(t, 2)))
         fr.turn = (0.0, 0, 0.10)
         for side, s in (("L", 1), ("R", -1)):
             fr.lie["hind_" + side] = ((196, -22, 178, 180), 24 * s)
             fr.lie["fore_" + side] = ((-140, -20, 188, 181, 180), 5 * s)
+        fr.add(["spine", "chest"], pitch=0.05)
+        skin.down(fr, "hips", "spine", "chest", "thigh", "arm")
+        skin.paws_down(fr)
+        return fr
+    low = flat()
+
+    def lie(t):
+        fr = base(0.0)
+        fr.shift = low.shift + Vector((0, 0, 0.004 * wave(t, 2)))
+        fr.turn, fr.lie = low.turn, dict(low.lie)
         fr.add(["spine", "chest"], pitch=0.05 + 0.010 * wave(t, 2))
-        fr.add(["neck", "neck2"], pitch=0.66, yaw=0.20)
-        fr.add(["head"], pitch=-0.36, roll=0.05)
+        skin.chin(fr, 0.012)
+        fr.add(["neck", "neck2"], yaw=0.20)
+        fr.add(["head"], roll=0.05)
         fr.add(["ear_L"], pitch=-0.3 * bump(t, 0.4, 0.46))
-        fr.add(["tail1"], pitch=0.45, yaw=0.5)
-        fr.add(["tail2", "tail3"], pitch=0.45, yaw=1.3)
+        skin.tail_down(fr, 0.25, 0.40, 0.45, thick=0.040)               # a wide bend: a sharp one looked cut off from the side
         return fr
 
     def walk(t):
@@ -788,7 +806,8 @@ def cat():
              ear0=(0.028, -0.137, 0.316), ear1=(0.041, -0.131, 0.341), tail=[(0.137, 0.25), (0.165, 0.32), (0.192, 0.385), (0.208, 0.425), (0.190, 0.447)],
              hip=(0.021, 0.115, 0.200), stifle=(0.028, 0.080, 0.128), hock=(0.022, 0.112, 0.066), hball=(0.022, 0.070, 0.016), htip=(0.022, 0.044, 0.008),
              blade=(0.020, -0.100, 0.235), shoulder=(0.028, -0.152, 0.183), elbow=(0.027, -0.110, 0.135), carpus=(0.021, -0.124, 0.056), fball=(0.020, -0.137, 0.022), ftip=(0.018, -0.161, 0.016))
-    rig = build(o, J, 0.0042)
+    skin = Body(o, J, 0.0042, 0.192)
+    rig = skin.rig
     rig.stand(0.060, -0.150, 0.007, 0.007)
 
     def sit(t):
@@ -810,18 +829,24 @@ def cat():
         fr.add(["tail4"], yaw=0.5 + 0.35 * bump(t, 0.35, 0.45) + 0.4 * bump(t, 0.75, 0.85), pitch=0.10)
         return fr
 
-    def loaf(t):
+    def tucked():
         fr = Frame()
-        fr.shift = Vector((0, 0, -0.118 + 0.002 * wave(t, 2)))
         for side, s in (("L", 1), ("R", -1)):
             fr.lie["hind_" + side] = ((196, -24, 178, 180), 14 * s)
             fr.lie["fore_" + side] = ((-126, -22, 184, 184, 184), 4 * s)
+        fr.add(["spine", "chest"], pitch=0.03)
+        skin.down(fr, "hips", "spine", "chest", "thigh", "shin", "arm")
+        skin.paws_down(fr)
+        return fr
+    low = tucked()
+
+    def loaf(t):
+        fr = Frame()
+        fr.shift, fr.lie = low.shift + Vector((0, 0, 0.002 * wave(t, 2))), dict(low.lie)
         fr.add(["spine", "chest"], pitch=0.03 + 0.010 * wave(t, 2))
         fr.add(["neck", "neck2"], pitch=0.22 + 0.06 * wave(t))
         fr.add(["head"], pitch=0.05 + 0.10 * bump(t, 0.3, 0.6))
-        fr.add(["tail1"], pitch=-1.50, yaw=0.7)
-        fr.add(["tail2"], pitch=-0.15, yaw=0.9)
-        fr.add(["tail3", "tail4"], yaw=1.0, pitch=0.2)
+        skin.tail_down(fr, 0.55, 0.65, 0.75, 0.80, thick=0.014)
         return fr
 
     def stroll(t):

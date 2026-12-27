@@ -48,7 +48,7 @@ static func moisture(preset: LightingPreset) -> float:
 	return lerpf(damp, 1.0, Climate.current.wet) if Climate.current else damp
 
 
-## `night` 0..1: how far the street has the light of res://presets/night_look.tres, and its wet with it.
+## `night` 0..1: how far the street has the wet of res://presets/night_look.tres.
 func weather(wetness: float, detailed: bool, night := 0.0) -> void:
 	# Forward+ High and Ultra have native screen reflections. Skip the
 	# extra draw on dry roads or when the cheaper quality tiers are used.

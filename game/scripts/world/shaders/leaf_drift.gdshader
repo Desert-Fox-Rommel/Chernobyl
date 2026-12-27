@@ -9,6 +9,7 @@ uniform sampler2D leaf_arm : filter_linear_mipmap, repeat_enable;
 uniform sampler2D torn_edge : filter_linear_mipmap, repeat_enable;
 uniform sampler2D water : filter_linear_mipmap, repeat_enable;
 uniform float wetness = 0.6;
+global uniform float climate_wet;       // the rain (scripts/climate/climate.gd)
 
 varying vec2 ground;
 varying float height;
@@ -28,6 +29,8 @@ void fragment() {
 	ALPHA = edge * smoothstep(0.0, 0.012, height);
 	ALPHA_SCISSOR_THRESHOLD = 0.4;
 	vec3 tint = mix(vec3(0.80, 0.84, 0.89), COLOR.rgb, 0.22);
+	// Soaked leaves are brown: under a grey sky, or a warm lamp in blue air, the red of the dry ones was a carpet.
+	tint *= mix(vec3(1.0), vec3(0.80, 1.10, 0.92), climate_wet);
 	ALBEDO = texture(leaf_albedo, uv).rgb * tint * (1.0 - 0.31 * wet);
 	NORMAL_MAP = texture(leaf_normal, uv).rgb;
 	AO = dry.r * mix(0.63, 1.0, crest);

@@ -63,7 +63,8 @@ void fragment() {
 	float leaves = smoothstep(1.03, 1.27, bank + (dry.r - 0.72) * 0.25);
 	leaves *= 1.0 - 0.72 * bare;
 	vec3 colour = mix(hay, texture(dirt_albedo, d).rgb * 0.79, bare);
-	colour = mix(colour, texture(leaf_albedo, l).rgb * 0.76, leaves);
+	vec3 soaked = mix(vec3(1.0), vec3(0.80, 1.10, 0.92), climate_wet);        // brown, not red: as leaf_drift.gdshader
+	colour = mix(colour, texture(leaf_albedo, l).rgb * soaked * 0.76, leaves);
 	relief = mix(relief, normal_at(dirt_normal, d, 0.4), bare);
 	NORMAL_MAP = mix(relief, normal_at(leaf_normal, l, 1.9), leaves);
 	response = mix(response, texture(dirt_arm, d).rg, bare);

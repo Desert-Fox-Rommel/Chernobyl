@@ -62,10 +62,10 @@ void fragment() {
 	float worn = dry.g - 0.29 * damp;
 	float wet_rough = film_rough * (0.72 + 0.85 * dry.g) * (1.18 - 0.62 * smoothstep(0.10, 0.52, film));
 	float still = still_rough;
+	float finest = max(length(dFdx(ground)), length(dFdy(ground)));       // out here: in the branch the next pixel may have none
 	if (climate_rain * ring_strength > 0.01 && standing > 0.02) {
 		// Rings close by; further off they are finer than a pixel and only make the water rougher.
 		float away = length(VERTEX);
-		float finest = max(length(dFdx(ground)), length(dFdy(ground)));
 		float seen = (1.0 - smoothstep(ring_reach * 0.55, ring_reach, away)) * (1.0 - smoothstep(0.012, 0.045, finest));
 		vec2 tilt = vec2(0.0);
 		if (seen > 0.01) {

@@ -505,8 +505,10 @@ func _wet_ground(town: Node3D) -> void:
 
 func update_paving(preset: LightingPreset, detailed: bool) -> void:
 	var wetness := WetPaving.moisture(preset)
-	_paving.weather(wetness, detailed, preset.night)
+	# On a dull evening the lamps burn long before it is night, and a wet street shows them as soon as they do.
+	_paving.weather(wetness, detailed, maxf(preset.night, preset.air_light))
 	_yards.weather(wetness, detailed)
+	_leafy.weather(maxf(Climate.current.wet if Climate.current else 0.0, 0.7 * maxf(preset.night, preset.air_light)))
 	var detail := get_node_or_null("WorldPass/CarTreeDetail") as CarTreeDetail
 	if detail:
 		detail.weather(wetness, detailed)
