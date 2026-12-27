@@ -2,11 +2,11 @@ class_name StandingWater
 extends RefCounted
 ## Where water stands on the town's paving: a map of its depth seen from above, for paving.gdshader.
 ##
-## By day the puddles are photos and cards laid on the ground: the town's own "puddle" cards, the photos of a puddle
-## and of a pothole's dry gravel (user_photos.gd), the dark rings and gutters of road_edges.gd. At night those were
-## holes in the light, for the sky painted in them has no lamps in it. So the paving's own water (a mirror, with the
-## rings of the drops on it and the lamps in it) rises in the same places as they are put away, and goes down again
-## when they come back.
+## On a dry day the puddles are photos and cards laid on the ground: the town's own "puddle" cards, the photos of a
+## puddle and of a pothole's dry gravel (user_photos.gd), the dark rings and gutters of road_edges.gd. At night those
+## were holes in the light, for the sky painted in them has no lamps in it, and in the rain no drop falls in them. So
+## the paving's own water (a mirror, with the rings of the drops on it and the lamps in it) rises in the same places
+## as they are put away, and goes down again when they come back.
 
 const METRES := 0.125                    # of ground in a pixel of the map
 const SHORE := 0.34                      # how far the edge wanders in and out, of the puddle's own size

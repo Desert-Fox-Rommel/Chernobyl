@@ -80,12 +80,16 @@ sidewalk shines in the lamplight and is still no mirror. Leaves turn brown when 
 are soaked, whatever tree they fell from; the carpets under the maples are red in the
 sun, and lose most of that under the lamps, where they used to glow like embers.
 
-The town's puddles and potholes are photos and cards by day. At night a painted sky is
-a hole in the light, so they are put away and the street's own water rises in the same
-places, by a map of its depth that is made while the game loads
+The town's puddles and potholes are photos and cards on a dry day. At night a painted
+sky is a hole in the light, so they are put away and the street's own water rises in the
+same places, by a map of its depth that is made while the game loads
 ([`standing_water.gd`](../game/scripts/world/standing_water.gd)): with a shore that
-wanders between the stones, rings on it, and the lamps and the clouds in it. Papers,
-wrappers and boxes in the street soak as well.
+wanders between the stones, rings on it, and the lamps and the clouds in it. In the rain
+it does so by day too. Papers, wrappers and boxes in the street soak as well.
+
+Lamps that burn on a dark day hardly show on the ground: `lamps_show` in the looks of
+[`climate_looks.gd`](../game/scripts/climate/climate_looks.gd), and none of them throws
+a shadow then.
 
 The long streaks are worked out from where the lamps, windows and headlights
 really are (`wet_glints.gd` hands the nearest over, `wet_glints.gdshaderinc` draws

@@ -4,7 +4,8 @@ extends RefCounted
 ##
 ## Every kind has a look for every hour; the map knows the roofs; a storm wets
 ## the streets and a dry spell dries them back to what they were; where puddles lie
-## by day there is real water in a rainy night; snow comes with
+## by day there is real water in a rainy night; lamps that burn at a rainy noon
+## leave the street to the sky; snow comes with
 ## frost and melts, and feet and tyres leave their marks in it; there is smoke where
 ## somebody has a fire, and breath in the cold; on a clear still night the grass turns
 ## white, and shows where somebody has walked; what hangs between the houses swings
@@ -31,6 +32,7 @@ static func run(climate: Climate) -> void:
 	_map(climate)
 	_storm(climate)
 	_puddles(climate)
+	_lamps_at_noon(climate)
 	_snow(climate)
 	_tracks(climate)
 	_frost(climate)
@@ -129,6 +131,7 @@ static func _puddles(c: Climate) -> void:
 	# how much of the pictures is there: the least of any, and the most
 	var at := func(kind: String, hour: float) -> Vector2:
 		c.kind = kind
+		c.presets.weather = kind
 		c.presets.time_hours = hour
 		c.settle()
 		c.presets._show_target()
@@ -141,7 +144,33 @@ static func _puddles(c: Climate) -> void:
 	say(water.depth_at(Vector3(-16.0, 0.0, 14.2)) == 0.0 and water.depth_at(Vector3(1.8, 0.0, -3.0)) == 0.0, "none in the middle of the road or in the hall")
 	var pictures: Array = [at.call("rain", 3.0), at.call("rain", 12.0), at.call("clear", 3.0), at.call("clear", 12.0)]
 	say(pictures[0].y < 0.01 and pictures[2].y < 0.05, "at night their pictures are put away, in the rain and without (%.2f, %.2f)" % [pictures[0].y, pictures[2].y])
-	say(pictures[1].x > 0.99 and pictures[3].x > 0.99, "by day they lie there again, rain or sun (%.2f, %.2f)" % [pictures[1].x, pictures[3].x])
+	say(pictures[1].y < 0.01 and pictures[3].x > 0.99, "by day only while it rains (%.2f, %.2f)" % [pictures[1].y, pictures[3].x])
+	at.call(was[0], was[1])
+
+
+## The weather lights them on a dark day. One sees that they burn, and next to nothing of it on the road.
+static func _lamps_at_noon(c: Climate) -> void:
+	var was := [c.kind, c.presets.time_hours]
+	var town := c.get_tree().get_first_node_in_group("outdoor_world")
+	var lamps := c.main.find_children("street_sodium*", "SpotLight3D", true, false).filter(
+			func(l: SpotLight3D) -> bool: return not l.name.contains("flicker"))
+	# the strongest of them on the ground and in the wet, how many throw a shadow, how much of a headlight one sees
+	var at := func(kind: String, hour: float) -> Vector4:
+		c.kind = kind
+		c.presets.weather = kind
+		c.presets.time_hours = hour
+		c.settle()
+		c.presets._show_target()
+		town.call("_update_shadows", c.main)
+		var lit: Array = lamps.filter(func(l: SpotLight3D) -> bool: return l.visible)
+		return Vector4(lit.map(func(l: SpotLight3D) -> float: return l.light_energy).max(), lit.map(func(l: SpotLight3D) -> float: return l.light_specular).max(),
+				lit.filter(func(l: SpotLight3D) -> bool: return l.shadow_enabled).size(), c.presets.preset().lamps_show)
+	var night: Vector4 = at.call("rain", 3.0)
+	var noon: Vector4 = at.call("rain", 12.0)
+	var storm: Vector4 = at.call("storm", 12.0)
+	say(noon.x > 0.0 and noon.x < night.x * 0.05 and storm.x < night.x * 0.12, "at noon the lamps leave the road to the sky (%.2f and %.2f, by night %.1f)" % [noon.x, storm.x, night.x])
+	say(noon.y < night.y * 0.2 and noon.w < 0.2 and night.w == 1.0, "nor are they in its puddles as they are at night (%.2f, %.2f)" % [noon.y, night.y])
+	say(noon.z == 0 and storm.z == 0 and (night.z > 0 or NightLook.current().lamp_shadows.get(c.main.get("quality"), 0) == 0), "and throw no shadows (%d, %d, by night %d)" % [noon.z, storm.z, night.z])
 	at.call(was[0], was[1])
 
 

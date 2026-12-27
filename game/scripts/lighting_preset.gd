@@ -129,6 +129,8 @@ extends Resource
 ## Street lights (any light whose name contains "sodium").
 @export var street_lights_on := true
 @export_range(0.0, 4.0, 0.01) var street_energy_scale := 1.0
+## How much one sees of the lamps on the ground and in the wet: next to nothing when they burn on a dark day.
+@export_range(0.0, 1.0, 0.01) var lamps_show := 1.0
 ## Windows that glow from inside other houses (materials named "*window_lit*").
 @export_range(0.0, 4.0, 0.01) var window_glow_scale := 1.0
 

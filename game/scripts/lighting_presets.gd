@@ -833,11 +833,12 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 			scale = p.porch_energy_scale if p.porch_lights_on else 0.0
 		elif lname.begins_with("lit_window"):
 			scale = minf(p.window_glow_scale, 1.0)        # the neighbours' lamps follow their windows
-		var energy: float = _lamp_base[light] * scale
+		var energy: float = _lamp_base[light] * scale * (p.lamps_show if street else 1.0)
 		light.light_energy = energy
 		light.set_meta("preset_energy", energy)      # for scripts that flicker a light themselves
 		light.set_meta("preset_scale", scale)
 		if street:
+			light.light_specular = NightLook.current().lamp_glint * p.lamps_show
 			if outdoor:
 				light.light_volumetric_fog_energy = p.outdoor_street_fog_energy
 				light.set_meta("preset_halo", p.outdoor_street_halo_low * minf(scale, 1.0))

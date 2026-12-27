@@ -26,6 +26,8 @@ const HORNS := {"sedan": ["horn_0", 1.0], "wagon": ["horn_1", 1.0], "pickup": ["
 const SWEEP := 82.0                  # degrees a wiper goes up the glass
 const BLINK := 0.72                  # seconds of a turn signal, half of them lit
 const SEEN := 110.0                  # metres: past this a car does without its small things
+const BEAM := 11.0                   # how strong a headlamp is,
+const MIRROR := 7.0                  # and the lamp of a beacon
 
 var kind := "sedan"
 var driver: Node3D
@@ -39,6 +41,7 @@ var speed := 0.0                     # along the car, negative in reverse
 var steer := 0.0
 var braking := false
 var lamps_on := false
+static var shows := 1.0              # how much of its lamps one sees on the road (LightingPreset.lamps_show)
 var running := false                 # the engine
 var signals := 0                     # 1 left, -1 right, 2 all four
 var beacons := false                 # the light bar, the amber lamps of a man at work
@@ -80,6 +83,7 @@ var _horn: AudioStreamPlayer3D
 var _exhaust := Vector3.ZERO
 var _lamp_at := Vector3(0.6, 0.66, 0.0)
 var _camera_far := INF
+var _shown := 1.0                    # `shows` as its lamps were lit by
 var _look := 0.0
 var _tried := 0
 var _alarm := 0.0                    # seconds it still wails
@@ -355,7 +359,7 @@ func start(beams: bool) -> void:
 			l.spot_attenuation = 1.0
 			l.spot_angle_attenuation = 0.42              # bright in the middle, no edge on the road
 			l.light_color = Color(1.0, 0.87, 0.68)
-			l.light_energy = 11.0
+			l.light_energy = BEAM
 			l.light_volumetric_fog_energy = 1.6
 			l.light_bake_mode = Light3D.BAKE_DISABLED
 			l.distance_fade_enabled = true
@@ -536,7 +540,7 @@ func _find_beacons() -> void:
 			light.spot_range = 24.0
 			light.spot_angle = 34.0
 			light.spot_angle_attenuation = 0.8
-			light.light_energy = 7.0
+			light.light_energy = MIRROR
 			light.light_volumetric_fog_energy = 1.8
 			light.light_bake_mode = Light3D.BAKE_DISABLED
 			light.distance_fade_enabled = true
@@ -569,11 +573,13 @@ func _show_lamps() -> void:
 		_glow("amber" + side[0], (4.2 if lit else 0.0) if flashing else (0.7 if lamps_on else 0.0))
 		_glow("tail" + side[0], (3.6 if lit else 0.0) if flashing and kind != "bus" else red)
 	if _behind:
-		_behind.light_energy = 0.85 if braking else 0.30
+		_behind.light_energy = (0.85 if braking else 0.30) * shows
 		_behind.visible = braking or lamps_on
 	for l in _hazard:
 		l.visible = signals == 2 and lit
-		l.light_energy = 1.7
+		l.light_energy = 1.7 * shows
+	for l in _beams:
+		l.light_energy = BEAM * shows
 
 
 # --- What moves by itself ---------------------------------------------------------------
@@ -586,6 +592,9 @@ func _process(delta: float) -> void:
 		_camera_far = cam.global_position.distance_to(global_position) if cam else INF
 		if _camera_far < SEEN:
 			_weather()
+			if absf(_shown - shows) > 0.02:
+				_shown = shows
+				_show_lamps()
 	if signals != 0:
 		var before := fposmod(_blink, BLINK) < BLINK * 0.5
 		_blink += delta
@@ -618,6 +627,7 @@ func _go_round(delta: float) -> void:
 		var light: SpotLight3D = t[2]
 		var way := Vector3(sin(float(t[4]) * TAU), -0.05, cos(float(t[4]) * TAU))
 		light.basis = Basis.looking_at(way)
+		light.light_energy = MIRROR * shows
 		var home := light.get_parent_node_3d()
 		var eye := (home.global_basis.inverse() * (cam.global_position - home.global_transform * (t[1] as Vector3))).normalized()
 		_glow(t[0], 0.5 + 9.0 * pow(maxf(eye.dot(way.normalized()), 0.0), 14.0))

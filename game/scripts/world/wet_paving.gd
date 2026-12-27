@@ -15,8 +15,8 @@ const TYPES := {
 const REFLECTION := "res://scripts/world/shaders/road_reflection.gdshader"
 var _reflections: Dictionary[String, ShaderMaterial] = {}
 var _materials: Dictionary[String, ShaderMaterial] = {}
-var soaked := 0.0                    # 0..1: how wet the night's street is
-var pools := StandingWater.new()     # where its water stands, for the puddles that lie there by day
+var soaked := 0.0                    # 0..1: how much water lies on the street
+var pools := StandingWater.new()     # where it stands, for the puddles that lie there on a dry day
 var shone := {}                      # the lamps it shows from afar: count, at, light (graphics/wet_glints.gd)
 
 
@@ -60,21 +60,22 @@ static func moisture(preset: LightingPreset) -> float:
 	return lerpf(damp, 1.0, Climate.current.wet) if Climate.current else damp
 
 
-## `night` 0..1: how far the street has the wet of res://presets/night_look.tres.
-func weather(wetness: float, detailed: bool, night := 0.0) -> void:
+## `lying` 0..1: how far the street has the water of res://presets/night_look.tres, at night and wherever it has rained.
+## `night`: how far it soaks as dark as it is told there (by day wet stone is still stone).
+func weather(wetness: float, detailed: bool, lying := 0.0, night := 0.0) -> void:
 	# Forward+ High and Ultra have native screen reflections. Skip the
 	# extra draw on dry roads or when the cheaper quality tiers are used.
 	var gl := GraphicsQuality.compatibility()
 	var rain := smoothstep(0.56, 0.93, wetness)
 	var look := NightLook.current()
 	var bank := lerpf(0.62, 0.20, look.puddles)
-	soaked = rain * night
+	soaked = rain * lying
 	var up := smoothstep(0.05, 0.45, soaked)
 	pools.put_away(up)
 	var wet := {
 		"moisture": wetness, "detailed": detailed, "soaked": soaked,
-		"still_rough": lerpf(0.16, look.puddle_roughness, night),
-		"pools_up": up, "banks": Vector2(0.29, 0.56).lerp(Vector2(bank - 0.05, bank + 0.11), night),
+		"still_rough": lerpf(0.16, look.puddle_roughness, lying),
+		"pools_up": up, "banks": Vector2(0.29, 0.56).lerp(Vector2(bank - 0.05, bank + 0.11), lying),
 		"ring_strength": look.ripples, "ring_reach": look.ripple_reach
 	}
 	for key in _materials:

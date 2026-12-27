@@ -505,10 +505,12 @@ func _wet_ground(town: Node3D) -> void:
 
 func update_paving(preset: LightingPreset, detailed: bool) -> void:
 	var wetness := WetPaving.moisture(preset)
+	# A street that has been rained on is the same by day; without rain its own water stands there while the lamps are lit.
+	var rained := Climate.current.wet if Climate.current else 0.0
 	var lamplit := NightLook.lamplit(preset)
-	_paving.weather(wetness, detailed, lamplit)
+	_paving.weather(wetness, detailed, maxf(rained, lamplit), lamplit)
 	_yards.weather(wetness, detailed)
-	_leafy.weather(maxf(Climate.current.wet if Climate.current else 0.0, 0.7 * lamplit))
+	_leafy.weather(maxf(rained, 0.7 * lamplit))
 	var detail := get_node_or_null("WorldPass/CarTreeDetail") as CarTreeDetail
 	if detail:
 		detail.weather(wetness, detailed)
@@ -596,6 +598,9 @@ func _update_shadows(main: Node) -> void:
 	var budget: int = NightLook.current().lamp_shadows.get(_quality, 3)
 	if GraphicsQuality.compatibility():
 		budget = mini(budget, 3)                   # there every one of them draws all it shines on once more
+	var presets := main.get_node_or_null("LightingPresets") as LightingPresets
+	if presets and presets.preset().lamps_show < 0.3:
+		budget = 0                                 # they burn on a dark day, and nobody sees what they shine on
 	if budget == 0:
 		for lamp in _street_lights:
 			if lamp.shadow_enabled:
