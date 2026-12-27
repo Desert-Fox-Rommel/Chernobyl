@@ -49,8 +49,10 @@ float rime_on_glass(vec3 at, vec3 n, float cold, float seed) {
 	float soft = clamp((fwidth(p.x) + fwidth(p.y)) * 55.0, 0.0, 1.0);      // from afar only the mean of it
 	float flower = 0.6;
 	if (soft < 0.99) {
-		vec2 bent = p + 0.02 * vec2(_rime_blot(p * 23.0), _rime_blot(p * 23.0 + 5.2));
-		flower = mix(max(_rime_flowers(bent * 8.5), _rime_flowers(bent * 15.0 + 3.7) * 0.92), 0.6, soft);
+		vec2 bent = p + 0.03 * vec2(_rime_blot(p * 23.0), _rime_blot(p * 23.0 + 5.2));
+		float dust = _rime_blot(p * 210.0) * 0.6 + _rime_blot(p * 430.0) * 0.4;
+		flower = _rime_flowers(bent * 9.0) * 0.40 + _rime_flowers(bent * 21.0 + 3.7) * 0.42 + dust * 0.22;
+		flower = mix(0.6 + (flower - 0.6) * 1.35, 0.6, soft);
 	}
 	float slow = _rime_blot(p * 3.1 + 9.0);
 	float lies = clamp(0.50 + 0.95 * n.y, 0.30, 1.0);                       // a pane that looks up at the sky freezes first

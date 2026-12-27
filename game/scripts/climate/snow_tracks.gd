@@ -180,7 +180,7 @@ func _everyone() -> void:
 			_roll(_traffic.line_four.bus)
 
 
-## The snow melts on who is warm: tells the shader where they are, the nearest first.
+## The snow melts on who is warm, and none gets into a car: tells the shader where they are, the nearest first.
 func _warm_ones(eye: Vector3) -> void:
 	var near := []
 	var player := climate.main.get("player") as CharacterBody3D
@@ -198,6 +198,14 @@ func _warm_ones(eye: Vector3) -> void:
 			var gap := eye.distance_squared_to(a.global_position)
 			if gap < 1600.0 and FURRY.has(a.kind) and a.is_visible_in_tree():
 				near.append([gap, Vector4(a.global_position.x, a.global_position.z, 1000.0, FURRY[a.kind])])
+	if _traffic:                                         # in a car it is dry: snow stays on the roof
+		for d in _traffic.everyone:
+			var gap := eye.distance_squared_to(d.car.global_position)
+			if gap < 900.0 and StreetCar.BUILD.has(d.car.kind) and d.car.is_visible_in_tree():
+				var cabin: Array = StreetCar.BUILD[d.car.kind]
+				for end: float in [-0.25, 0.25]:
+					var at := d.car.global_transform * Vector3(0.0, cabin[4] - 0.12, cabin[2] + cabin[1] * end)
+					near.append([gap, Vector4(at.x, at.z, at.y, -0.92)])
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var out := PackedVector4Array()
 	out.resize(WARM)

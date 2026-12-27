@@ -85,6 +85,10 @@ box is ticked again. Both are saved. `-- --climate=storm` starts with one.
 
 ![A pickup coming home through the snow](../game/screenshots/climate/snow_night.png)
 
+![Ten in the morning: rime is left where the houses shade it](../game/screenshots/climate/frost_morning.png)
+
+![The windows of a car that has stood out all night](../game/screenshots/climate/frost_seat.png)
+
 ## How it fits together
 
 | Script in `game/scripts/climate/` | What it does |

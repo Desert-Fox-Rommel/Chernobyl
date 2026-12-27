@@ -21,7 +21,8 @@ uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 
 // people and small animals near the camera (snow_tracks.gd): where (x, z), how
 // high up snow may stay on them, and how far round that goes. It lies on caps
-// and shoulders, not on hands, laps, shoes or a cat.
+// and shoulders, not on hands, laps, shoes or a cat. Less than nothing round: the
+// cabin of a car, where it is dry under the roof.
 uniform vec4 warm[16];
 uniform int warm_count = 0;
 
@@ -79,14 +80,20 @@ void fragment() {
 	float away = length(c);
 	float raised = p.y - top.r;
 	float alive = 0.0;
+	float dry = 1.0;
 	if (raised > 0.012 && raised < 2.3 && away < 45.0) {
 		float on = smoothstep(0.012, 0.035, raised);
 		for (int i = 0; i < warm_count; i++) {
 			vec2 off = p.xz - warm[i].xy;
 			if (dot(off, off) < warm[i].w * warm[i].w) {
-				cover *= mix(1.0, smoothstep(warm[i].z - 0.08, warm[i].z + 0.08, p.y), on);
-				above = max(above, on);
-				alive = on;
+				float under = mix(1.0, smoothstep(warm[i].z - 0.08, warm[i].z + 0.08, p.y), on);
+				cover *= under;
+				if (warm[i].w < 0.0) {
+					dry = min(dry, under);
+				} else {
+					above = max(above, on);
+					alive = on;
+				}
 			}
 		}
 	}
@@ -120,7 +127,7 @@ void fragment() {
 		vec2 cell = p.xz + p.yy * vec2(0.71, 0.53);
 		float a = dice(floor(cell / size));
 		speck = mix(a, dice(floor(cell / size * 0.5)), fract(level));
-		rime = climate_frost * cold * lies * open_sky * unthawed(p) * (1.0 - alive) * smoothstep(0.6, 1.4, away);
+		rime = climate_frost * cold * lies * open_sky * unthawed(p) * (1.0 - alive) * dry * smoothstep(0.6, 1.4, away);
 		rime *= mix(0.55, 1.0, smoothstep(0.02, 0.30, grain)) * mix(0.62, 1.28, speck) * (1.0 - 0.95 * print);
 		glint = step(0.990, a) * rime * (1.0 - smoothstep(4.0, 11.0, away));
 	}

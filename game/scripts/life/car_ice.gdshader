@@ -23,7 +23,7 @@ void vertex() {
 void fragment() {
 	vec3 n = normalize(facing);
 	float icy = rime_on_glass(at, n, max(climate_frost, climate_snow * 0.8), dot(MODEL_MATRIX[3].xz, vec2(0.37, 0.61)));
-	ALBEDO = mix(tint.rgb, vec3(0.66, 0.72, 0.80), icy);
+	ALBEDO = mix(tint.rgb, vec3(0.50, 0.55, 0.62), icy);
 	ALPHA = mix(tint.a, 0.94, icy);
 	METALLIC = 0.0;
 	ROUGHNESS = mix(0.06, 0.62, icy);
