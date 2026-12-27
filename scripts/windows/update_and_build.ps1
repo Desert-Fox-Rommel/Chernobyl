@@ -5,7 +5,7 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\windows\update_and_build.ps1 [-NoPull] [-Godot <path>]
 #
 # What you get (not committed, rebuilt each time):
-#   game\build_town\Chernobyl.exe      the town at night (03:00 Foggy, High)
+#   game\build_town\Chernobyl.exe      the town at night (03:00 in the rain, High)
 #   game\build\day\ChernobylDay.exe    the town by day (10:00 Clear, Low)
 #   "Chernobyl (Night).lnk" and "Chernobyl (Day).lnk" next to this
 #   repository's README, and on the Desktop.

@@ -7,10 +7,11 @@ lit windows that throw their light out on the porch.
 ![Number 14 in the rain at 03:00, before and after](night/home.jpg)
 
 Everything below is the town's; the house world and the mill keep the light they
-had. So does the day, but for one thing: High and Ultra had left the sky's light
+had. So does the day, but for two things: High and Ultra had left the sky's light
 out of every shadow in the street, and a grey noon was darker down there than any
-noon is. Dusk and dawn go over from day to night by the clock
-(`LightingPreset.night`, 0 to 1), and neither is darker than the night beside it.
+noon is; and where it has rained there is real water in the street at any hour.
+Dusk and dawn go over from day to night by the clock (`LightingPreset.night`, 0 to
+1), and neither is darker than the night beside it.
 
 ## Where the numbers are
 
@@ -87,9 +88,8 @@ same places, by a map of its depth that is made while the game loads
 wanders between the stones, rings on it, and the lamps and the clouds in it. In the rain
 it does so by day too. Papers, wrappers and boxes in the street soak as well.
 
-Lamps that burn on a dark day hardly show on the ground: `lamps_show` in the looks of
-[`climate_looks.gd`](../game/scripts/climate/climate_looks.gd), and none of them throws
-a shadow then.
+Lamps that the weather lights on a dark day hardly show on the ground (`lamps_by_day`),
+and none of them throws a shadow then.
 
 The long streaks are worked out from where the lamps, windows and headlights
 really are (`wet_glints.gd` hands the nearest over, `wet_glints.gdshaderinc` draws

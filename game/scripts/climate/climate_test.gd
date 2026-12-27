@@ -168,9 +168,11 @@ static func _lamps_at_noon(c: Climate) -> void:
 	var night: Vector4 = at.call("rain", 3.0)
 	var noon: Vector4 = at.call("rain", 12.0)
 	var storm: Vector4 = at.call("storm", 12.0)
-	say(noon.x > 0.0 and noon.x < night.x * 0.05 and storm.x < night.x * 0.12, "at noon the lamps leave the road to the sky (%.2f and %.2f, by night %.1f)" % [noon.x, storm.x, night.x])
-	say(noon.y < night.y * 0.2 and noon.w < 0.2 and night.w == 1.0, "nor are they in its puddles as they are at night (%.2f, %.2f)" % [noon.y, night.y])
-	say(noon.z == 0 and storm.z == 0 and (night.z > 0 or NightLook.current().lamp_shadows.get(c.main.get("quality"), 0) == 0), "and throw no shadows (%d, %d, by night %d)" % [noon.z, storm.z, night.z])
+	var look := NightLook.current()
+	var share := look.lamps_by_day
+	say(noon.x > 0.0 and noon.x < night.x * 0.2 * share and storm.x < night.x * 0.5 * share, "at noon the lamps leave the road to the sky (%.2f and %.2f, by night %.1f)" % [noon.x, storm.x, night.x])
+	say(noon.y < night.y * share * 1.05 and is_equal_approx(noon.w, share) and night.w == 1.0, "nor are they in its puddles as they are at night (%.2f, %.2f)" % [noon.y, night.y])
+	say((share >= 0.3 or noon.z + storm.z == 0) and (night.z > 0 or look.lamp_shadows.get(c.main.get("quality"), 0) == 0), "and throw no shadows (%d, %d, by night %d)" % [noon.z, storm.z, night.z])
 	at.call(was[0], was[1])
 
 

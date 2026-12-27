@@ -624,15 +624,18 @@ func _load_settings() -> void:
 	elif _still:
 		kind = presets.weather
 		auto = false
-	elif not _no_save and presets.outdoor and not BuildFlavor.is_day() and not DisplayMode.left_alone() \
-			and not config.get_value(SECTION, FIRST_NIGHT, false):
-		# Three in the morning, and it rains: what the town's nights were lit for. Once, whatever was
-		# saved before; from then on the time and the weather are the player's again.
-		kind = "rain"
-		presets.time_hours = 3.0
-		config.set_value(SECTION, FIRST_NIGHT, true)
-		config.save(BuildFlavor.settings_file())
-		presets.weather = ""
+	elif not _no_save and presets.outdoor and not BuildFlavor.is_day() and not DisplayMode.left_alone():
+		if not config.get_value(SECTION, FIRST_NIGHT, false):
+			# Three in the morning, and it rains: what the town's nights were lit for. Once, whatever was
+			# saved before; from then on the time and the weather are the player's again.
+			kind = "rain"
+			presets.time_hours = 3.0
+			config.set_value(SECTION, FIRST_NIGHT, true)
+			config.save(BuildFlavor.settings_file())
+			presets.weather = ""
+		elif not config.has_section_key(SECTION, "kind") \
+				and not str(config.get_value(LightingPresets.SECTION, "weather", "")) in LightingPresets.WEATHER_CHOICES:
+			kind = "rain"                                  # and it goes on raining until somebody asks for another weather
 	if kind != presets.weather:
 		presets.weather = kind
 		presets._show_target()

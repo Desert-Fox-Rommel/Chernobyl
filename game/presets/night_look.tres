@@ -40,6 +40,7 @@ lamp_reach = 22.0
 lamp_falloff = 1.25
 lamp_cone = 78.0
 lamp_edge = 3.5
+lamps_by_day = 0.15
 foot_lamp = 0.45
 lamp_glint = 1.0
 lamp_width = 0.26

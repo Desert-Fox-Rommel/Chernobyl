@@ -5,8 +5,9 @@ extends Resource
 ##
 ## Open that file in the inspector (or in a text editor), change a number, save.
 ## A game that was started from the editor shows the change within a second; the
-## next start of any other build has it. By day none of this is used, and dusk
-## and dawn go gradually from the one to the other (LightingPreset.night).
+## next start of any other build has it. By day none of this is used, but for the
+## water in the street when it rains; dusk and dawn go gradually from the one to
+## the other (LightingPreset.night).
 ##
 ## docs/NIGHT_LIGHT.md goes through it with pictures, and says what to try first.
 
@@ -92,6 +93,9 @@ const FILE := "res://presets/night_look.tres"
 ## lot: 82 throw twice the shadows of 78, from things the light does not reach.)
 @export_range(30.0, 85.0, 0.5) var lamp_cone := 78.0
 @export_range(0.1, 4.0, 0.01) var lamp_edge := 3.5
+## On a dark day the weather lights them. One sees that they burn: how much of what they shine on, 0 to 1. (The same goes
+## for headlights then. Under 0.3 they throw no shadows, which saves drawing them.)
+@export_range(0.0, 1.0, 0.01) var lamps_by_day := 0.15
 ## The short lamps along the footpaths, as a share of the others.
 @export_range(0.0, 1.0, 0.01) var foot_lamp := 0.45
 ## How sharply wet things catch them.
@@ -236,6 +240,9 @@ func dress(looks: Dictionary) -> void:
 		var p: LightingPreset = looks[key]
 		if p.resource_path != "":
 			looks[key] = p.duplicate()
+		var clear: LightingPreset = looks.get(key.get_slice("_", 0) + "_clear")
+		if clear and p.street_lights_on and not clear.street_lights_on:
+			(looks[key] as LightingPreset).lamps_show = lamps_by_day
 	for id: String in NIGHTS:
 		for kind: String in moon_through:
 			var p: LightingPreset = looks.get("%s_%s" % [id, kind])
