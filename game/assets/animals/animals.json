@@ -22,6 +22,42 @@
 			"run"
 		]
 	},
+	"cat_kitten": {
+		"triangles": 7258,
+		"speeds": {
+			"walk": 0.377,
+			"stalk": 0.246,
+			"run": 3.177
+		},
+		"clips": [
+			"sit",
+			"wash",
+			"loaf",
+			"walk",
+			"stalk",
+			"run",
+			"stretch"
+		],
+		"eyes": "picture"
+	},
+	"cat_tuxedo": {
+		"triangles": 6624,
+		"speeds": {
+			"walk": 0.493,
+			"stalk": 0.323,
+			"run": 4.208
+		},
+		"clips": [
+			"sit",
+			"wash",
+			"loaf",
+			"walk",
+			"stalk",
+			"run",
+			"stretch"
+		],
+		"eyes": "picture"
+	},
 	"deer": {
 		"triangles": 7600,
 		"speeds": {
@@ -54,6 +90,170 @@
 			"bark",
 			"shake"
 		]
+	},
+	"dog_dachshund": {
+		"triangles": 9168,
+		"speeds": {
+			"walk": 0.396,
+			"sniff": 0.198,
+			"trot": 1.24,
+			"run": 4.203
+		},
+		"clips": [
+			"stand",
+			"sit",
+			"lie",
+			"down",
+			"walk",
+			"sniff",
+			"trot",
+			"run",
+			"bark",
+			"shake",
+			"beg"
+		],
+		"eyes": "picture",
+		"collar": [
+			0.0,
+			0.269,
+			0.1221
+		],
+		"long": 0.369
+	},
+	"dog_dobermann": {
+		"triangles": 9799,
+		"speeds": {
+			"walk": 0.726,
+			"sniff": 0.351,
+			"trot": 2.045,
+			"run": 6.996
+		},
+		"clips": [
+			"stand",
+			"sit",
+			"lie",
+			"down",
+			"walk",
+			"sniff",
+			"trot",
+			"run",
+			"bark",
+			"shake",
+			"beg"
+		],
+		"eyes": "picture",
+		"long": 0.61
+	},
+	"dog_hound": {
+		"triangles": 9168,
+		"speeds": {
+			"walk": 0.486,
+			"sniff": 0.238,
+			"trot": 1.37,
+			"run": 4.513
+		},
+		"clips": [
+			"stand",
+			"sit",
+			"lie",
+			"down",
+			"walk",
+			"sniff",
+			"trot",
+			"run",
+			"bark",
+			"shake",
+			"beg"
+		],
+		"eyes": "picture",
+		"collar": [
+			0.0,
+			0.3571,
+			0.1094
+		],
+		"long": 0.306
+	},
+	"dog_retriever": {
+		"triangles": 9528,
+		"speeds": {
+			"walk": 0.509,
+			"sniff": 0.255,
+			"trot": 1.45,
+			"run": 5.255
+		},
+		"clips": [
+			"stand",
+			"sit",
+			"lie",
+			"down",
+			"walk",
+			"sniff",
+			"trot",
+			"run",
+			"bark",
+			"shake",
+			"beg"
+		],
+		"eyes": "picture",
+		"collar": [
+			0.0,
+			0.3954,
+			0.1713
+		],
+		"long": 0.394
+	},
+	"dog_terrier": {
+		"triangles": 9420,
+		"speeds": {
+			"walk": 0.559,
+			"sniff": 0.275,
+			"trot": 1.605,
+			"run": 5.711
+		},
+		"clips": [
+			"stand",
+			"sit",
+			"lie",
+			"down",
+			"walk",
+			"sniff",
+			"trot",
+			"run",
+			"bark",
+			"shake",
+			"beg"
+		],
+		"eyes": "picture",
+		"long": 0.463
+	},
+	"dog_york": {
+		"triangles": 9968,
+		"speeds": {
+			"walk": 0.407,
+			"sniff": 0.191,
+			"trot": 1.195,
+			"run": 4.049
+		},
+		"clips": [
+			"stand",
+			"sit",
+			"lie",
+			"down",
+			"walk",
+			"sniff",
+			"trot",
+			"run",
+			"bark",
+			"shake",
+			"beg"
+		],
+		"eyes": "picture",
+		"collar": [
+			0.0,
+			0.2487,
+			0.0597
+		],
+		"long": 0.174
 	},
 	"rabbit": {
 		"triangles": 3600,

@@ -8,8 +8,8 @@ extends Node3D
 ## fixed lines and compare pictures.
 ##
 ## By day: squirrels, pigeons, sparrows, crows, geese going over. By night:
-## owls, and coyotes a long way off. At all hours a herd of deer, rabbits,
-## three cats and a dog.
+## owls, and coyotes a long way off. At all hours a herd of deer, rabbits, the
+## cats of the street, a dog that belongs to nobody and those that do.
 
 ## Where deer come to graze: middle, how wide, and the way out they take, over
 ## the last fence and into the trees.
@@ -28,8 +28,33 @@ const SQUIRRELS := ["tree_0", "tree_2", "tree_4", "edgetree_2", "edgetree_0", "t
 ## coat, size, and the places it has: x, z, degrees, and 1 for the top of what stands there (a bonnet, a crate).
 const CATS := [
 	["cat", 1.0, [[2.95, 1.75, 20.0, 0], [2.6, 5.2, 80.0, 0], [16.9, 16.95, -90.0, 1], [-1.6, 3.4, 40.0, 0], [6.2, 2.6, 10.0, 0]]],
-	["cat_ginger", 1.06, [[22.4, 1.35, 10.0, 0], [18.2, 1.3, -30.0, 0], [23.4, 6.6, 160.0, 0], [16.2, 6.4, 60.0, 0]]],
+	["cat_ginger", 1.06, [[22.4, 1.35, 10.0, 0], [18.2, 1.3, -30.0, 0], [23.4, 6.6, 160.0, 0], [16.2, 6.4, 60.0, 0]], {"housemate": "Waffles"}],
 	["cat_grey", 0.96, [[-55.4, 2.9, 30.0, 0], [-47.4, -8.9, 200.0, 0], [-68.6, -0.2, 90.0, 0], [-64.6, 4.4, 60.0, 0], [-46.6, 1.0, -90.0, 0]]],
+	["cat_grey", 1.0, [[0.95, 1.6, 150.0, 0], [-3.4, 4.6, 60.0, 0], [-7.0, 2.2, 0.0, 0], [4.6, 4.9, -40.0, 0]],
+		{"name": "CatTabby", "tint": Color(1.28, 1.0, 0.70), "asleep": "cat_asleep_tabby"}],
+	["cat_tuxedo", 1.0, [[-25.1, 22.45, 180.0, 0], [-20.9, 22.4, 200.0, 0], [-24.6, 18.6, 160.0, 0], [-28.0, 19.4, 90.0, 0]],
+		{"name": "CatTuxedo", "kind": "cat_tuxedo", "asleep": "cat_asleep_white"}],
+	["cat_kitten", 1.0, [[-23.6, 22.5, 170.0, 0], [-22.0, 22.5, 190.0, 0], [-24.4, 22.6, 90.0, 0]],
+		{"name": "Kitten", "kind": "cat_kitten", "grown": 0.72, "plays": true}],
+]
+
+## Dogs that belong to somebody (pet_dog.gd). places: x, z, and for a bed the degrees it looks.
+const DOGS := [
+	{"name": "Bobbin", "kind": "dog_dachshund", "people": ["walter"], "goes_with": "walter", "leash": true, "voice": 1.32, "collar": Color(0.26, 0.045, 0.035)},
+	{"name": "Turnip", "kind": "dog_hound", "people": ["gus"], "goes_with": "gus", "voice": 1.12, "collar": Color(0.10, 0.16, 0.09),
+		"beds": [[-27.4, -33.0, 15.0]], "spots": [], "minds": 5.0},
+	{"name": "Waffles", "kind": "dog_retriever", "people": ["beth", "peter"], "voice": 1.22, "collar": Color(0.05, 0.12, 0.30),
+		"beds": [[16.6, 1.05, 25.0]], "area": Rect2(9.2, 0.4, 18.6, 7.2), "minds": 9.0,
+		"spots": [Vector2(16.4, 4.6), Vector2(21.6, 5.2), Vector2(25.6, 4.2), Vector2(11.4, 5.2), Vector2(12.8, 7.0), Vector2(26.4, 6.6), Vector2(18.4, 6.9)]},
+	{"name": "The Judge", "kind": "dog_york", "people": ["ruth", "carol"], "manner": "small", "voice": 1.62, "collar": Color(0.34, 0.05, 0.07),
+		"beds": [[13.7, -32.9, 10.0]], "area": Rect2(12.4, -33.2, 4.4, 0.8), "minds": 9.5,
+		"spots": [Vector2(12.6, -32.7), Vector2(14.6, -32.6), Vector2(16.4, -32.7)]},
+	{"name": "Major", "kind": "dog", "asleep": "dog_asleep_shepherd", "people": ["ray", "diane"], "manner": "old", "voice": 0.9,
+		"beds": [[18.0, -33.1, 0.0]], "spots": [Vector2(9.2, -32.2), Vector2(8.4, -37.6), Vector2(22.0, -34.0)]},
+	{"name": "Duchess", "kind": "dog_dobermann", "people": ["earl", "andre"], "manner": "watchful", "voice": 0.80, "minds": 9.0,
+		"beds": [[-62.3, 49.8, 180.0]], "area": Rect2(-64.2, 45.7, 8.8, 5.0), "spots": [Vector2(-59.6, 47.9), Vector2(-63.4, 46.4), Vector2(-56.4, 47.4), Vector2(-61.7, 48.0)]},
+	{"name": "Crumb", "kind": "dog_hound", "tint": Color(0.50, 0.33, 0.25), "asleep": "dog_asleep_brown", "people": ["dot"], "manner": "old", "voice": 0.95,
+		"collar": Color(0.16, 0.30, 0.42), "beds": [[-66.2, -9.7, 0.0]], "spots": [Vector2(-65.4, -7.9)], "hours": Vector2(1.6, 18.4)},
 ]
 
 static var current: Wildlife
@@ -39,6 +64,7 @@ var main: Node
 var map: WalkMap
 var surround: WorldSurround
 var traffic: StreetTraffic
+var folk: Townsfolk
 
 # what everybody asks
 var guest := Vector3.INF             # where the player's feet are; INF while there is none about
@@ -48,11 +74,13 @@ var eye := Vector3.ZERO              # the camera
 var torch := Vector3.INF             # the player's lamp, when it is on
 var beam := Vector3.FORWARD
 var day := true
+var hour := 12.0
 var rain := 0.0
 var storm := 0.0
 
 var animals: Array[Animal] = []
-var dog: StrayDog
+var dog: StrayDog                    # the one that is nobody's
+var dogs: Array[Dog] = []            # all of them
 var herd := Deer.Herd.new()
 var birds: Birds
 var rng := RandomNumberGenerator.new()
@@ -100,6 +128,7 @@ func _let_out() -> void:
 	for s: Node in world.find_children("WorldSurround", "", true, false):
 		surround = s as WorldSurround
 	traffic = world.get_node_or_null("StreetTraffic") as StreetTraffic
+	folk = world.get_node_or_null("Townsfolk") as Townsfolk
 	_look_round()
 	_deer()
 	for at: Vector2 in RABBITS:
@@ -114,6 +143,13 @@ func _let_out() -> void:
 	add_child(dog)
 	dog.ready_to_go(self, Vector2(9.4, 11.6))
 	animals.append(dog)
+	dogs.append(dog)
+	for data: Dictionary in DOGS:
+		var d := PetDog.new()
+		add_child(d)
+		d.ready_to_go(self, data)
+		animals.append(d)
+		dogs.append(d)
 	_owls()
 	_birds()
 	print("wildlife: %d animals, %d birds in %d flocks, %d ms" % [animals.size(), birds.flocks.reduce(func(n: int, f: Birds.Flock) -> int: return n + f.birds.size(), 0),
@@ -161,7 +197,7 @@ func _cats() -> void:
 			continue
 		var c := Cat.new()
 		add_child(c)
-		c.ready_to_go(self, data[0], spots, data[1])
+		c.ready_to_go(self, data[0], spots, data[1], data[3] if data.size() > 3 else {})
 		animals.append(c)
 
 
@@ -252,9 +288,21 @@ func traffic_near(at: Vector3, reach: float) -> Array:
 	return out
 
 
+## The nearest dog that is up and about within so many metres, on the same level. Those of its own house nobody minds.
+func dog_near(who: Animal, reach: float) -> Dog:
+	var best: Dog = null
+	for d in dogs:
+		if d.visible and not d.asleep and String(d.name) != who.get_meta("housemate", "") and d.position.y > who.position.y - 0.5:
+			var far := d.position.distance_to(who.position)
+			if far < reach:
+				reach = far
+				best = d
+	return best
+
+
 ## Those small birds get up for.
 func hunters() -> Array:
-	return animals.filter(func(a: Animal) -> bool: return a.visible and (a is Cat or a is StrayDog) and a.speed > 0.05)
+	return animals.filter(func(a: Animal) -> bool: return a.visible and (a is Cat or a is Dog) and a.speed > 0.05)
 
 
 func sound_at(sound: String, at: Vector3, db := 0.0, pitch := 1.0, unit := 8.0) -> AudioStreamPlayer3D:
@@ -301,6 +349,7 @@ func _look_round(delta := 0.0) -> void:
 		_presets = main.get_node_or_null("LightingPresets")
 	if _presets:
 		var h: float = _presets.get("time_hours")
+		hour = h
 		day = h >= 6.2 and h < 18.6
 	var c := Climate.current
 	rain = c.rain if c else 0.0
@@ -338,15 +387,15 @@ func frighten(at: Vector3) -> void:
 	birds.startle(at)
 
 
-## Thunder (climate.gd). Overhead it is worse than a shot; the dog minds it from far off.
+## Thunder (climate.gd). Overhead it is worse than a shot; the dogs mind it from far off.
 func thunder(metres: float, from: Vector3) -> void:
 	var way := Vector3(from.x, 0.0, from.z).normalized()
 	for a in animals:
 		if not a.visible:
 			continue
-		if a is StrayDog:
+		if a is Dog:
 			if metres < 2400.0:
-				(a as StrayDog).thunder()
+				(a as Dog).thunder()
 		elif metres < 800.0:
 			a.startle(a.position + way * 9.0)
 	if metres < 800.0 and birds:

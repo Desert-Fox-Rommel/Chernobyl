@@ -1,6 +1,6 @@
 class_name Breaths
 extends Node3D
-## In the cold one sees them breathe: the player, the deer, the stray dog
+## In the cold one sees them breathe: the player, the deer, the dogs
 ## (climate.gd adds this; the neighbours' breath goes with what they say and is
 ## in life/person_body.gd). Out of doors only. After a run it comes in short puffs.
 
@@ -31,23 +31,23 @@ func update(main: Node, cold: float, cover: float, delta: float) -> void:
 		if not is_instance_valid(a):
 			_theirs.erase(a)
 			continue
-		var facts: Array = BEASTS[a.kind]
+		var facts: Array = BEASTS[a.family]
 		var v: CPUParticles3D = _theirs[a][0]
 		_theirs[a][1] = fposmod(_theirs[a][1] + delta / (facts[3] * (0.45 if a.speed > 2.0 else 1.0)), 1.0)
 		v.emitting = a.visible and _theirs[a][1] < 0.32
 		if v.emitting:
-			var nose := a.muzzle(facts[0])
+			var nose := a.muzzle(facts[0] * a.grown)
 			_blow(v, nose[0] - Vector3(0, facts[1], 0), nose[1] + Vector3(0, -0.25, 0), 0.75, a.speed)
 
 
 func _who_is_near(cold: float) -> void:
 	for n in get_tree().get_nodes_in_group("animals"):
 		var a := n as Animal
-		if a == null or not BEASTS.has(a.kind):
+		if a == null or not BEASTS.has(a.family):
 			continue
-		var on := cold > 0.08 and a.visible and a.gap < NEAR
+		var on := cold > 0.08 and a.visible and a.gap < NEAR and not a.asleep
 		if on and not _theirs.has(a):
-			var v := Things.breath(BEASTS[a.kind][2], cold)
+			var v := Things.breath(BEASTS[a.family][2] * lerpf(1.0, a.grown, 0.6), cold)
 			add_child(v)
 			_theirs[a] = [v, randf()]
 		elif not on and _theirs.has(a):

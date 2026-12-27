@@ -5,12 +5,14 @@ extends Node3D
 ##
 ## This is the body. It walks a way at the speed its legs were made for, keeps
 ## its feet on the ground and its back along the slope, turns its head and ears
-## to what it minds, and its eyes throw the light of a torch back. What it
-## wants is in the scripts that extend it: Deer, Rabbit, Squirrel, Cat,
-## StrayDog, Owl. They answer `think`, about seven times a second.
+## to what it minds, and its eyes throw the light of a torch back. Some can be
+## asleep (`can_sleep_as`): then a scan of a real sleeper lies there and breathes.
+## What it wants is in the scripts that extend it: Deer, Rabbit, Squirrel, Cat,
+## StrayDog, PetDog, Owl. They answer `think`, about seven times a second.
 
 const DIR := "res://assets/animals/"
-const ONCE := ["bark", "shake"]
+const ONCE := ["bark", "shake", "beg", "stretch"]
+const INSTEAD := {"down": "lie"}     # the first dog knows only one way of lying
 ## The light that comes back out of their eyes.
 const EYESHINE := {"deer": Color(0.80, 1.0, 0.85), "dog": Color(0.60, 1.0, 0.80), "cat": Color(0.62, 1.0, 0.30), "rabbit": Color(1.0, 0.42, 0.30),
 	"screech_owl": Color(1.0, 0.48, 0.16)}
@@ -20,10 +22,14 @@ static var facts := {}
 static var _coats := {}
 
 var kind := ""
+var family := ""                     # "dog" for every kind of dog, "cat" for every cat
+var grown := 1.0                     # how big, beside the common one of its family
 var wild: Wildlife
 var map: WalkMap
 var rng := RandomNumberGenerator.new()
 var model: Node3D
+var collar := Color(0.30, 0.035, 0.03)
+var asleep := false
 var skeleton: Skeleton3D
 var clips: AnimationPlayer
 var drawn := 60.0                    # metres: past this it is neither drawn nor moved
@@ -62,6 +68,9 @@ var _neck: Array = []                # [bone, share]
 var _ear_bones: Array = []
 var _tail: Array = []
 var _ahead := Vector3.BACK
+var _sleeper: MeshInstance3D
+var _coats_on: Array[ShaderMaterial] = []      # of those that go under roofs
+var _sky := 1.0
 var _eye: StandardMaterial3D
 var _shone := -1.0
 var _against := 0.0                  # seconds of pushing against a car
@@ -71,6 +80,7 @@ var _off_screen := 0.0
 
 func setup(which: String, manager: Wildlife, coat := "", tint := Color.WHITE) -> void:
 	kind = which
+	family = which.get_slice("_", 0) if which.begins_with("dog") or which.begins_with("cat") else which
 	wild = manager
 	map = manager.map
 	name = which.to_pascal_case()
@@ -95,22 +105,80 @@ func setup(which: String, manager: Wildlife, coat := "", tint := Color.WHITE) ->
 		_eye.emission_enabled = true
 		_eye.emission = EYESHINE[which]
 		_eye.emission_energy_multiplier = 0.0
-	elif EYESHINE.has(which):
+	elif EYESHINE.has(family):
 		_eye = StandardMaterial3D.new()                  # its eyes are in the picture
 		_eye.albedo_texture = load(DIR + (coat if coat else which) + ".jpg")
 		_eye.roughness = 0.1
 		_eye.emission_enabled = true
-		_eye.emission = EYESHINE[which]
+		_eye.emission = EYESHINE[family]
 		_eye.emission_energy_multiplier = 0.0
 	for mesh: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
 		for s in mesh.mesh.get_surface_count():
 			var part := String(mesh.mesh.surface_get_material(s).resource_name).get_slice(".", 0)
-			mesh.set_surface_override_material(s, _eye if part == "eye" and _eye else fur(coat if coat else which, part, tint))
+			var cloth := _eye if part == "eye" and _eye else (webbing(collar) if part == "collar" else fur(coat if coat else which, part, tint))
+			if family in ["dog", "cat"] and cloth is ShaderMaterial and cloth not in _coats_on:
+				_coats_on.append(cloth)
+			mesh.set_surface_override_material(s, cloth)
 		mesh.visibility_range_end = drawn
 		mesh.visibility_range_end_margin = 3.0
 		var box := mesh.mesh.get_aabb()
 		mesh.custom_aabb = box.grow(box.get_longest_axis_size() * 0.35)
 	_find_bones()
+
+
+## What collars and leashes are made of.
+static func webbing(colour: Color) -> StandardMaterial3D:
+	var key := "webbing " + colour.to_html()
+	if not _coats.has(key):
+		var m := StandardMaterial3D.new()
+		m.resource_name = "webbing"
+		m.albedo_color = colour
+		m.roughness = 0.62
+		m.metallic_specular = 0.35
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_coats[key] = m
+	return _coats[key]
+
+
+## It can lie there asleep: `scan` is the sleeping body of a real one, on the ground, breathing.
+func can_sleep_as(scan: String, tint := Color.WHITE, size := 1.0) -> void:
+	var root: Node3D = (load(DIR + scan + ".glb") as PackedScene).instantiate()
+	var from: MeshInstance3D = root.find_children("*", "MeshInstance3D", true, false)[0]
+	_sleeper = MeshInstance3D.new()
+	_sleeper.name = "Sleeper"
+	_sleeper.mesh = from.mesh
+	_sleeper.transform = from.transform
+	_sleeper.scale = Vector3.ONE * size
+	var coat := fur(scan, "coat", tint) as ShaderMaterial
+	coat.set_shader_parameter("breath", 0.0034 if family == "cat" else 0.0052)
+	coat.set_shader_parameter("breaths", 0.36 if family == "cat" else 0.24)
+	_coats_on.append(coat)
+	_sleeper.material_override = coat
+	_sleeper.visibility_range_end = drawn
+	_sleeper.visibility_range_end_margin = 3.0
+	_sleeper.visible = false
+	root.free()
+	add_child(_sleeper)
+
+
+## Asleep or up. Nobody sees one turn into the other, if it can be helped: ask `unwatched` first.
+func sleep(on: bool) -> void:
+	if _sleeper == null or on == asleep:
+		return
+	asleep = on
+	_sleeper.visible = on
+	model.visible = not on
+	if on:
+		stop()
+		speed = 0.0
+		facing = INF
+	else:
+		_clip = ""
+
+
+## Nobody would see it if it were gone in a moment.
+func unwatched(least := 11.0) -> bool:
+	return wild.eye.distance_to(position) > drawn or (not wild.in_view(position + Vector3.UP * 0.2) and wild.eye.distance_to(position) > least)
 
 
 static func fur(picture: String, part := "coat", tint := Color.WHITE) -> Material:
@@ -178,6 +246,25 @@ func arrived() -> void:
 ## A car is in the way, and has been for a moment: it thinks of something else.
 func held_up(_car: StreetCar) -> void:
 	stop()
+
+
+## Round the nearer end of a car that stands in its way, `room` metres clear of it, and on.
+func go_round(car: StreetCar, room: float) -> bool:
+	if car == null or not on_way():
+		stop()
+		return false
+	var here := car.to_local(position)
+	var there := car.to_local(route[leg])
+	var nose := car.front + room
+	var tail := -car.back - room
+	var end := nose if absf(nose - here.z) + absf(nose - there.z) < absf(tail - here.z) + absf(tail - there.z) else tail
+	var side := (car.half + room * 0.75) * (1.0 if here.x >= 0.0 else -1.0)
+	var way := PackedVector3Array([position])
+	for x: float in ([side, -side] if there.x * side < 0.0 else [side]):
+		var p := car.to_global(Vector3(x, 0.0, end))
+		way.append(Vector3(p.x, ground(p.x, p.z), p.z))
+	way.append_array(route.slice(leg))
+	return follow(way, legs, pace)
 
 
 ## Something loud: a shot, a horn. `at` is where.
@@ -277,15 +364,27 @@ func _process(delta: float) -> void:
 		var dt := 0.14 - _think
 		_think = 0.14 if to_eye < 70.0 else 0.4
 		think(dt)
+		_under_roof(dt)
 	if not visible:
 		return
 	if _act > 0.0:
 		_act -= delta
 	if not held:
 		_move(delta)
-	if to_eye > drawn + 4.0:
+	if to_eye > drawn + 4.0 or asleep:
 		return
 	_animate(delta)
+
+
+## What stands under a roof sees half of the sky.
+func _under_roof(dt: float) -> void:
+	if _coats_on.is_empty() or not visible:
+		return
+	var now := move_toward(_sky, 0.5 if map.covered(position.x, position.z) else 1.0, dt * 0.8)
+	if now != _sky:
+		_sky = now
+		for m in _coats_on:
+			m.set_shader_parameter("sky", _sky)
 
 
 func _move(delta: float) -> void:
@@ -365,7 +464,7 @@ func _over(y: float, delta: float) -> float:
 func _play(clip: String, blend: float, rate: float) -> void:
 	if clip != _clip:
 		_clip = clip
-		clips.play(clip, blend)
+		clips.play(clip if clips.has_animation(clip) else INSTEAD.get(clip, facts[kind]["clips"][0]), blend)
 	clips.speed_scale = rate
 
 

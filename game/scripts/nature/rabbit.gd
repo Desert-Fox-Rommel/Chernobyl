@@ -30,8 +30,9 @@ func think(dt: float) -> void:
 	if gap < 4.2 + wild.guest_speed * 0.9:
 		_bolt(wild.guest)
 		return
-	if wild.dog and wild.dog.visible and wild.dog.position.distance_to(position) < 5.0:
-		_bolt(wild.dog.position)
+	var dog := wild.dog_near(self, 5.0)
+	if dog:
+		_bolt(dog.position)
 		return
 	for d in wild.traffic_near(position, 13.0 if map.kind(position.x, position.z) == WalkMap.ROAD else 5.5):
 		if absf(d.v) > 1.0:

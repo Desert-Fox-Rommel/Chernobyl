@@ -15,8 +15,9 @@ extends SceneTree
 ##   walk@x,z,x2,z2,s       s seconds pass first (undrawn, so they pass quickly), and the player walks
 ##                          from one place to the other: for tracks in the snow
 ##   near@deer,s,far,high,degrees   s seconds pass, then the camera stands that far from an animal
-##                          (deer, dog, cat, rabbit, squirrel, screech_owl, barn_owl) and looks at it; place and target are not
-##                          used. With ,x,z behind it the animal is put there first, and stays
+##                          (deer, dog_terrier, cat, rabbit, squirrel, screech_owl, barn_owl, or by its name: Duchess, "The Judge",
+##                          with ! behind it asleep) and looks at it; place and target are not used. With ,x,z behind it the
+##                          animal is put there first, and stays
 ##   chase@s,far,high,degrees   s seconds pass, then the camera goes along with a car that is on its way
 ##                          (,5 behind it: one that does at least 5 m/s; ,0: also one that waits at a corner)
 ##   window@house_L3,x,y,z,who,what,s    somebody at the window nearest to x, y, z, s seconds after they came
@@ -182,14 +183,16 @@ func _near(data: PackedStringArray) -> void:
 	player.global_position = Vector3(0, -60, 0)                      # nobody there to run from
 	await _pass_time(float(data[1]))
 	var wild := main.find_child("Wildlife", true, false) as Wildlife
+	var who := data[0].trim_suffix("!")
 	for a in wild.animals:
-		if a.kind == data[0] and (a.visible or data.size() > 6):
+		if (a.kind == who or String(a.name) == who) and (a.visible or data.size() > 6):
 			if data.size() > 6:
 				a.visible = true
 				a.stop()
 				a.put(wild.map.on_ground(float(data[5]), float(data[6])), deg_to_rad(20.0))
 				for i in 10:
 					a.clips.advance(0.05)
+			a.sleep(data[0].ends_with("!"))
 			var at := a.global_position + Vector3(0, 0.6 if a.kind == "deer" else 0.15, 0)
 			var way := deg_to_rad(float(data[4]))
 			var from := at + Vector3(sin(way), 0, cos(way)) * float(data[2])

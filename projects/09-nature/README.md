@@ -8,6 +8,8 @@ blender -b --python projects/09-nature/trees.py            # trees      -> game/
 blender -b --python projects/09-nature/plants.py           # undergrowth
 blender -b --python projects/09-nature/animals.py          # animals    -> game/assets/animals/
 blender -b --python projects/09-nature/animals.py -- cat   # only this one
+blender -b --python projects/09-nature/pets.py             # six dogs, two cats, four that are asleep
+blender -b --python projects/09-nature/pets.py -- dog_york # only this one
 python3 -I projects/09-nature/sounds.py                    # voices     -> game/assets/animals/audio/
 ```
 
@@ -18,6 +20,7 @@ python3 -I projects/09-nature/sounds.py                    # voices     -> game/
 | `plants.py` | fern, bramble, sedge, saplings |
 | `beast.py` | a skeleton for a four-legged body, painting, and clips written as functions of time: a foot stays on the ground for as long as the body passes over it |
 | `animals.py` | deer, dog, cats, rabbit, squirrel, owls and small birds |
+| `pets.py` | the dogs and cats of the houses: other people's models thinned out, given one picture, the skeleton of `beast.py`, eleven clips and a collar that is fitted to the neck by ray casts; and scans of sleeping animals, cut from the floor they lay on, closed below and smoothed, with the places that breathe in the vertex colours |
 
 The bodies of the animals are other people's models under CC-BY 4.0
 ([credits](../../game/assets/animals/CREDITS.md)). `animals.json` keeps the speed

@@ -2,9 +2,10 @@ class_name Cat
 extends Animal
 ## A cat of the street. It has its places (a porch, a warm bonnet, a doorstep)
 ## and goes from one to the next when it likes: sits, washes, lies with its
-## paws tucked in. It lets people come close if they walk, says something, and
-## purrs when it is stroked (E). It does not wait for people who run, for dogs
-## or for shots. In the rain it stays under a roof.
+## paws tucked in, and some of them sleep (Animal.can_sleep_as). It lets people
+## come close if they walk, says something, and purrs when it is stroked (E).
+## It does not wait for people who run, for dogs or for shots. In the rain it
+## stays under a roof. A small one plays.
 
 const TALK := ["cat_meow_0", "cat_meow_1", "cat_meow_2"]
 
@@ -19,19 +20,33 @@ var _mood := "rest"                  # rest, walk, flee, hide, stroked
 var _said := 0.0
 var _purr: AudioStreamPlayer3D
 var _happy := 0.0
+var _voice_up := 1.0
+var _plays := false
+var _pounce := Vector3.INF
 
 
-func ready_to_go(manager: Wildlife, coat: String, places: Array, size := 1.0) -> void:
+## `more`: what it is made of, if not of the common cat in this coat (Wildlife.CATS).
+func ready_to_go(manager: Wildlife, coat: String, places: Array, size := 1.0, more := {}) -> void:
 	drawn = 48.0
-	long = 0.24
-	setup("cat", manager, coat)
+	setup(more.get("kind", "cat"), manager, coat, more.get("tint", Color.WHITE))
 	model.scale = Vector3.ONE * size
-	name = coat.to_pascal_case()
+	grown = size * float(more.get("grown", 1.0))
+	long = 0.24 * grown
+	name = more.get("name", coat.to_pascal_case())
+	_plays = more.get("plays", false)
+	if more.has("housemate"):                          # a dog it has given up running from
+		set_meta("housemate", more["housemate"])
+	_voice_up = 1.0 / lerpf(1.0, grown, 0.8)
+	if more.has("asleep"):
+		can_sleep_as(more["asleep"])
 	nimble = 5.0
 	quick = 7.0
 	spots = places
 	add_to_group(Usable.GROUP)
 	_sit_down(0)
+	if _sleeper:                                       # the first thing one sees of it
+		sleep(true)
+		_t = rng.randf_range(200.0, 500.0)
 
 
 func _sit_down(which: int) -> void:
@@ -48,9 +63,15 @@ func _sit_down(which: int) -> void:
 
 
 func _pose() -> void:
+	if _sleeper and unwatched() and rng.randf() < (0.8 if not wild.day or wild.rain > 0.1 else 0.5):
+		sleep(true)
+		_t = rng.randf_range(120.0, 400.0)
+		return
 	var roll := rng.randf()
 	rest = "sit" if roll < 0.45 else ("wash" if roll < 0.70 else "loaf")
 	_t = rng.randf_range(12.0, 40.0) if rest != "wash" else rng.randf_range(8.0, 16.0)
+	if _plays:
+		_t *= 0.35
 
 
 func think(dt: float) -> void:
@@ -62,12 +83,20 @@ func think(dt: float) -> void:
 		if _purr.volume_db <= -49.0 and _purr.playing:
 			_purr.stop()
 	var danger := gap < 5.5 and wild.guest_speed > 3.6 and _happy <= 0.0
-	if wild.dog and wild.dog.position.distance_to(position) < 3.2 and position.y - wild.dog.position.y < 0.5:
-		danger = true
-	if danger and _mood != "flee" and _mood != "hide":
-		_flee(wild.guest if gap < 5.5 else wild.dog.position)
+	var dog := wild.dog_near(self, 3.2)
+	if (danger or dog) and _mood != "flee" and _mood != "hide":
+		_flee(wild.guest if danger else dog.position)
+		return
+	if acting():
+		return
+	if asleep:
+		if _t <= 0.0 and _happy <= 0.0 and unwatched():
+			sleep(false)
+			_pose()
 		return
 	match _mood:
+		"play":
+			_play_about()
 		"rest":
 			var minds := gap < 7.0
 			watch = wild.guest + Vector3(0, 1.45, 0) if minds else Vector3.INF
@@ -76,11 +105,13 @@ func think(dt: float) -> void:
 				rest = "sit"
 			if gap < 2.4 and _said <= 0.0 and wild.guest_speed < 2.5:
 				_said = rng.randf_range(9.0, 22.0)
-				cry(TALK[rng.randi() % TALK.size()], -7.0, 1.0, 3.5)
+				cry(TALK[rng.randi() % TALK.size()], -7.0, _voice_up, 3.5)
 			if _happy > 0.0:
 				rest = "sit"
 			elif _t <= 0.0:
-				if rng.randf() < 0.5 or gap < 6.0:
+				if _plays and rng.randf() < 0.55:
+					_begin_to_play()
+				elif rng.randf() < 0.5 or gap < 6.0:
 					_pose()
 				else:
 					_wander()
@@ -105,6 +136,11 @@ func _wander() -> void:
 	if _next == _at or (wild.rain >= 0.1 and not spots[_next][2]):
 		_pose()
 		return
+	if rest == "loaf" and clips.has_animation("stretch") and rng.randf() < 0.7:      # first things first
+		rest = "sit"
+		_t = 0.2
+		act("stretch", 0.3)
+		return
 	var to: Vector3 = spots[_next][0]
 	held = false
 	position = map.on_ground(position.x, position.z) if absf(position.y - map.height(position.x, position.z)) > 0.25 else position
@@ -114,7 +150,37 @@ func _wander() -> void:
 		_sit_down(_at)
 
 
+## After something only it can see: up to it on its belly, then with a jump.
+func _begin_to_play() -> void:
+	var p := map.near(spots[_at][0], 1.9, [WalkMap.PAVED, WalkMap.SOFT, WalkMap.BOARDS], rng, 0.8)
+	if p == Vector3.INF or (wild.rain > 0.1 and not map.covered(p.x, p.z)) or absf(p.y - spots[_at][0].y) > 0.25 or not map.clear(position, p):
+		_pose()
+		return
+	held = false
+	_pounce = p
+	_mood = "play"
+	quick = 14.0
+	follow(PackedVector3Array([position, position.lerp(p, 0.55)]), "stalk", 0.28)
+
+
+func _play_about() -> void:
+	watch = _pounce
+	head_free = 1.0
+	if on_way():
+		return
+	if legs == "stalk":
+		follow(PackedVector3Array([position, _pounce]), "run", 2.3)
+	elif rng.randf() < 0.5:
+		quick = 7.0
+		_mood = "walk"                                 # home, as if nothing had been
+		_next = _at
+		go(spots[_at][0], "walk")
+	else:
+		_begin_to_play()
+
+
 func _flee(from: Vector3) -> void:
+	sleep(false)
 	held = false
 	watch = Vector3.INF
 	position.y = ground(position.x, position.z)
@@ -139,7 +205,7 @@ func _vanish() -> void:
 
 
 func startle(at: Vector3) -> void:
-	if at.distance_to(position) < 55.0 and _mood in ["rest", "walk", "wait"]:
+	if at.distance_to(position) < 55.0 and _mood in ["rest", "walk", "wait", "play"]:
 		_flee(at)
 
 
@@ -155,7 +221,7 @@ func _process(delta: float) -> void:
 # --- E ------------------------------------------------------------------------------
 
 func use_hint() -> String:
-	return "stroke the cat" if _mood == "rest" and _happy < 3.0 else ""
+	return ("stroke the kitten" if _plays else "stroke the cat") if _mood == "rest" and _happy < 3.0 else ""
 
 
 func use_reach() -> float:

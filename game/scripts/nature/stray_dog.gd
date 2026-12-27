@@ -1,6 +1,6 @@
 class_name StrayDog
-extends Animal
-## The dog nobody owns. It does its round of the bins, posts and doorsteps,
+extends Dog
+## The dog nobody owns, brindle with a white chest. It does its round of the bins, posts and doorsteps,
 ## smells at each, sits a while, barks at a car or a cat. It keeps an eye on
 ## people; someone who walks up to it slowly may pat it (E), and then it comes
 ## along for a few minutes, sits when they stop and runs when they run. Shots
@@ -15,38 +15,24 @@ const HAUNTS := [
 	Vector2(-34.0, -22.6), Vector2(-26.0, -28.9), Vector2(-9.8, -28.9), Vector2(8.6, -28.9), Vector2(-12.6, -21.0), Vector2(1.8, -20.9),
 	Vector2(-1.0, 27.4), Vector2(-0.9, 43.4), Vector2(7.4, 33.0), Vector2(-45.0, 26.0), Vector2(-44.6, 45.8), Vector2(-76.0, -21.0), Vector2(-79.4, 9.0)]
 
-var _mood := "roam"                  # roam, smell, idle, lie, minds, along, flee, shelter
-var _t := 0.0
+# moods: roam, smell, idle, lie, minds, along, flee, shelter
 var _friend := 0.0                   # seconds it will still come along
 var _still := 0.0                    # how long whoever it follows has stood
 var _last := -1
-var _barked := 6.0
-var _barks: Array = []               # seconds until the next ones are heard
-var _wet := 0.0
-var _way_age := 0.0
 var _sniffs := 0
 
 
 func ready_to_go(manager: Wildlife, at: Vector2) -> void:
-	drawn = 65.0
-	long = 0.46
-	setup("dog", manager)
+	be("dog_terrier", manager)
 	name = "StrayDog"
-	nimble = 4.2
-	quick = 5.0
-	rest = "stand"
-	add_to_group(Usable.GROUP)
 	put(map.on_ground(at.x, at.y), -1.9)
 	_mood = "idle"
 	_t = 5.0
 
 
 func think(dt: float) -> void:
-	_t -= dt
-	_barked -= dt
-	_way_age += dt
+	_pass(dt)
 	_friend = maxf(_friend - dt, 0.0)
-	_wet = move_toward(_wet, 1.0 if wild.rain > 0.1 and not map.covered(position.x, position.z) else 0.0, dt / (12.0 if wild.rain > 0.1 else 60.0))
 	if acting():
 		return
 	_notice_things()
@@ -91,7 +77,7 @@ func think(dt: float) -> void:
 			elif _t <= 0.0:
 				if rng.randf() < (0.12 if wild.day else 0.2):
 					_mood = "lie"
-					rest = "lie"
+					rest = "down" if rng.randf() < 0.5 else "lie"
 					_t = rng.randf_range(20.0, 50.0)
 				else:
 					_next_haunt()
@@ -108,7 +94,7 @@ func think(dt: float) -> void:
 				_mood = "idle"
 				_t = rng.randf_range(8.0, 16.0)
 				if rng.randf() < 0.5:
-					cry("dog_whine", -6.0, 1.0, 5.0)
+					_whine()
 		"shelter":
 			if not on_way():
 				if _wet > 0.35:
@@ -135,7 +121,7 @@ func _next_haunt() -> void:
 		return
 	_last = best
 	var trotting := rng.randf() < 0.62
-	if go(map.on_ground(HAUNTS[best].x, HAUNTS[best].y), "trot" if trotting else "walk", rng.randf_range(1.8, 2.2) if trotting else rng.randf_range(0.75, 0.95)):
+	if go(map.on_ground(HAUNTS[best].x, HAUNTS[best].y), "trot" if trotting else "walk", rng.randf_range(1.55, 1.95) if trotting else rng.randf_range(0.62, 0.82)):
 		_mood = "roam"
 		rest = "stand"
 	else:
@@ -169,7 +155,7 @@ func _come_along(dt: float) -> void:
 		# indoors: it waits outside
 		if on_way() and _way_age > 3.0:
 			stop()
-		rest = "lie" if _still > 6.0 or gap > 4.0 else "sit"
+		rest = "down" if _still > 6.0 or gap > 4.0 else "sit"
 		return
 	if gap < 2.3:
 		if on_way() and wild.guest_speed < 0.6:
@@ -182,10 +168,9 @@ func _come_along(dt: float) -> void:
 		_way_age = 0.0
 		var beside := wild.guest + Vector3(wild.guest_way.z, 0, -wild.guest_way.x) * 1.1 + wild.guest_way * 0.4
 		var fast := maxf(wild.guest_speed, 0.8) + clampf((gap - 2.5) * 0.7, 0.0, 4.5)
-		var clip := "walk" if fast < 1.25 else ("trot" if fast < 3.4 else "run")
 		rest = "stand"
-		if not go(map.on_ground(beside.x, beside.z), clip, minf(fast, 7.2)):
-			go(map.on_ground(wild.guest.x, wild.guest.z), clip, minf(fast, 7.2))
+		if not go(map.on_ground(beside.x, beside.z), gait(fast), minf(fast, 7.2)):
+			go(map.on_ground(wild.guest.x, wild.guest.z), gait(fast), minf(fast, 7.2))
 
 
 func _notice_things() -> void:
@@ -203,23 +188,6 @@ func _notice_things() -> void:
 		_bark_at(wild.guest)
 
 
-func _bark_at(at: Vector3) -> void:
-	_barked = rng.randf_range(14.0, 34.0)
-	if on_way():
-		stop()
-	speed = 0.0
-	yaw = lerp_angle(yaw, way_to(at), 0.7)
-	act("bark")
-	_barks = [0.14, 0.48, 0.93]           # with the three in the clip
-
-
-func _shake() -> void:
-	_wet = 0.0
-	act("shake")
-	cry("dog_shake", -5.0, 1.0, 4.0)
-	_t = 1.5
-
-
 func _to_shelter(afraid := false) -> void:
 	var dry := map.shelter(position, 34.0)
 	_mood = "shelter"
@@ -230,9 +198,9 @@ func _to_shelter(afraid := false) -> void:
 
 ## Thunder: under a roof it lies flat and whines, in the open it runs for one. Beside a friend it stays.
 func thunder() -> void:
-	if acting() or _mood == "flee":
+	if _mood == "flee":
 		return
-	if rng.randf() < 0.7:
+	if not acting() and rng.randf() < 0.7:
 		cry("dog_whine", -5.0, rng.randf_range(0.94, 1.08), 6.0)
 	if _friend > 0.0:
 		return
@@ -257,27 +225,11 @@ func startle(at: Vector3) -> void:
 		_run_from(at, 18.0, 34.0)
 
 
-func _process(delta: float) -> void:
-	super(delta)
-	for i in range(_barks.size() - 1, -1, -1):
-		_barks[i] -= delta
-		if _barks[i] <= 0.0:
-			_barks.remove_at(i)
-			cry("dog_bark_%d" % (rng.randi() % 3), -1.0, 1.0, 9.0)
-
-
 # --- E --------------------------------------------------------------------------------
 
 func use_hint() -> String:
-	return "pat the dog" if not acting() and _mood in ["minds", "along", "idle", "lie", "shelter"] and speed < 0.5 else ""
-
-
-func use_reach() -> float:
-	return 1.9
-
-
-func use_at() -> Vector3:
-	return position + Vector3(0, 0.5, 0)
+	var by := "pat Biscuit" if Talk.has_told("hank", "biscuit") else "pat the dog"
+	return by if not acting() and _mood in ["minds", "along", "idle", "lie", "shelter"] and speed < 0.5 else ""
 
 
 func use(_player: Node3D) -> void:
@@ -289,4 +241,4 @@ func use(_player: Node3D) -> void:
 	wag(1.0)
 	facing = way_to(wild.guest)
 	if first and rng.randf() < 0.6:
-		cry("dog_whine", -10.0, 1.15, 4.0)
+		_whine(-10.0)

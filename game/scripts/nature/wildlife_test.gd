@@ -4,8 +4,10 @@ extends RefCounted
 ##
 ## The walk map still agrees with the town's collision; nobody stands in a wall
 ## or walks through one in some minutes of their day; deer run and are gone;
-## the dog comes along when it has been patted; a cat purrs; pigeons go up and
-## come down; a squirrel climbs; owls are out by night and pigeons on the roofs;
+## the dog comes along when it has been patted; those that belong to somebody
+## live as they should (on the leash, on the porch, before the garage); a cat
+## purrs, sleeps, and wakes for a shot; pigeons go up and come down; a squirrel
+## climbs; owls are out by night and pigeons on the roofs;
 ## the horn gets a rabbit out of the road, and the traffic comes round with all of
 ## them about.
 
@@ -35,6 +37,9 @@ static func run(world: Node3D) -> void:
 	_squirrel(w, player)
 	_cat(w, player)
 	_dog(w, player)
+	_pets(w, player)
+	_walter(w, player)
+	_sleepers(w, player)
 	_thunder(w)
 	_deer(w, player)
 	_night(w, main)
@@ -82,8 +87,8 @@ static func _everyone_here(w: Wildlife) -> void:
 	var count := {}
 	for a in w.animals:
 		count[a.kind] = int(count.get(a.kind, 0)) + 1
-	say(count.get("deer", 0) == 4 and count.get("rabbit", 0) >= 6 and count.get("squirrel", 0) >= 4 and count.get("cat", 0) == 3 and count.get("dog", 0) == 1
-		and count.get("screech_owl", 0) == 1 and count.get("barn_owl", 0) == 1, "out there: %s" % count)
+	say(count.get("deer", 0) == 4 and count.get("rabbit", 0) >= 6 and count.get("squirrel", 0) >= 4 and w.animals.filter(func(a: Animal) -> bool: return a is Cat).size() == Wildlife.CATS.size()
+		and w.dogs.size() == Wildlife.DOGS.size() + 1 and count.get("dog_terrier", 0) == 1 and count.get("screech_owl", 0) == 1 and count.get("barn_owl", 0) == 1, "out there: %s" % count)
 	var kinds := {}
 	for f in w.birds.flocks:
 		kinds[f.kind] = int(kinds.get(f.kind, 0)) + f.birds.size()
@@ -266,8 +271,163 @@ static func _dog(w: Wildlife, player: CharacterBody3D) -> void:
 	step.call(4.6, 5.0)
 	_live(w, 6.0, func() -> bool: return d.gap < 2.6 and d.speed < 0.1)
 	say(hint == "pat the dog" and worst[0] < 12.0 and d.gap < 3.2, "the dog comes along for 37 m, never more than %.1f m behind, and stops %.1f m away" % [worst[0], d.gap])
+	# and round a car that stands between the two
+	var car := w.traffic.mine
+	var stood := car.global_transform
+	var here := d.position
+	car.global_transform = Transform3D(Basis(Vector3.UP, 0.0), Vector3(here.x - 3.4, w.map.height(here.x - 3.4, here.z), here.z))
+	player.global_position = Vector3(here.x - 7.5, -0.3, here.z)
+	d._friend = 60.0
+	_live(w, 1.4)
+	var t := _live(w, 12.0, func() -> bool: return d.gap < 2.6)
+	say(d.gap < 2.6 and w.traffic.car_at(d.position, -0.1) == null, "it goes round a car that stands in its way, in %.1f s" % t)
+	car.global_transform = stood
 	d._friend = 0.0
 	player.global_position = Vector3(3.0, 0.5, -3.0)
+
+
+static func _pet(w: Wildlife, called: String) -> PetDog:
+	return w.get_node(called) as PetDog
+
+
+## The dogs of the houses: their beds are dry and there is room for them, and each has its way with a stranger.
+static func _pets(w: Wildlife, player: CharacterBody3D) -> void:
+	_set_time(w, 12.0)
+	var tight := []
+	for d in w.dogs:
+		if not d is PetDog:
+			continue
+		for b: Array in (d as PetDog).beds:
+			for i in 8:
+				var p: Vector3 = b[0] + Vector3(cos(i * TAU / 8.0), 0, sin(i * TAU / 8.0)) * 0.3
+				if not w.map.open(p.x, p.z) or absf(w.map.height(p.x, p.z) - b[0].y) > 0.1 or not (w.map.covered(p.x, p.z) or d.name == &"Crumb"):
+					tight.append("%s's bed" % d.name)
+					break
+		for s in (d as PetDog).spots:
+			if not w.map.open(s.x, s.z) or w.map.path(d.position, s).is_empty():
+				tight.append("%s cannot get to %.1f, %.1f" % [d.name, s.x, s.z])
+	say(tight.is_empty(), "every dog has a dry bed with room in it, and gets to where it likes to smell %s" % [tight if tight else ""])
+
+	var wary := _pet(w, "Duchess")
+	wary._in_bed(0)
+	player.global_position = Vector3(-59.8, -0.3, 43.2)
+	var t := _live(w, 12.0, func() -> bool: return wary._said > 1)
+	var kept_off := wary.gap
+	player.global_position = wary.position + Vector3(1.0, 0.1, 0.9)
+	_live(w, 1.4)                                      # until the way here is forgotten
+	wary._still = 0.0
+	_live(w, 0.8)
+	var too_soon := wary.use_hint()
+	var patience: float = _live(w, 8.0, func() -> bool: return wary.use_hint() != "")
+	var hint := wary.use_hint()
+	wary.use(player)
+	_live(w, 1.0)
+	var friends := wary.use_hint()
+	wary._content = 0.0
+	wary._said = 0
+	_live(w, 12.0)
+	say(kept_off > 2.0 and too_soon == "" and hint == "hold out a hand" and patience > 0.2 and wary.known and wary._said == 0 and friends == "" and wary.use_hint() in ["pat the dog", ""],
+		"the dog of the garage barks at a stranger twice in %.1f s, %.1f m off; to a hand held still she says no more (%s)" % [t, kept_off, [too_soon, hint, friends, wary.use_hint(), wary._said]])
+
+	var glad := _pet(w, "Waffles")
+	glad._in_bed(0)
+	glad._dull = 0.0
+	player.global_position = Vector3(14.6, -0.3, 6.6)
+	t = _live(w, 15.0, func() -> bool: return glad.gap < 1.8)
+	say(glad.gap < 1.8 and glad._mood == "meet", "the dog of number 16 comes to say hello in %.1f s" % t)
+
+	var small := _pet(w, "The Judge")
+	small._in_bed(0)
+	small._barked = 0.0
+	player.global_position = Vector3(14.6, -0.3, -28.0)
+	var farthest := [0.0]
+	t = _live(w, 14.0, func() -> bool:
+		farthest[0] = maxf(farthest[0], absf(small.position.y - small.beds[0][0].y))
+		return small._said > 2)
+	say(small._said > 2 and farthest[0] < 0.1, "the little one gives it three times from its porch in %.0f s, and stays up there" % t)
+
+	Talk.known.erase("major")
+	Talk.told.erase("ray")
+	var old := _pet(w, "Major")
+	old._in_bed(0)
+	player.global_position = old.position + Vector3(0.4, 0.1, 1.2)
+	_live(w, 0.6)
+	var said := [old.use_hint(), "", ""]
+	old.use(player)
+	Talk.told["ray"] = {"major": true}
+	old._content = 0.0
+	said[1] = old.use_hint()
+	Talk.told.erase("ray")
+	old.startle(old.position + Vector3(3, 0, 0))
+	said[2] = old._mood
+	say(said == ["pat the old dog", "pat Major", "bed"] and Talk.known.has("major"), "the old one can be patted, has a name once one knows it, and minds no shot (%s)" % [said])
+	player.global_position = Vector3(3.0, 0.5, -3.0)
+
+
+## Walter cannot sleep, and so his dog gets its walk at three: along the pavement and back, the strap never too long.
+static func _walter(w: Wildlife, player: CharacterBody3D) -> void:
+	var folk := w.folk
+	folk.process_mode = Node.PROCESS_MODE_DISABLED
+	_set_time(w, 3.0)
+	folk._hours(true)
+	var walter := folk.person("walter")
+	var dog := _pet(w, "Bobbin")
+	player.global_position = Vector3(1.8, 0.05, -0.95)
+	_live(w, 0.5)
+	var far := 0.0
+	var longest := 0.0
+	var went := 0.0
+	var through := 0
+	var ways := {}
+	var last := walter.position
+	var t := 0.0
+	while t < 75.0:
+		walter._physics_process(TICK)
+		walter._process(TICK)
+		_live(w, TICK * 0.5)
+		t += TICK
+		went += last.distance_to(walter.position)
+		last = walter.position
+		ways[dog.legs if dog.speed > 0.06 else dog.rest] = true
+		var gap := Vector2(dog.position.x - walter.position.x, dog.position.z - walter.position.z).length()
+		if t > 2.0:
+			far = maxf(far, gap)
+			through += int(gap < 0.16)
+			if dog.leash.visible:
+				var hook := dog.skeleton.global_transform * (dog.skeleton.get_bone_global_pose(dog._neck_bone) * dog.hook)
+				longest = maxf(longest, hook.distance_to(walter.body._hand("R").global_position))
+	say(walter.visible and dog.visible and dog.leash.visible and went > 12.0 and far < 2.6 and longest < PetDog.LEASH * 1.25 and through < 6 and ways.size() >= 3,
+		"at three in the morning Walter walks his dog %.0f m: never more than %.1f m apart, the strap %.2f m at most (%s; %d times under his feet)" % [went, far, longest, ", ".join(ways.keys()), through])
+	_set_time(w, 21.0)
+	folk._hours(true)
+	_live(w, 0.5)
+	say(not walter.visible and not dog.visible and not dog.leash.visible, "and it goes in when he does")
+	folk.process_mode = Node.PROCESS_MODE_INHERIT
+
+
+## Those that can sleep do, when nobody looks; a shot has the cat up and off, and the old dog sleeps on.
+static func _sleepers(w: Wildlife, player: CharacterBody3D) -> void:
+	_set_time(w, 2.0)
+	player.global_position = Vector3(20.0, 0.5, 60.0)
+	_live(w, 1.0)
+	var able := w.animals.filter(func(a: Animal) -> bool: return a._sleeper != null and a.visible)
+	var t := _live(w, 240.0, func() -> bool: return able.all(func(a: Animal) -> bool: return a.asleep))
+	var well := able.all(func(a: Animal) -> bool: return a.asleep and a._sleeper.visible and not a.model.visible and w.map.open(a.position.x, a.position.z))
+	say(able.size() >= 4 and well, "at two in the morning %d of them are asleep within %.0f s" % [able.size(), t])
+	var cat := w.get_node("CatTabby") as Cat
+	var old := _pet(w, "Major")
+	player.global_position = cat.position + Vector3(1.0, 0.1, 0.8)
+	_live(w, 0.5)
+	var hint := cat.use_hint()
+	cat.use(player)
+	_live(w, 1.5)
+	var purrs := cat.asleep and cat._purr != null and cat._purr.playing
+	w.frighten(cat.position + Vector3(4.0, 0.0, 4.0))
+	_live(w, 0.6)
+	say(hint == "stroke the cat" and purrs and not cat.asleep and cat.model.visible and cat.on_way() and old.asleep,
+		"the tabby purrs in its sleep; a shot, and it is up and away while the old dog sleeps on")
+	player.global_position = Vector3(3.0, 0.5, -3.0)
+	_set_time(w, 13.0)
 
 
 ## Thunder overhead: the dog runs for a roof and lies down there, the herd is off.
@@ -284,7 +444,7 @@ static func _thunder(w: Wildlife) -> void:
 	var dry := w.map.covered(d.position.x, d.position.z)
 	w.thunder(500.0, Vector3(0.9, 0.3, 0.1))
 	_live(w, 0.5)
-	say(ran and dry and d.rest == "lie", "thunder sends the dog under a roof in %.0f s, and there it lies" % t)
+	say(ran and dry and d.rest == "lie", "thunder sends the dog under a roof in %.0f s, and there it lies%s" % [t, "" if d.rest == "lie" else " (%s)" % [[ran, dry, d.rest, d._mood, d._act, d.gap]]])
 	say(w.herd.mood in ["running", "gone"], "and the deer are off")
 	_live(w, 12.0)
 	d._mood = "idle"

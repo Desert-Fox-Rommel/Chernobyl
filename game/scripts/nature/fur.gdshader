@@ -1,6 +1,7 @@
 shader_type spatial;
 // The coat of an animal: its picture, a soft edge of hair against the light,
-// darker and flatter in the rain, a little snow on the back.
+// darker and flatter in the rain, a little snow on the back. Those that sleep
+// breathe: the red of their vertex colours says where (projects/09-nature/pets.py).
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 global uniform float climate_wet;
@@ -10,10 +11,17 @@ uniform sampler2D coat : source_color, filter_linear_mipmap_anisotropic, repeat_
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float rough = 0.95;
 uniform float fuzz = 0.10;
+uniform float breath = 0.0;          // metres the flank rises
+uniform float breaths = 0.27;        // a second
+uniform float sky = 1.0;             // how much of the sky it sees: under a porch roof about half
 
 varying float high;
 
 void vertex() {
+	if (breath > 0.0) {                  // in, out, and a rest
+		float t = fract(TIME * breaths + MODEL_MATRIX[3].x * 0.37);
+		VERTEX += NORMAL * COLOR.r * breath * (smoothstep(0.0, 0.36, t) - smoothstep(0.40, 0.80, t));
+	}
 	high = (MODEL_MATRIX * vec4(NORMAL, 0.0)).y;
 }
 
@@ -26,6 +34,7 @@ void fragment() {
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 	ROUGHNESS = mix(rough, 0.55, wet);
 	SPECULAR = mix(0.07, 0.3, wet);
-	RIM = fuzz * (1.0 - wet * 0.7);
+	AO = sky;
+	RIM = fuzz * (1.0 - wet * 0.7) * mix(0.4, 1.0, sky);
 	RIM_TINT = 0.75;
 }

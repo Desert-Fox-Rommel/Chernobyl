@@ -64,7 +64,7 @@ func think(dt: float) -> void:
 		"down":
 			if not awake and wild.eye.distance_to(position) > 25.0:
 				_hide(30.0)
-			elif gap < 5.5 + wild.guest_speed * 0.8 or (wild.dog and wild.dog.position.distance_to(position) < 4.5):
+			elif gap < 5.5 + wild.guest_speed * 0.8 or wild.dog_near(self, 4.5) != null:
 				_flee()
 			elif _t <= 0.0 and not on_way():
 				var to := map.near(tree.origin, 4.5, [WalkMap.SOFT, WalkMap.PAVED], rng, 0.7)
