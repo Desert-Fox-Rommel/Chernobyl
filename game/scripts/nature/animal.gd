@@ -175,6 +175,11 @@ func arrived() -> void:
 	pass
 
 
+## A car is in the way, and has been for a moment: it thinks of something else.
+func held_up(_car: StreetCar) -> void:
+	stop()
+
+
 ## Something loud: a shot, a horn. `at` is where.
 func startle(_at: Vector3) -> void:
 	pass
@@ -317,7 +322,7 @@ func _move(delta: float) -> void:
 			position = beside
 			if _against > 0.6:
 				_against = 0.0
-				stop()
+				held_up(wild.traffic.car_at(position, 0.2))
 	_place(delta)
 
 

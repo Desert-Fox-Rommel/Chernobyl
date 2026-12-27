@@ -64,6 +64,11 @@ class Herd extends RefCounted:
 					if _calm > 4.0:
 						mood = "easy"
 			"running":
+				timer += dt
+				if timer > 50.0:                  # whoever has not got away by now, and nobody is looking
+					for d in members:
+						if wild.eye.distance_to(d.position) > 60.0:
+							d.arrived()
 				if members.all(func(d: Deer) -> bool: return d.gone):
 					mood = "gone"
 					timer = members[0].rng.randf_range(60.0, 150.0)
@@ -80,6 +85,7 @@ class Herd extends RefCounted:
 		if mood == "running" or mood == "gone":
 			return
 		mood = "running"
+		timer = 0.0
 		var out: Array = places[place][2]
 		for i in members.size():
 			members[i].bolt(out, 0.06 + i * members[i].rng.randf_range(0.10, 0.24))
@@ -124,6 +130,8 @@ func think(dt: float) -> void:
 			_run()
 		return
 	if herd.mood == "running":
+		if not on_way():
+			_run(true)
 		return
 	if herd.mood == "alert":
 		if on_way():
@@ -155,18 +163,43 @@ func think(dt: float) -> void:
 		_t = rng.randf_range(3.0, 9.0)
 
 
-func _run() -> void:
-	var first: Vector2 = _out[0]
+## Off; or on again, from wherever it stands on the way out.
+func _run(again := false) -> void:
+	var here := Vector2(position.x, position.z)
+	var next := 0
+	while again and next < _out.size() - 1 and here.distance_to(_out[next + 1]) < (_out[next] as Vector2).distance_to(_out[next + 1]):
+		next += 1
+	var first: Vector2 = _out[next]
 	var way := map.path(position, Vector3(first.x, 0, first.y), true, false)
 	if way.is_empty():
 		way = PackedVector3Array([position])
-	for i in range(1, _out.size()):
+	for i in range(next + 1, _out.size()):
 		var p: Vector2 = _out[i]
 		var q := p + Vector2(rng.randf_range(-5, 5), rng.randf_range(-5, 5))
 		way.append(Vector3(q.x, ground(q.x, q.y), q.y))
 	follow(way, "bound", rng.randf_range(7.2, 8.4))
 	quick = 9.0
 	nimble = 3.4
+
+
+## Running, it does not stop for a car: round the nearer end of it, and on.
+func held_up(car: StreetCar) -> void:
+	if herd.mood != "running" or car == null:
+		stop()
+		return
+	_run(true)
+	var here := car.to_local(position)
+	var there := car.to_local(route[leg])
+	var nose := car.front + 1.2
+	var tail := -car.back - 1.2
+	var end := nose if absf(nose - here.z) + absf(nose - there.z) < absf(tail - here.z) + absf(tail - there.z) else tail
+	var side := (car.half + 0.9) * (1.0 if here.x >= 0.0 else -1.0)
+	var way := PackedVector3Array([position])
+	for x: float in ([side, -side] if there.x * side < 0.0 else [side]):
+		var p := car.to_global(Vector3(x, 0.0, end))
+		way.append(Vector3(p.x, ground(p.x, p.z), p.z))
+	way.append_array(route.slice(leg))
+	follow(way, legs, pace)
 
 
 func arrived() -> void:

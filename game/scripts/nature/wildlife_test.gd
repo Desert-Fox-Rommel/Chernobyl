@@ -304,6 +304,26 @@ static func _deer(w: Wildlife, player: CharacterBody3D) -> void:
 		return w.herd.mood == "gone")
 	var out := w.herd.members.all(func(d: Deer) -> bool: return d.position.distance_to(from) > 60.0 and not d.visible)
 	say(w.herd.mood == "gone" and out and over[0] > 0.7, "four deer over the fence (%.1f m) and away in %.0f s" % [over[0], t])
+	# a car stands across their way: round it, not up against it for ever
+	var car := w.traffic.mine
+	var stood := car.global_transform
+	w.herd.settle(0)
+	var a := w.herd.members[0].position
+	var b: Vector2 = w.herd.places[0][2][0]
+	var across := atan2(b.x - a.x, b.y - a.z) + PI / 2.0
+	var middle := Vector3(-32.0, 0.0, 13.3) - Vector3(sin(across), 0.0, cos(across)) * (car.front - car.back) / 2.0      # where all four come by
+	car.global_transform = Transform3D(Basis(Vector3.UP, across), Vector3(middle.x, w.map.height(middle.x, middle.z), middle.z))
+	var held := [0]
+	var inside := [0]
+	player.global_position = a + Vector3(6.0, 0.1, 5.0)
+	t = _live(w, 45.0, func() -> bool:
+		for d in w.herd.members:
+			if d.visible and d.position.y - d.ground(d.position.x, d.position.z) < 0.3:
+				held[0] = maxi(held[0], int(d._against > 0.3))
+				inside[0] += int(w.traffic.car_at(d.position, -0.1) != null)
+		return w.herd.mood == "gone")
+	say(w.herd.mood == "gone" and held[0] > 0 and inside[0] == 0, "with a car across their way they go round it, and are away in %.0f s" % t)
+	car.global_transform = stood
 	player.global_position = Vector3(3.0, 0.5, -3.0)
 
 

@@ -438,8 +438,8 @@ static func span(a: Vector2, b: Vector2, box: Rect2) -> PackedFloat32Array:
 	return PackedFloat32Array([from, to])
 
 
-## The same place, or the nearest one beside the car that is there.
-func beside(at: Vector3, room := 0.15) -> Vector3:
+## The car that is there, or null.
+func car_at(at: Vector3, room := 0.15) -> StreetCar:
 	for d in everyone:
 		if d.resting or not d.car.visible:
 			continue
@@ -448,19 +448,27 @@ func beside(at: Vector3, room := 0.15) -> Vector3:
 		if at.distance_squared_to(c.global_position) > near * near or absf(at.y - c.global_position.y) > 1.2:
 			continue
 		var off := c.global_transform.affine_inverse() * at
-		var box := outline(c).grow(room)
-		if not box.has_point(Vector2(off.x, off.z)):
-			continue
-		var aside := box.end.x - absf(off.x)
-		var fore := box.end.y - off.z
-		var aft := off.z - box.position.y
-		if aside <= minf(fore, aft):
-			off.x = box.end.x * (1.0 if off.x >= 0.0 else -1.0)
-		else:
-			off.z = box.end.y if fore < aft else box.position.y
-		var out := c.global_transform * off
-		return Vector3(out.x, at.y, out.z)
-	return at
+		if outline(c).grow(room).has_point(Vector2(off.x, off.z)):
+			return c
+	return null
+
+
+## The same place, or the nearest one beside the car that is there.
+func beside(at: Vector3, room := 0.15) -> Vector3:
+	var c := car_at(at, room)
+	if c == null:
+		return at
+	var off := c.global_transform.affine_inverse() * at
+	var box := outline(c).grow(room)
+	var aside := box.end.x - absf(off.x)
+	var fore := box.end.y - off.z
+	var aft := off.z - box.position.y
+	if aside <= minf(fore, aft):
+		off.x = box.end.x * (1.0 if off.x >= 0.0 else -1.0)
+	else:
+		off.z = box.end.y if fore < aft else box.position.y
+	var out := c.global_transform * off
+	return Vector3(out.x, at.y, out.z)
 
 
 # --- Driving --------------------------------------------------------------------------

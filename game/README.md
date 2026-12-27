@@ -459,7 +459,7 @@ each test's output kept in `.scratch/selftests/`:
 ```bash
 scripts/game-selftests.sh               # the regular set, including worker, district and homes
 scripts/game-selftests.sh mill feel     # only these (--list shows the names)
-scripts/game-selftests.sh --all         # also camera and jump, 30+ minutes each
+scripts/game-selftests.sh --all         # also camera and jump, 30+ minutes each (`--part=1/4` … shares them, and prop, among several runs)
 ```
 
 It exits non-zero if any test fails, and runs one Godot at a time (they take

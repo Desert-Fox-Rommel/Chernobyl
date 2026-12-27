@@ -9,7 +9,8 @@ extends StabilityTest
 ## time nothing solid may lie across the camera's way out from the head (to
 ## the shoulder, then back along the arm), and the camera may not sit inside
 ## anything. A post or a beam merely seen between head and camera is allowed.
-## Prints TEST lines and quits.
+## Prints TEST lines and quits. All of it takes half an hour; `--part=2/4` takes
+## every fourth spot, beginning with the second, so four runs can share it.
 
 const YAWS := 8
 const PITCHES := [0.0, -0.6]
@@ -46,6 +47,7 @@ func _camera_run() -> void:
 
 func _cam_sweep(label: String, rects: Array, from_y: float, top: float, step: float, bottom := -INF) -> void:
 	var looks := 0
+	var spots := 0
 	var bad: Array[String] = []
 	var where := {}
 	for r: Rect2 in rects:
@@ -60,6 +62,9 @@ func _cam_sweep(label: String, rects: Array, from_y: float, top: float, step: fl
 					continue
 				at.y = (hit["position"] as Vector3).y + 0.05
 				if _inside(at):
+					continue
+				spots += 1
+				if not in_part(spots - 1):
 					continue
 				for wall_dir in 4:
 					_put(at)

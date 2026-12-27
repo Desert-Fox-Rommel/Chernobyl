@@ -71,6 +71,9 @@ func think(dt: float) -> void:
 				if to != Vector3.INF and map.clear(position, to):
 					go(to, "run", 2.4)
 				_t = rng.randf_range(3.0, 9.0)
+		"up":
+			if _climb < 0.0 and not on_way():              # held up on the way to the tree
+				arrived()
 		"high":
 			if _t <= 0.0:
 				_hide(rng.randf_range(20.0, 45.0))

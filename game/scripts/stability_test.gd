@@ -69,6 +69,16 @@ func _run() -> void:
 	await ErrorCatcher.quit_quietly(get_tree())     # no sound left playing at exit
 
 
+## Several runs can share a long test: with `--part=2/4` a run takes every fourth
+## place, beginning with the second.
+static func in_part(i: int) -> bool:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--part="):
+			var part := arg.trim_prefix("--part=").split("/")
+			return i % maxi(part[1].to_int(), 1) == part[0].to_int() - 1
+	return true
+
+
 func _space() -> PhysicsDirectSpaceState3D:
 	return town.get_world_3d().direct_space_state
 
