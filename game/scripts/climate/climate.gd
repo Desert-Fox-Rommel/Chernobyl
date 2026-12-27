@@ -397,6 +397,11 @@ func _send() -> void:
 	if not through.is_equal_approx(_given.get("climate_night_sky", Vector3.INF)):
 		_given["climate_night_sky"] = through
 		RenderingServer.global_shader_parameter_set("climate_night_sky", through)
+	# and the edge of light round trunks and animals (RIM); by day the sun does that by itself
+	var edge := NightLook.current().rim * above.night
+	if absf(float(_given.get("climate_edge", -1.0)) - edge) > 0.002:
+		_given["climate_edge"] = edge
+		RenderingServer.global_shader_parameter_set("climate_edge", edge)
 
 
 func _show(cam: Camera3D, delta: float) -> void:

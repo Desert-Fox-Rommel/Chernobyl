@@ -70,7 +70,8 @@ Somebody whose hours end walks home, and is gone once nobody is looking.
   something out: the grey cat, the stray dog, the foreman's log, the horn. What
   they are told changes what they say, and for Carol where she goes.
 - **Weather.** Umbrellas go up in the rain. Who has none goes under the nearest
-  roof, unless they do not mind. Below eight degrees hands go into pockets and
+  roof, unless they do not mind; then their clothes soak dark and shine under the
+  lamps, and take five minutes to dry. Below eight degrees hands go into pockets and
   breath shows. They look up at thunder, and start when it is right overhead.
 - **Winter things.** When it feels colder than about eight degrees, wind and wet
   counted in, whoever comes out has a cap, a scarf or gloves on, each their own:

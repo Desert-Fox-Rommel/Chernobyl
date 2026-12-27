@@ -6,6 +6,7 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 global uniform float climate_wet;
 global uniform float climate_snowing;
+global uniform float climate_edge;   // the rim at night
 
 uniform sampler2D coat : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec3 tint : source_color = vec3(1.0);
@@ -35,6 +36,6 @@ void fragment() {
 	ROUGHNESS = mix(rough, 0.55, wet);
 	SPECULAR = mix(0.07, 0.3, wet);
 	AO = sky;
-	RIM = fuzz * (1.0 - wet * 0.7) * mix(0.4, 1.0, sky);
+	RIM = (fuzz * (1.0 - wet * 0.7) + climate_edge) * mix(0.4, 1.0, sky);
 	RIM_TINT = 0.75;
 }

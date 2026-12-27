@@ -51,6 +51,7 @@ var _turn_from := 0.0
 var _turn_by := 0.0
 var _stood := Vector3.ZERO           # before sitting down
 var _roof := Vector3.INF             # where they wait for the rain to stop
+var _soaked := -1.0                  # how wet their clothes are, 0 to 1; below that nobody has looked yet
 var _stare := 0.0                    # nobody looks at a stranger for ever
 var _stride := 0.0
 var _leg := 0
@@ -992,6 +993,13 @@ func feel_weather(climate: Climate) -> void:
 	var dry := folk.map.covered(position.x, position.z)
 	var rain := climate.rain
 	var up := body.holding("umbrella")
+	if _soaked < 0.0:
+		_soaked = 0.0 if dry or spec.has("umbrella") else climate.wet
+	if rain > 0.1 and not dry and not (up and up.wanted):          # wet through in a minute, dry again in five
+		_soaked = minf(_soaked + rain / 60.0, 1.0)
+	elif rain < 0.05 or dry:
+		_soaked = maxf(_soaked - 1.0 / 300.0, 0.0)
+	body.weathered(_soaked, 0.0 if dry else NightLook.current().rim * climate.presets.preset().night)
 	if rain > 0.12 and not dry and state != "duck" and state != "run":
 		if spec.has("umbrella"):
 			if up == null or not up.wanted:

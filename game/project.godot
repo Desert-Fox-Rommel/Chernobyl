@@ -67,3 +67,7 @@ climate_night_sky={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
 }
+climate_edge={
+"type": "float",
+"value": 0.0
+}

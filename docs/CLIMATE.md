@@ -119,7 +119,9 @@ Climate.current.tracks.mark("boot", Vector2(x, z), yaw)
 
 Shaders have the same as global values: `climate_wind`, `climate_drift`,
 `climate_rain`, `climate_wet`, `climate_snowing`, `climate_snow`, `climate_frost`
-and `climate_sun` (the way to the sun, and how far it has thawed what it reaches).
+and `climate_sun` (the way to the sun, and how far it has thawed what it reaches);
+for the night `climate_night_sky` (what a leaf lets through of it) and `climate_edge`
+(the `RIM` of whatever a lamp or the moon stands behind).
 
 - **A new kind** is a line in `KINDS` (`climate.gd`): how much falls, how it blows,
   how much colder than the air the ground gets on such a night (`chill`: that is what

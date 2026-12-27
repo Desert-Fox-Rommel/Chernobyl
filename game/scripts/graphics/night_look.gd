@@ -17,6 +17,9 @@ const FILE := "res://presets/night_look.tres"
 @export var moon_color := Color(0.73, 0.81, 0.93)
 ## On a clear night. The weather takes its share off this.
 @export_range(0.0, 3.0, 0.01) var moon_energy := 0.72
+## So much of it on the Compatibility renderer, which adds a light that throws shadows to the finished picture, behind
+## the film: there it counts twice.
+@export_range(0.1, 1.0, 0.01) var moon_compatibility := 0.52
 ## What each weather lets through, 0 to 1.
 @export var moon_through: Dictionary[String, float] = {"clear": 1.0, "hazy": 0.82, "normal": 0.78, "windy": 0.62,
 	"foggy": 0.34, "drizzle": 0.38, "rain": 0.32, "storm": 0.24, "snow": 0.55}
@@ -55,6 +58,8 @@ const FILE := "res://presets/night_look.tres"
 @export_range(0.0, 6.0, 0.01) var sky_fill := 3.6
 ## So many times as much under a clear sky: that is darker, but moonlit air and ground light up the shade.
 @export_range(0.5, 4.0, 0.01) var sky_fill_clear := 2.0
+## So much of it on Low and Medium: nothing there keeps it out of the corners, and a wall that gets all of it looks lit.
+@export_range(0.2, 1.5, 0.01) var sky_fill_low := 0.75
 ## Dusk and dawn stay as they were made, but their shade has at least so many times the light it has in the night
 ## beside them: under an open sky, and under a closed lid of cloud.
 @export var evening_shade := Vector2(1.6, 2.1)
@@ -64,6 +69,8 @@ const FILE := "res://presets/night_look.tres"
 @export_range(0.0, 2.0, 0.01) var ground_bounce := 0.60
 ## How much of the sky comes through a leaf: what one sees of a crown from below.
 @export_range(0.0, 1.0, 0.01) var leaves := 0.25
+## The thin edge that the moon, or a lamp behind it, draws round a trunk, a crown, an animal, somebody in the street.
+@export_range(0.0, 1.0, 0.01) var rim := 0.16
 ## The last bit, from everywhere: no shadow is ever quite black.
 @export var shadow_fill_color := Color(0.30, 0.34, 0.41)
 @export_range(0.0, 1.0, 0.001) var shadow_fill := 0.075
@@ -251,7 +258,8 @@ func _dress(p: LightingPreset, kind: String, evening: bool) -> void:
 	p.night = 1.0
 	p.air_light = 1.0
 	p.key_color = moon_color
-	p.outdoor_key_energy = moon_energy * float(moon_through[kind]) * (0.85 if evening else 1.0)
+	p.outdoor_key_energy = moon_energy * float(moon_through[kind]) * (0.85 if evening else 1.0) \
+		* (moon_compatibility if GraphicsQuality.compatibility() else 1.0)
 	p.outdoor_key_volumetric_fog_energy = moon_in_air
 	p.key_angular_distance = lerpf(moon_width.x, moon_width.y, lid)
 	p.sky_cloud_lit = lighter(cloud_light, bright)
@@ -356,7 +364,7 @@ static func turned(p: LightingPreset) -> float:
 ## light it should have. `bounced`: on High and Ultra. (The others have it there before the shade begins to use it.)
 static func sky_gain(p: LightingPreset, bounced: bool) -> float:
 	var gain := p.shade_light / _brightness(p)
-	return gain if bounced else lerpf(1.0, gain, smoothstep(0.0, 0.2, p.night))
+	return gain if bounced else lerpf(1.0, gain * current().sky_fill_low, smoothstep(0.0, 0.2, p.night))
 
 
 ## How bright the whole sky is as it is drawn, roughly. Linear.

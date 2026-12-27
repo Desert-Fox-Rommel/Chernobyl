@@ -154,6 +154,9 @@ static func _material(name: String, part: String) -> StandardMaterial3D:
 		m.alpha_antialiasing_edge = 0.25
 		m.roughness = 0.62                            # (every card has a face on both sides: no need to draw backs)
 		m.metallic_specular = 0.3
+		m.rim_enabled = true
+		m.rim = 0.0
+		m.rim_tint = 0.5
 		return m
 	if part == "glasses":
 		m.albedo_texture = load(DIR + name + "_glasses.png")
@@ -168,6 +171,9 @@ static func _material(name: String, part: String) -> StandardMaterial3D:
 	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 	m.roughness = 1.0
 	m.metallic_specular = 0.42
+	m.rim_enabled = true                              # how much: weathered()
+	m.rim = 0.0
+	m.rim_tint = 0.5
 	if part == "head":
 		m.subsurf_scatter_enabled = true              # Forward+: light bleeds a little through ears and nose
 		m.subsurf_scatter_strength = 0.10
@@ -231,6 +237,28 @@ static func make(name: String, of: String) -> PersonBody:
 			b._ahead[bone] = b.skeleton.get_bone_global_rest(i).basis.inverse() * Vector3.BACK
 	b._next_blink = b._rng.randf_range(0.5, 4.0)
 	return b
+
+
+# --- In the weather --------------------------------------------------------------
+
+## After a while in the rain clothes are darker and shine where a lamp catches them (`soaked`, 0 to 1). `edge`: the
+## thin light round somebody who stands before a lamp or the moon at night (NightLook.rim; none indoors or by day).
+func weathered(soaked: float, edge: float) -> void:
+	if absf(soaked - _soaked) < 0.02 and absf(edge - _edge) < 0.004:
+		return
+	_soaked = soaked
+	_edge = edge
+	for part: String in _looks.get(who, {}):
+		if part == "glasses":
+			continue
+		var m: StandardMaterial3D = _looks[who][part]
+		var skin := part == "head"
+		m.rim = edge * (0.5 if skin else 1.0)
+		m.roughness = lerpf(0.62, 0.42, soaked) if part == "opacity" else lerpf(1.0, 0.8 if skin else 0.6, soaked)
+		m.albedo_color = Color.WHITE.lerp(Color(0.92, 0.92, 0.92) if skin else Color(0.66, 0.67, 0.69), soaked)
+
+var _soaked := 0.0
+var _edge := 0.0
 
 
 # --- Against the cold -----------------------------------------------------------

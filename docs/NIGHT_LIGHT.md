@@ -29,10 +29,12 @@ What to turn first:
 | It should be … | Turn |
 | --- | --- |
 | lighter or darker as a whole, and still night | `sky_fill` (the light of the clouds on roofs, ground and walls), under a clear sky `sky_fill_clear`, then `exposure` |
+| the same on Low and Medium only | `sky_fill_low`, then `exposure_low` |
 | lighter or darker at dusk and dawn | `evening_shade`, `evening_sky`: so many times the night's, at least |
 | readable in the corners, without more light in the open | `shadow_fill`, `ground_bounce`, `contact_strength` |
 | lighter or darker in the crowns of the trees | `leaves` (how much of the sky one sees through a leaf) |
 | more moon | `moon_energy`, and `moon_through` for what each weather lets by |
+| more or less of an edge of light round trees, animals and people | `rim` |
 | warmer or cooler lamps | `lamp_kelvin` (2800 warm, 3200 cool), `film_kelvin` (what the camera takes for white) |
 | larger or smaller pools of light | `lamp_energy`, `lamp_cone`, `lamp_falloff` |
 | more light from windows and porches | `window_energy`, `window_reach`, `porch_energy` |
@@ -60,7 +62,10 @@ What to turn first:
    lit windows and takes it away when the light behind them goes out; the glass of
    the telly flickers on the lawn as well. The lanterns beside the neighbours' front
    doors light their own porches the same way.
-5. **A last bit from everywhere** (`shadow_fill`), so that nothing is quite black,
+5. **An edge** (`rim`): whoever stands before a lamp or the moon has a thin line of
+   its light along shoulders and head; trunks, crowns and animals have it too. There
+   is none by day or under a roof.
+6. **A last bit from everywhere** (`shadow_fill`), so that nothing is quite black,
    and leaves that let a little of the sky through (`leaves`), so that a crown seen
    from below is a crown and not a hole.
 
@@ -77,7 +82,9 @@ The long streaks are worked out from where the lamps, windows and headlights
 really are (`wet_glints.gd` hands the nearest over, `wet_glints.gdshaderinc` draws
 them), because reflections on the screen lose whatever is out of the picture.
 They wobble with the water and break where the road is dry. Fences, boards and
-sidewalks get their sheen from the weather's list in `climate.gd` (`WETTABLE`).
+sidewalks get their sheen from the weather's list in `climate.gd` (`WETTABLE`), and
+people without an umbrella are wet through after a minute: darker cloth, and a shine
+on it under the lamps.
 
 ## Air
 
