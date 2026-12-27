@@ -20,6 +20,7 @@ extends SceneTree
 ## of the edges over time takes them for noise and leaves no rain in the picture.)
 ##
 ## --view=name:px,py,pz:tx,ty,tz:fov   another place
+## --view=name:near@who,far,high,side:fov   beside an animal (Duchess, "The Judge", deer); side in degrees, 0 from the south
 ## --frames=24                         drawn before the picture is taken
 ## --set=env.<property>:<value>        something of the environment (or key.<property>, the moon) to try out
 ## --night=<property>:<value>,…        something of res://presets/night_look.tres to try out
@@ -104,8 +105,24 @@ func _views() -> Array:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--view="):
 			var p := a.substr(7).split(":")
-			list.append([p[0], _vector(p[1]), _vector(p[2]), float(p[3])])
+			if p[1].begins_with("near@"):
+				list.append([p[0]] + _beside(p[1].substr(5).split(",")) + [float(p[2])])
+			else:
+				list.append([p[0], _vector(p[1]), _vector(p[2]), float(p[3])])
 	return list
+
+
+## Where to stand and where to look. The animals hold still from then on, or the next picture would find the grass.
+func _beside(data: PackedStringArray) -> Array:
+	var wild := main.find_child("Wildlife", true, false) as Wildlife
+	wild.process_mode = Node.PROCESS_MODE_DISABLED
+	for a: Animal in wild.animals:
+		if a.visible and (a.kind == data[0] or String(a.name) == data[0]):
+			var at := a.global_position + Vector3(0, 0.6 if a.kind == "deer" else 0.15, 0)
+			var way := deg_to_rad(float(data[3]))
+			return [at + Vector3(sin(way) * float(data[1]), float(data[2]), cos(way) * float(data[1])), at]
+	push_error("nobody called %s is out" % data[0])
+	return [Vector3.UP, Vector3.ZERO]
 
 
 func _vector(text: String) -> Vector3:
@@ -157,6 +174,9 @@ func _set_look(hour: float, kind: String) -> void:
 		folk._hours(true)
 	if HomeWindows.current and HomeWindows.current.awake():
 		HomeWindows.current.settle()
+	var wild := main.find_child("Wildlife", true, false)
+	if wild:
+		wild.process_mode = Node.PROCESS_MODE_INHERIT
 
 
 func _look_from(v: Array) -> void:
@@ -275,6 +295,8 @@ func _seen(g: VisualInstance3D, views: Array, reach: float) -> bool:
 	var box: AABB = g.global_transform * g.get_aabb()
 	if box.size.length() < 0.001:
 		return false
+	if g is GeometryInstance3D and g.extra_cull_margin > 1000.0:
+		return true                                         # lies over the whole picture, like the snow
 	for v: Array in views:
 		var eye: Vector3 = v[1]
 		var away := eye.distance_to(eye.clamp(box.position, box.end))

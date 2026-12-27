@@ -737,7 +737,7 @@ func _push_town_sky(env: Environment, p: LightingPreset) -> void:
 		var look := NightLook.current()
 		m.set_shader_parameter("night", p.night)
 		m.set_shader_parameter("arrives", NightLook.sky_gain(p, env.sdfgi_enabled and GraphicsQuality.forward_plus()))
-		m.set_shader_parameter("bounce", look.ground_bounce)
+		m.set_shader_parameter("bounce", NightLook.told(look.ground_bounce))
 		# In thick mist little is left of the shapes up there.
 		var veil := look.veil(p)
 		m.set_shader_parameter("patches", look.cloud_patches * (1.0 - veil))

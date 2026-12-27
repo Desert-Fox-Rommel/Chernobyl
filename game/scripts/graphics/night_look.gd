@@ -17,9 +17,6 @@ const FILE := "res://presets/night_look.tres"
 @export var moon_color := Color(0.73, 0.81, 0.93)
 ## On a clear night. The weather takes its share off this.
 @export_range(0.0, 3.0, 0.01) var moon_energy := 0.72
-## So much of it on the Compatibility renderer, which adds a light that throws shadows to the finished picture, behind
-## the film: there it counts twice.
-@export_range(0.1, 1.0, 0.01) var moon_compatibility := 0.52
 ## What each weather lets through, 0 to 1.
 @export var moon_through: Dictionary[String, float] = {"clear": 1.0, "hazy": 0.82, "normal": 0.78, "windy": 0.62,
 	"foggy": 0.34, "drizzle": 0.38, "rain": 0.32, "storm": 0.24, "snow": 0.55}
@@ -258,8 +255,7 @@ func _dress(p: LightingPreset, kind: String, evening: bool) -> void:
 	p.night = 1.0
 	p.air_light = 1.0
 	p.key_color = moon_color
-	p.outdoor_key_energy = moon_energy * float(moon_through[kind]) * (0.85 if evening else 1.0) \
-		* (moon_compatibility if GraphicsQuality.compatibility() else 1.0)
+	p.outdoor_key_energy = moon_energy * float(moon_through[kind]) * (0.85 if evening else 1.0)
 	p.outdoor_key_volumetric_fog_energy = moon_in_air
 	p.key_angular_distance = lerpf(moon_width.x, moon_width.y, lid)
 	p.sky_cloud_lit = lighter(cloud_light, bright)
@@ -283,6 +279,8 @@ func _dress(p: LightingPreset, kind: String, evening: bool) -> void:
 	p.saturation = saturation
 	p.contrast = contrast
 	p.shade_light = sky_fill * lerpf(sky_fill_clear, 1.0, smoothstep(0.0, 0.5, lid)) / FROM_SKY * _brightness(p)
+	if GraphicsQuality.compatibility():
+		p.outdoor_key_energy = _late(p.outdoor_key_energy, p.shade_light * sky_fill_low)
 
 
 ## An evening or an early morning is never darker than the night beside it. (The looks were made for a night that was
@@ -364,7 +362,10 @@ static func turned(p: LightingPreset) -> float:
 ## light it should have. `bounced`: on High and Ultra. (The others have it there before the shade begins to use it.)
 static func sky_gain(p: LightingPreset, bounced: bool) -> float:
 	var gain := p.shade_light / _brightness(p)
-	return gain if bounced else lerpf(1.0, gain * current().sky_fill_low, smoothstep(0.0, 0.2, p.night))
+	if bounced:
+		return gain
+	gain *= current().sky_fill_low * (DARKER if GraphicsQuality.compatibility() else 1.0)
+	return told(lerpf(1.0, gain, smoothstep(0.0, 0.2, p.night)))
 
 
 ## How bright the whole sky is as it is drawn, roughly. Linear.
@@ -379,6 +380,48 @@ static func _brightness(p: LightingPreset) -> float:
 func from_sky(p: LightingPreset) -> Color:
 	var cloud := p.sky_cloud_shade.srgb_to_linear().lerp(p.sky_cloud_lit.srgb_to_linear(), 0.42)
 	return cloud.lerp(p.sky_horizon_color.srgb_to_linear(), 0.3) * sky_fill
+
+
+# --- The Compatibility renderer -----------------------------------------------------
+#
+# Two things are different there. Its shaders work with colours as they are shown (sRGB) where the others work with
+# light: three times as bright came out as eleven times, and a faint glow as nothing. And a light that throws shadows
+# is added to the finished picture, behind the film, where the same moon makes twice the difference.
+
+## So much light, or so many times as much, as a shader has to be told of it.
+static func told(light: float) -> float:
+	return pow(maxf(light, 0.0), 1.0 / 2.2) if GraphicsQuality.compatibility() else light
+
+
+## The same of a colour of light that a shader gives out by itself. (By day these were chosen as they are.)
+static func told_colour(light: Vector3, night: float) -> Vector3:
+	return light.lerp(Vector3(told(light.x), told(light.y), told(light.z)), night)
+
+
+## Wet boards and grass are darker there than they should be, by about so much: colours are multiplied as sRGB too.
+const DARKER := 1.45
+
+
+## The moon added late: as strong as it has to be to make the difference on something white, `shade` being the light
+## that is there already, that a moon of this `energy` would have made on the film.
+func _late(energy: float, shade: float) -> float:
+	var more := energy * moon_color.srgb_to_linear().get_luminance()
+	return energy * _from_screen(_to_screen(shade + more) - _to_screen(shade)) / more if more > 0.0001 else energy
+
+
+## The dark half of the film's curve, 0 to 1 as on the screen, and the way back. (AgX as Godot has it.)
+func _to_screen(light: float) -> float:
+	var x := pow(light, steepness)
+	return Color(x / (x + _toe()), 0.0, 0.0).linear_to_srgb().r
+
+
+func _from_screen(shown: float) -> float:
+	var y := Color(shown, 0.0, 0.0).srgb_to_linear().r
+	return pow(y * _toe() / (1.0 - y), 1.0 / steepness)
+
+
+func _toe() -> float:
+	return (1.0 / 0.1841865 - 1.0) * pow(0.1841865, steepness)
 
 
 # --- The picture --------------------------------------------------------------------

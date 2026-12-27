@@ -6,7 +6,6 @@
 script = ExtResource("1")
 moon_color = Color(0.73, 0.81, 0.93, 1)
 moon_energy = 0.72
-moon_compatibility = 0.52
 moon_through = Dictionary[String, float]({ "clear": 1.0, "drizzle": 0.38, "foggy": 0.34, "hazy": 0.82, "normal": 0.78, "rain": 0.32, "snow": 0.55, "storm": 0.24, "windy": 0.62 })
 moon_width = Vector2(1.1, 7)
 moon_glint = 0.75

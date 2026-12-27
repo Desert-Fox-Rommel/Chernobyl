@@ -228,6 +228,7 @@ static func make(name: String, of: String) -> PersonBody:
 	b._rng.seed = hash(name)
 	var root := model(name)
 	b.add_child(root)
+	HouseLights.keep_clean(root)
 	b.skeleton = root.get_node("Skeleton3D")
 	b.player = clip_player(root, of)
 	for bone: String in ["Neck", "Head", "REye", "LEye", "MJaw", "REyeBlinkTop", "LEyeBlinkTop"]:
@@ -300,6 +301,7 @@ func wrap_up(on: bool) -> void:
 	if _wrap == null and not mine.is_empty():
 		_wrap = MeshInstance3D.new()
 		_wrap.name = "Winter"
+		_wrap.layers = HouseLights.CLEAN_LAYER
 		_wrap.mesh = mine[0]
 		_wrap.skin = mine[1]
 		for s in _wrap.mesh.get_surface_count():

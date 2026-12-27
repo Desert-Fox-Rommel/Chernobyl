@@ -133,6 +133,10 @@ for the night `climate_night_sky` (what a leaf lets through of it) and `climate_
   and `Climate` has it worked out again while the wet comes or goes. A new one of that
   sort takes its number there, not from `WETTABLE`.
 - **Something new that walks** gets a line in `GAITS` (`snow_tracks.gd`).
+- **Something new that moves about on the ground**, or lies over it as the snow does,
+  goes through `HouseLights.keep_clean()`. The road's patches, cracks, stains and wet
+  leaves are decals, and a decal paints whatever stands in its box: shoes, paws, tyres,
+  and the snow itself.
 - **Something else on a cord or a hook** is a `Hanging`: how long it is, how light, how
   much wind gets there. `WindThings._lift_out()` takes a piece out of the town's own
   models, so that it can move.

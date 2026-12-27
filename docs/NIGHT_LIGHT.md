@@ -4,7 +4,7 @@ Rain at three in the morning: a grey sky one can make out the roofs against,
 warm lamps with dark street between them, wet tarmac that draws them long, and
 lit windows that throw their light out on the porch.
 
-![Ashgrove Street in the rain at 03:00, before and after](night/ashgrove.jpg)
+![Number 14 in the rain at 03:00, before and after](night/home.jpg)
 
 Everything below is the town's; the house world and the mill keep the light they
 had. So does the day, but for one thing: High and Ultra had left the sky's light
@@ -100,6 +100,18 @@ AgX with its own curve at night, white at 14, bloom only from what is brighter
 than 1.25 (the lamp glass, a filament, a headlight), shadows a little cooler and
 bright things a little warmer, half of the day's vignette.
 
+## On the Compatibility renderer
+
+The same numbers give the same street there; two things are put right for it at the
+end of `night_look.gd`. Its shaders take light for a colour as it is shown (sRGB), so
+that three times as much sky came out as eleven times and the glow of a drop as
+nothing: `told()` says it in its own terms, and whatever gives out light by itself at
+night should go through it. And a light that throws shadows is added there to the
+finished picture, behind the film, where the same moon makes twice the difference:
+`_late()` works out how much of it that takes. Fog in depth, bounced light and
+reflections on the screen are not to be had there; the glow round the lamps, the long
+streaks and the rings in the puddles are.
+
 ## What it costs
 
 | | Low | Medium | High | Ultra |
@@ -132,11 +144,27 @@ godot --path game --script res://tools/night_views.gd -- --world=town --no-title
 ```
 
 `--note` prints how much of each picture is black or burnt out, and its middle.
+`--view=name:near@Duchess,2.3,0.8,165:45` stands beside an animal, whoever it is.
 Without a graphics card it needs two steps; the head of the file says how.
 
-Left as it was, right as it is, in the rain at 03:00 on High:
+In the rain at 03:00 on High, before and now:
+
+| | Quite black, before | now | Draw calls with shadows, before | now |
+| --- | --- | --- | --- | --- |
+| Number 14 | 24.8 % | 0.0 % | 5130 | 4020 |
+| The junction | 20.5 % | 0.0 % | 4770 | 4390 |
+| Ashgrove Street, east | 12.8 % | 0.1 % | 2950 | 2200 |
+| Ashgrove Street, west | 10.3 % | 0.0 % | 3820 | 3680 |
+| A neighbour's porch | 61.9 % | 0.7 % | 4360 | 3770 |
+| Down the side street | 13.8 % | 0.0 % | 2500 | 1680 |
+| Along the kerb | 3.5 % | 0.0 % | 4120 | 3840 |
+| Out of the front door | 6.6 % | 1.2 % | 3440 | 3590 |
+
+Left as it was, right as it is:
 
 ![The junction](night/junction.jpg)
+
+![Ashgrove Street](night/ashgrove.jpg)
 
 ![A neighbour's porch](night/porch.jpg)
 

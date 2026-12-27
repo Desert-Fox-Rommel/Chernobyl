@@ -86,6 +86,9 @@ vec4 base_sky(vec3 d, vec3 l, vec3 light, float energy, vec2 sphere, float lod) 
 	if (night * patches > 0.0) {
 		// The lid is thicker here and thinner there, and that wanders: on a wet night the only thing up there.
 		float thin = plate(low_cloud, angle * 0.5 + 0.37 - drift.x * 0.3, clamp(v * 0.55 + 0.2, 0.0, 1.0), max(lod, 5.0)).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		thin = mix(0.5, thin, 0.5);
+#endif
 		cloud *= 1.0 + night * patches * 2.0 * (smoothstep(0.27, 0.73, thin) - 0.5);
 	}
 	vec3 col = mix(gradient, cloud, cover);
@@ -135,6 +138,9 @@ void sky() {
 	float lod = AT_CUBEMAP_PASS ? 3.0 : 0.0;
 	vec4 sky_layer = base_sky(d, l, l_col, l_energy, SKY_COORDS, lod);
 	sky_layer = field_edge(sky_layer, d, SKY_COORDS, lod);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	sky_layer.rgb *= 1.0 + 0.2 * night;       // the night's colours come out darker where they are mixed as sRGB
+#endif
 	if (AT_CUBEMAP_PASS) {
 		COLOR = sky_layer.rgb * arrives;
 	} else {

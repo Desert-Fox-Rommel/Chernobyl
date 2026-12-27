@@ -393,7 +393,7 @@ func _send() -> void:
 	# what comes through the leaves of the crowns at night (foliage.gdshader)
 	var above := presets.preset()
 	var c := NightLook.current().from_sky(above) * (NightLook.current().leaves * above.night)
-	var through := Vector3(c.r, c.g, c.b)
+	var through := NightLook.told_colour(Vector3(c.r, c.g, c.b), 1.0)
 	if not through.is_equal_approx(_given.get("climate_night_sky", Vector3.INF)):
 		_given["climate_night_sky"] = through
 		RenderingServer.global_shader_parameter_set("climate_night_sky", through)
@@ -416,6 +416,7 @@ func _show(cam: Camera3D, delta: float) -> void:
 	falling.update(cam, rain, snowing, maxf(snow, frost if _quality != "low" else 0.0), light, p.night)
 	# Smoke and breath hang before the very sky that lights them, and are not much brighter than that.
 	var thin := Vector3(sky.r, sky.g, sky.b) * lerpf(1.0, NightLook.current().smoke_light, p.night) + Vector3.ONE * lightning.glow * 0.5
+	thin = NightLook.told_colour(thin, p.night)
 	hearths.update(self, delta, thin)
 	Things.mist().set_shader_parameter("sky_light", thin)
 	breaths.update(main, breath(), covered, delta)

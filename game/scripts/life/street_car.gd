@@ -148,6 +148,7 @@ func setup(which: String, paint: Color, plate: int, who := "", sex := "m", dirt 
 			shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 			shade.visibility_range_end = minf(mesh.visibility_range_end, 120.0)
 			mesh.add_child(shade)
+	HouseLights.keep_clean(_model)
 	front = box.end.x
 	back = -box.position.x
 	_solid(box.size.x, rear)

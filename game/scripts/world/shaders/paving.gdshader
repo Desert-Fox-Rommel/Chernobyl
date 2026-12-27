@@ -85,5 +85,8 @@ void fragment() {
 		vec3 up = normalize(TANGENT * lean.x + BINORMAL * lean.y + NORMAL);
 		vec3 lit = wet_glints(position_ws, (INV_VIEW_MATRIX * vec4(up, 0.0)).xyz, (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, ROUGHNESS);
 		EMISSION = min(lit, vec3(8.0)) * (soaked * damp);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		EMISSION = pow(EMISSION, vec3(1.0 / 2.2));         // light is taken for a colour there
+#endif
 	}
 }
