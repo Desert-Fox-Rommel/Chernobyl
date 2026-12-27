@@ -25,6 +25,11 @@ uniform float sun_size = 1.6;          // degrees across, as drawn (bigger than 
 uniform float moon_size = 2.6;
 uniform float stars = 0.0;             // 0..1
 uniform vec3 town_glow : source_color = vec3(0.0);
+// The night of the town (scripts/graphics/night_look.gd); by day and in the house world these do nothing.
+uniform float night = 0.0;             // 0..1
+uniform float arrives = 1.0;           // how much of the sky lights things: the small picture of it only
+uniform float bounce = 0.45;           // the lower half of that: what the wet ground sends back up
+uniform float patches = 0.0;           // how uneven the light in the cloud is
 uniform float sky_time = 0.0;          // seconds, for the stars' twinkle
 
 float hash13(vec3 p) {
@@ -58,7 +63,7 @@ vec4 base_sky(vec3 d, vec3 l, vec3 light, float energy, vec2 sphere, float lod) 
 	// Below the skyline the lower hemisphere lights wet surfaces.
 	// Do not stretch the last row of the photograph down to the nadir.
 	if (d.y <= 0.0) {
-		return vec4(haze_color * (1.0 + 0.68 * d.y), 1.0);
+		return vec4(haze_color * mix(1.0 + 0.68 * d.y, mix(1.0, bounce, smoothstep(0.0, -0.22, d.y)), night), 1.0);
 	}
 	float up = min(d.y, 1.0);
 	float facing = max(dot(d, l), 0.0);
@@ -78,6 +83,11 @@ vec4 base_sky(vec3 d, vec3 l, vec3 light, float energy, vec2 sphere, float lod) 
 			1.0, overcast);
 	float weight = mix(smoothstep(0.34, 0.9, fair.r), smoothstep(0.26, 0.94, deck), overcast);
 	vec3 cloud = mix(cloud_shade, cloud_lit, weight);
+	if (night * patches > 0.0) {
+		// The lid is thicker here and thinner there, and that wanders: on a wet night the only thing up there.
+		float thin = plate(low_cloud, angle * 0.5 + 0.37 - drift.x * 0.3, clamp(v * 0.55 + 0.2, 0.0, 1.0), max(lod, 5.0)).r;
+		cloud *= 1.0 + night * patches * 2.0 * (smoothstep(0.27, 0.73, thin) - 0.5);
+	}
 	vec3 col = mix(gradient, cloud, cover);
 	// Light scatters through the fine edges, even with the disc masked.
 	float ray = pow(facing, 6.0);
@@ -126,7 +136,7 @@ void sky() {
 	vec4 sky_layer = base_sky(d, l, l_col, l_energy, SKY_COORDS, lod);
 	sky_layer = field_edge(sky_layer, d, SKY_COORDS, lod);
 	if (AT_CUBEMAP_PASS) {
-		COLOR = sky_layer.rgb;
+		COLOR = sky_layer.rgb * arrives;
 	} else {
 		vec3 col = sky_layer.rgb;
 		float cover = sky_layer.a;

@@ -15,7 +15,7 @@ const MOTH_RANGE := 35.0
 const CROWS := 9
 const CROW_CENTRE := Vector3(4.0, 0.0, 24.0)    # over the junction of Ashgrove and Mill Road
 
-var _moths := {}                  # OmniLight3D -> GPUParticles3D
+var _moths := {}                  # SpotLight3D -> GPUParticles3D
 var _crows: Node3D                # one MeshInstance3D per crow (TAA needs each one's motion)
 var _crow_material: ShaderMaterial
 var _crow_paths: Array = []       # per crow: [radius, height, speed, phase, wobble]
@@ -23,7 +23,7 @@ var _time := 0.0
 
 
 ## `lamps`: the street lights (town.gd's list).
-func setup(lamps: Array[OmniLight3D]) -> void:
+func setup(lamps: Array[SpotLight3D]) -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	for lamp in lamps:
 		var p := GPUParticles3D.new()

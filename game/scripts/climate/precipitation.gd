@@ -26,6 +26,7 @@ var _drips: MultiMeshInstance3D
 var _sheets: Array[MeshInstance3D] = []
 var _cover: MeshInstance3D
 var _lit: Array[ShaderMaterial] = []           # these show the light of the sky
+var _water: Array[ShaderMaterial] = []         # and these a lamp behind them (lit_drop.gdshaderinc)
 
 
 func setup(map: SkyHeights) -> void:
@@ -50,7 +51,7 @@ func _material(shader: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://scripts/climate/%s.gdshader" % shader)
 	heights.give_to(m)
-	_lit.append(m)
+	(_water if shader.begins_with("rain") or shader == "eave_drips" else _lit).append(m)
 	return m
 
 
@@ -152,8 +153,9 @@ func keep_out(metres: float) -> void:
 		(m.material_override as ShaderMaterial).set_shader_parameter("cabin", metres)
 
 
-## Once a frame. `rain`, `snowing` and `lying` are 0..1; `sky` is the light a drop shows.
-func update(cam: Camera3D, rain: float, snowing: float, lying: float, sky: Vector3) -> void:
+## Once a frame. `rain`, `snowing` and `lying` are 0..1; `sky` is the light a drop shows; `night` 0..1: then
+## it shows less of the sky and more of the lamps (res://presets/night_look.tres).
+func update(cam: Camera3D, rain: float, snowing: float, lying: float, sky: Vector3, night := 0.0) -> void:
 	var eye := cam.get_global_transform_interpolated()
 	var ahead := -eye.basis.z
 	ahead.y = 0.0
@@ -167,6 +169,11 @@ func update(cam: Camera3D, rain: float, snowing: float, lying: float, sky: Vecto
 	_cover.visible = lying > 0.002
 	for m in _lit:
 		m.set_shader_parameter("sky_light", sky)
+	var look := NightLook.current()
+	for m in _water:
+		m.set_shader_parameter("sky_light", sky * lerpf(1.0, look.rain_in_dark, night))
+		m.set_shader_parameter("in_light", lerpf(1.0, look.rain_in_light, night))
+		m.set_shader_parameter("glitter", night)
 	if wet:
 		(_drops.material_override as ShaderMaterial).set_shader_parameter("eye", eye.origin + ahead * BOX.x * 0.30)
 		(_splashes.material_override as ShaderMaterial).set_shader_parameter("eye", eye.origin + ahead * 5.5)

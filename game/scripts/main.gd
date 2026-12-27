@@ -540,7 +540,6 @@ func set_quality(wanted: String) -> void:
 	var env := world_env.environment
 	var high := GraphicsQuality.advanced(level)
 	var detailed := GraphicsQuality.detailed(level)
-	var ultra := high and level == "ultra"
 	env.volumetric_fog_enabled = high
 	env.volumetric_fog_density = 0.045
 	env.volumetric_fog_albedo = Color(0.80, 0.84, 0.90)
@@ -559,12 +558,7 @@ func set_quality(wanted: String) -> void:
 	env.sdfgi_energy = 1.0
 	env.ssr_enabled = high
 	env.ssao_enabled = true            # kept on Low: it is what seats objects on surfaces
-	# Short contacts seat objects on the floor. Leave large-scale shade
-	# to GI so that a diffuse corner does not get darkened twice.
-	env.ssao_radius = 0.82 if high else 1.2
-	env.ssao_intensity = 1.46 if high else 1.6
-	env.ssao_detail = 0.68 if high else 0.5
-	env.ssao_light_affect = 0.14 if high else 0.0
+	NightLook.current().corners(env, high, 0.0)
 	env.ssil_enabled = high
 	env.glow_enabled = true
 	# Low keeps a little distance fog so the rooms do not go flat.
@@ -577,17 +571,7 @@ func set_quality(wanted: String) -> void:
 
 	var viewport := get_viewport()
 	GraphicsQuality.configure_view(viewport, level, edges, get_tree().has_group("outdoor_world"))
-	viewport.positional_shadow_atlas_size = 4096 if detailed else 2048
-	# Slots for the shadows of lamps, bulbs and tubes. The mill's every light casts
-	# shadows (so none shines through a wall), some forty in the wing alone: the
-	# default 85 slots ran out and lights lost half their shadow, leaving half a
-	# room black. The nearest lights still get the big slots.
-	viewport.positional_shadow_atlas_quad_0 = Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4
-	viewport.positional_shadow_atlas_quad_1 = Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_16
-	viewport.positional_shadow_atlas_quad_2 = Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_64
-	viewport.positional_shadow_atlas_quad_3 = Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_64
-	var atlas := 8192 if ultra else (4096 if detailed else 2048)
-	RenderingServer.directional_shadow_atlas_set_size(atlas, true)
+	GraphicsQuality.configure_shadows(viewport, level)
 	if moon:
 		moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if high \
 			else DirectionalLight3D.SHADOW_ORTHOGONAL

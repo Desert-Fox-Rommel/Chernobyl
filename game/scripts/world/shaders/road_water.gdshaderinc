@@ -17,3 +17,32 @@ vec2 road_water(sampler2D water_map, vec2 ground, bool detailed_pass) {
 	}
 	return vec2(film, patches);
 }
+
+vec3 road_dice(vec2 p) {
+	vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+	q += dot(q, q.yxz + 33.33);
+	return fract((q.xxy + q.yzz) * q.zyx);
+}
+
+// The rings the drops leave in standing water, as a tilt of its surface (x, z). In every square one drop
+// at a time, somewhere else each time round; three sizes of square, so that no pattern shows.
+vec2 road_rings(vec2 ground, float t, float rain) {
+	vec2 tilt = vec2(0.0);
+	for (int i = 0; i < 3; i++) {
+		float f = float(i);
+		vec2 p = ground * (2.6 + f * 1.5) + vec2(f * 17.3, f * 9.1);
+		vec2 square = floor(p);
+		vec3 dice = road_dice(square + f * 31.0);
+		float turn = t * (1.1 + 0.55 * dice.z) + dice.x * 7.0;
+		float round_no = floor(turn);
+		float age = turn - round_no;
+		vec3 roll = road_dice(square + mod(round_no, 997.0) * 1.37 + f * 5.0);
+		vec2 from = fract(p) - (0.32 + 0.36 * roll.xy);
+		float r = length(from) + 0.0001;
+		float front = 0.30 * sqrt(age);
+		float near = (r - front) * 26.0;
+		float wave = cos(near * 2.4) * exp(-near * near) * (1.0 - age) * (1.0 - age);
+		tilt += from / r * wave * step(roll.z, rain) * (1.0 - 0.2 * f);
+	}
+	return tilt;
+}

@@ -47,6 +47,7 @@ const KINDS := {
 ## In this order on F5 and in the menus.
 const ORDER := ["clear", "normal", "hazy", "foggy", "windy", "drizzle", "rain", "storm", "snow"]
 const SECTION := "climate"
+const FIRST_NIGHT := "rainy_night_shown"         # a setting: the first start of the new night has been
 const MINDS_THUNDER := "minds_thunder"        # a group: whoever is in it has thunder(metres, from)
 const FIRST_CHANGE := 70.0             # seconds into a game before the weather first turns
 const TURN_SECONDS := 22.0             # the light takes this long to follow weather that changes by itself
@@ -144,6 +145,7 @@ func _ready() -> void:
 	_rng.randomize()
 	_noise.frequency = 1.0
 	ClimateLooks.add_to(presets)
+	presets.dress_nights()
 	falling = Precipitation.new()
 	falling.setup(heights)
 	add_child(falling)
@@ -395,11 +397,11 @@ func _show(cam: Camera3D, delta: float) -> void:
 		_quality = main.quality
 		falling.set_quality(_quality)
 	var p := presets.preset()
-	var sky := TownAtmosphere.fill(p).srgb_to_linear() * TownAtmosphere.energy(p)
+	var sky := TownAtmosphere.skylight(p)
 	var light := Vector3(sky.r, sky.g, sky.b) + Vector3.ONE * lightning.glow * 0.5
 	var at := cam.global_position
 	var covered := maxf(heights.shelter(at), 1.0 if cabin > 0.0 else 0.0)
-	falling.update(cam, rain, snowing, maxf(snow, frost if _quality != "low" else 0.0), light)
+	falling.update(cam, rain, snowing, maxf(snow, frost if _quality != "low" else 0.0), light, p.night)
 	hearths.update(self, delta, light)
 	Things.mist().set_shader_parameter("sky_light", light)
 	breaths.update(main, breath(), covered, delta)
@@ -442,7 +444,7 @@ func _flash() -> void:
 		_flash_base[2] = env.ambient_light_energy
 	key.light_energy = _flash_base[0] + 3.2 * g
 	key.light_color = (_flash_base[1] as Color).lerp(Color(0.78, 0.86, 1.0), clampf(g * 2.0, 0.0, 1.0))
-	env.ambient_light_energy = _flash_base[2] + 1.1 * g
+	env.ambient_light_energy = _flash_base[2] + 1.1 * g / (1.0 - NightLook.sky_share(presets.preset()))      # the flat part of it
 	_flash_shown = [key.light_energy, env.ambient_light_energy]
 	if presets._town_sky_material:
 		var p := presets.preset()
@@ -561,6 +563,15 @@ func _load_settings() -> void:
 	elif _still:
 		kind = presets.weather
 		auto = false
+	elif not _no_save and presets.outdoor and not BuildFlavor.is_day() and not DisplayMode.left_alone() \
+			and not config.get_value(SECTION, FIRST_NIGHT, false):
+		# Three in the morning, and it rains: what the town's nights were lit for. Once, whatever was
+		# saved before; from then on the time and the weather are the player's again.
+		kind = "rain"
+		presets.time_hours = 3.0
+		config.set_value(SECTION, FIRST_NIGHT, true)
+		config.save(BuildFlavor.settings_file())
+		presets.weather = ""
 	if kind != presets.weather:
 		presets.weather = kind
 		presets._show_target()

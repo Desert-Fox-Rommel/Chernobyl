@@ -82,7 +82,6 @@ const LOW_CHUNK_FADE := 0.6
 const HOUSE_INDOORS := Rect2(-0.5, -8.5, 8.8, 9.0)
 const WORK_BAY := Rect2(-63.46, 49.09, 3.56, 5.46)
 
-const SODIUM := Color(1.0, 0.605, 0.245)
 const WINDOW_WARM := Color(1.0, 0.62, 0.34)
 
 ## Fixed views for screenshots and performance checks: position, target (Godot axes).
@@ -139,10 +138,10 @@ const VIEWS := {
 	"fence_b": [Vector3(13.6, 1.5, -14.0), Vector3(11.6, 0.8, -17.2)],
 }
 
-var _street_lights: Array[OmniLight3D] = []
-var _halos := {}                    # OmniLight3D -> MeshInstance3D
+var _street_lights: Array[SpotLight3D] = []
+var _air: LampAir                   # scripts/graphics/lamp_air.gd: the wet air round them
 var _mill_shape: StandardMaterial3D
-var _flicker: Array[OmniLight3D] = []
+var _flicker: Array[Light3D] = []
 var _flicker_material: StandardMaterial3D
 var _flicker_emission := 1.0
 var _noise := FastNoiseLite.new()
@@ -163,7 +162,8 @@ var _late_cylinders: Array = []  # [position, radius, height, name] for LATE_CYL
 
 func _enter_tree() -> void:
 	add_to_group("weather_surfaces")
-	add_to_group("outdoor_world")       # LightingPresets: no SDFGI sky light out here
+	add_to_group("outdoor_world")       # LightingPresets: no SDFGI sky light out here by day
+	add_to_group("night_look")
 	process_priority = 10               # after LightingPresets: _update_indoor_fog has the last word
 
 
@@ -192,7 +192,9 @@ func _ready() -> void:
 	var stats := _setup_town(town)
 	await LoadingScreen.step("The streets")
 	_add_view_cameras()
-	_make_halos()
+	_air = LampAir.new()
+	town.add_child(_air)
+	_air.setup(_street_lights)
 	_wet_ground(town)
 	_leaves = FallingLeaves.new()
 	_leaves.name = "FallingLeaves"
@@ -207,10 +209,12 @@ func _ready() -> void:
 	await WorldPass.attach(self)        # detail, cars, the open Mill Road (scripts/world/)
 	if Townsfolk.wanted():
 		await Townsfolk.come_out(self)  # people in the streets and cars on the road (scripts/life/)
+	WindowSpill.attach(self)            # what falls out of the lit windows (scripts/graphics/window_spill.gd)
 	for c: Array in _late_cylinders:
 		_cylinder_body(town, c[3], c[0], c[1], c[2])
 	stats["bodies"] += _late_cylinders.size()
 	_paving.dress(town)
+	WetGlints.attach(self, _paving, _street_lights)       # and those the wet street shows from afar
 	var land := get_node_or_null("WorldPass/WorldSurround/surround_land") as MeshInstance3D
 	if land and land.material_override is ShaderMaterial:
 		_yards.track(land.material_override)
@@ -306,31 +310,11 @@ func _setup_lights(town: Node) -> void:
 		var lamp := child as OmniLight3D
 		var n := String(lamp.name)
 		if n.contains("sodium"):
-			# The house's own street light had energy 3; out on the street the lamps
-			# have to hold their pools against the moon, so they are stronger.
-			lamp.light_color = SODIUM
-			var foot := n.begins_with("street_sodium_foot")
-			lamp.light_energy = 4.2 if foot else 9.0
-			# 16 m on High and Low alike: at 24 m (High used to) each lamp lit the
-			# whole of every facade near it and the night street went orange;
-			# at 16 m they make pools and the moon keeps the rest cold.
-			lamp.omni_range = 11.5 if foot else 16.0
-			lamp.omni_attenuation = 1.26
-			lamp.light_volumetric_fog_energy = 3.0
-			lamp.shadow_enabled = true
-			# The GL renderer supports only cube shadows, including the first
-			# frame before the quality budget disables distant lights.
-			if RenderingServer.get_current_rendering_method() != "gl_compatibility":
-				lamp.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
-			lamp.shadow_bias = 0.06
-			lamp.shadow_blur = 1.6
-			lamp.light_size = 0.15
-			HouseLights.fade(lamp, 55.0, 12.0)
-			lamp.light_bake_mode = Light3D.BAKE_DYNAMIC        # direct light live, bounce baked
-			_street_lights.append(lamp)
+			var lantern := _lantern(lamp)
+			_street_lights.append(lantern)
 			if n.contains("flicker"):
-				lamp.light_bake_mode = Light3D.BAKE_DISABLED   # it changes, so it cannot be baked
-				_flicker.append(lamp)
+				lantern.light_bake_mode = Light3D.BAKE_DISABLED   # it changes, so it cannot be baked
+				_flicker.append(lantern)
 		elif n.begins_with("street_tube"):
 			# The fluorescent tube under the gas station's canopy: cold, weak, failing.
 			lamp.light_color = Color(0.72, 0.95, 0.86)
@@ -353,6 +337,60 @@ func _setup_lights(town: Node) -> void:
 			lamp.shadow_enabled = false
 			lamp.light_volumetric_fog_energy = 0.5
 			lamp.light_bake_mode = Light3D.BAKE_DYNAMIC
+
+
+## A lantern on its pole. The model brings a bare point there, that lights the wires, the roofs and the clouds
+## as well as the street. A lamp with a lid is a cone, pointing down: the pool lies where it should, everything
+## above it stays with the moon, and its shadows are one picture instead of six.
+func _lantern(was: OmniLight3D) -> SpotLight3D:
+	var lamp := SpotLight3D.new()
+	var called := was.name
+	var town := was.get_parent()
+	var place := was.get_index()
+	lamp.transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), was.position + Vector3(0.0, -0.1, 0.0))
+	lamp.light_cull_mask = was.light_cull_mask
+	lamp.shadow_enabled = true
+	lamp.shadow_bias = 0.05
+	lamp.shadow_normal_bias = 1.0
+	lamp.shadow_blur = 1.4
+	lamp.light_bake_mode = Light3D.BAKE_DYNAMIC            # direct light live, bounce baked
+	if Engine.is_editor_hint():
+		was.visible = false                                # the scene's own node stays: nothing of this is saved
+	else:
+		town.remove_child(was)
+		was.free()
+	lamp.name = called
+	town.add_child(lamp)
+	town.move_child(lamp, place)
+	_burn(lamp)
+	return lamp
+
+
+## What burns in it: res://presets/night_look.tres. No two are quite the same.
+func _burn(lamp: SpotLight3D) -> void:
+	var look := NightLook.current()
+	var n := String(lamp.name)
+	var foot := n.begins_with("street_sodium_foot")
+	lamp.light_color = look.lamp_colour(n)
+	lamp.light_energy = look.lamp_energy * look.lamp_strength(n) * (look.foot_lamp if foot else 1.0)
+	lamp.light_specular = look.lamp_glint
+	lamp.light_size = look.lamp_width
+	lamp.light_volumetric_fog_energy = look.lamp_in_air
+	lamp.spot_range = look.lamp_reach * (0.72 if foot else 1.0)
+	lamp.spot_attenuation = look.lamp_falloff
+	lamp.spot_angle = look.lamp_cone
+	lamp.spot_angle_attenuation = look.lamp_edge
+	HouseLights.fade(lamp, 90.0 if GraphicsQuality.forward_plus() else 55.0, 14.0)
+
+
+## The night file has been saved again while the game runs (LightingPresets).
+func night_look_changed() -> void:
+	var presets := get_parent().get_node_or_null("LightingPresets") as LightingPresets
+	for lamp in _street_lights:
+		_burn(lamp)
+		if presets:
+			presets.now_burns(lamp, lamp.light_energy)
+	_shadow_timer = 0.0
 
 
 ## Moonlight bounced round the house's rooms, as world.tscn has for the house
@@ -424,7 +462,8 @@ func _process(delta: float) -> void:
 			_shadow_timer = 0.5
 			_update_shadows(main)
 			_update_mill(main.get("world_env"))
-		_update_halos()
+		if _air and main.get("world_env"):
+			_air.update(_advanced_quality, (main.world_env as WorldEnvironment).environment.fog_density)
 		_update_indoor_fog(main, delta)
 	if _life:
 		var daylight := 0.0
@@ -466,7 +505,7 @@ func _wet_ground(town: Node3D) -> void:
 
 func update_paving(preset: LightingPreset, detailed: bool) -> void:
 	var wetness := WetPaving.moisture(preset)
-	_paving.weather(wetness, detailed)
+	_paving.weather(wetness, detailed, preset.night)
 	_yards.weather(wetness, detailed)
 	var detail := get_node_or_null("WorldPass/CarTreeDetail") as CarTreeDetail
 	if detail:
@@ -492,58 +531,6 @@ func _apply_quality(high: bool) -> void:
 	for chunk in _chunks:
 		var low: float = LOW_GRASS_FADE if chunk[2] else LOW_CHUNK_FADE
 		(chunk[0] as GeometryInstance3D).visibility_range_end = chunk[1] * (1.0 if high else low)
-
-
-## On Low there is no volumetric fog, so a lamp in fog is just a bright dot. A
-## soft additive billboard round each street light stands in for the lit fog.
-## It ignores the distance fog on purpose: far lamps show as dim orbs in it.
-func _make_halos() -> void:
-	var gradient := Gradient.new()
-	gradient.set_color(0, Color(1, 1, 1, 1))
-	gradient.set_color(1, Color(1, 1, 1, 0))
-	gradient.add_point(0.08, Color(1, 1, 1, 0.5))
-	gradient.add_point(0.28, Color(1, 1, 1, 0.16))
-	gradient.add_point(0.6, Color(1, 1, 1, 0.04))
-	var texture := GradientTexture2D.new()
-	texture.gradient = gradient
-	texture.fill = GradientTexture2D.FILL_RADIAL
-	texture.fill_from = Vector2(0.5, 0.5)
-	texture.fill_to = Vector2(1.0, 0.5)
-	texture.width = 128
-	texture.height = 128
-	for lamp in _street_lights:
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		mat.albedo_texture = texture
-		mat.albedo_color = SODIUM
-		mat.disable_fog = true
-		mat.disable_receive_shadows = true
-		var quad := QuadMesh.new()
-		quad.size = Vector2(9.0, 9.0)
-		var halo := MeshInstance3D.new()
-		halo.name = "halo_" + String(lamp.name)
-		halo.mesh = quad
-		halo.material_override = mat
-		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		halo.position = lamp.position
-		halo.visible = false
-		lamp.get_parent().add_child(halo)
-		_halos[lamp] = halo
-
-
-func _update_halos() -> void:
-	for lamp in _halos:
-		var halo: MeshInstance3D = _halos[lamp]
-		var strength: float = lamp.get_meta("preset_halo", 0.0)
-		halo.visible = not _advanced_quality and lamp.visible and strength > 0.0
-		if halo.visible:
-			var level: float = lamp.light_energy / maxf(lamp.get_meta("preset_energy", 9.0), 0.001)
-			var c := SODIUM
-			c.a = clampf(strength * level, 0.0, 1.0)
-			(halo.material_override as StandardMaterial3D).albedo_color = c
 
 
 ## The mill stands 70 to 110 m past the end of Mill Road. High's volumetric fog
@@ -604,8 +591,9 @@ func _update_indoor_fog(main: Node, delta: float) -> void:
 
 
 func _update_shadows(main: Node) -> void:
-	var budget := 3 if _advanced_quality else GraphicsQuality.LEVELS.find(_quality)
-	budget = clampi(budget, 0, 3)
+	var budget: int = NightLook.current().lamp_shadows.get(_quality, 3)
+	if GraphicsQuality.compatibility():
+		budget = mini(budget, 3)                   # there every one of them draws all it shines on once more
 	if budget == 0:
 		for lamp in _street_lights:
 			if lamp.shadow_enabled:
@@ -615,8 +603,8 @@ func _update_shadows(main: Node) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		eye = cam.global_position
-	var lights := _street_lights.filter(func(l: OmniLight3D) -> bool: return l.visible)
-	lights.sort_custom(func(a: OmniLight3D, b: OmniLight3D) -> bool:
+	var lights := _street_lights.filter(func(l: SpotLight3D) -> bool: return l.visible)
+	lights.sort_custom(func(a: SpotLight3D, b: SpotLight3D) -> bool:
 		return a.global_position.distance_squared_to(eye) < b.global_position.distance_squared_to(eye))
 	for i in lights.size():
 		lights[i].shadow_enabled = i < budget

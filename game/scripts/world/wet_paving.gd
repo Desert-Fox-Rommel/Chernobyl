@@ -14,6 +14,8 @@ const TYPES := {
 const REFLECTION := "res://scripts/world/shaders/road_reflection.gdshader"
 var _reflections: Dictionary[String, ShaderMaterial] = {}
 var _materials: Dictionary[String, ShaderMaterial] = {}
+var soaked := 0.0                    # 0..1: how wet the night's street is
+var shone := {}                      # the lamps it shows from afar: count, at, light (graphics/wet_glints.gd)
 
 
 func dress(town: Node3D) -> void:
@@ -45,15 +47,26 @@ static func moisture(preset: LightingPreset) -> float:
 	return lerpf(damp, 1.0, Climate.current.wet) if Climate.current else damp
 
 
-func weather(wetness: float, detailed: bool) -> void:
+## `night` 0..1: how far the street has the light of res://presets/night_look.tres, and its wet with it.
+func weather(wetness: float, detailed: bool, night := 0.0) -> void:
 	# Forward+ High and Ultra have native screen reflections. Skip the
 	# extra draw on dry roads or when the cheaper quality tiers are used.
-	var gl := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	var gl := GraphicsQuality.compatibility()
 	var rain := smoothstep(0.56, 0.93, wetness)
+	var look := NightLook.current()
+	var bank := lerpf(0.62, 0.20, look.puddles)
+	soaked = rain * night
+	var wet := {
+		"moisture": wetness, "detailed": detailed, "soaked": soaked,
+		"darkens": lerpf(0.50, look.wet_darkening, night), "film_rough": look.film_roughness,
+		"still_rough": lerpf(0.16, look.puddle_roughness, night),
+		"banks": Vector2(0.29, 0.56).lerp(Vector2(bank - 0.05, bank + 0.11), night),
+		"ring_strength": look.ripples, "ring_reach": look.ripple_reach
+	}
 	for key in _materials:
 		var base := _materials[key]
-		base.set_shader_parameter("moisture", wetness)
-		base.set_shader_parameter("detailed", detailed)
+		for name: String in wet:
+			base.set_shader_parameter(name, wet[name])
 		if not (gl and detailed and rain > 0.0) or key == "sidewalk":
 			if base.next_pass:
 				base.next_pass = null
@@ -69,6 +82,14 @@ func weather(wetness: float, detailed: bool) -> void:
 		reflection.set_shader_parameter("rain", rain)
 		if base.next_pass != reflection:
 			base.next_pass = reflection
+
+
+## The lamps it shows from afar, `count` of them: where each is and how wide, its light and how far it reaches.
+func shine(count: int, at: PackedVector4Array, light: PackedVector4Array) -> void:
+	shone = {"glint_count": count, "glint_at": at, "glint_light": light}
+	for key in _materials:
+		for name: String in shone:
+			_materials[key].set_shader_parameter(name, shone[name])
 
 
 func _make(key: String) -> ShaderMaterial:

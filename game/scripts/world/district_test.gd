@@ -206,7 +206,7 @@ func _check_reflections() -> void:
 	var sample := WetPaving.new()
 	var road := sample.surface("road")
 	var kerb := sample.surface("sidewalk")
-	var gl := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	var gl := GraphicsQuality.compatibility()
 	sample.weather(1.0, true)
 	var pass_one := road.next_pass as ShaderMaterial
 	var ok := (pass_one != null) == gl and kerb.next_pass == null

@@ -97,6 +97,7 @@ var _fade_from_daylight := 0.0
 var _fade := 1.0                # 0..1; 1 = no cross-fade running
 var fade_seconds := FADE_SECONDS # longer while the weather turns by itself (scripts/climate/climate.gd)
 var _clock_tick := 0.0
+var _night_check := 0.5
 var _town_sky: Sky
 var _town_sky_material: ShaderMaterial
 var _sky_time := 0.0
@@ -133,6 +134,7 @@ func _ready() -> void:
 	_setup_input()
 	_capture_base()
 	outdoor = not get_tree().get_nodes_in_group("outdoor_world").is_empty()
+	dress_nights()
 	_set_look_id(BuildFlavor.default_preset())
 	_load_settings()
 	_build_ui()
@@ -526,6 +528,35 @@ static func _pale(c: Color, lift: float) -> Color:
 	return Color(minf(p.r, 1.0), minf(p.g, 1.0), minf(p.b, 1.0), c.a)
 
 
+## The town's nights are what res://presets/night_look.tres says (graphics/night_look.gd). The weathers that
+## climate_looks.gd adds ask for this again.
+func dress_nights() -> void:
+	if not outdoor:
+		return
+	var look := NightLook.current()
+	look.dress(presets)
+	for light in _lamp_base:
+		if light is OmniLight3D and is_instance_valid(light) and String(light.name).contains("porch"):
+			var porch := light as OmniLight3D
+			porch.light_color = look.on_film(look.porch_kelvin)
+			porch.omni_range = look.porch_reach
+			porch.light_size = 0.07
+			_lamp_base[porch] = look.porch_energy
+
+
+## The night file has been saved again while the game runs: show it.
+func _follow_night_file(delta: float) -> void:
+	_night_check -= delta
+	if _night_check > 0.0:
+		return
+	_night_check = 0.5
+	if NightLook.saved_again():
+		dress_nights()
+		_show_target()
+		get_tree().call_group("night_look", "night_look_changed")
+		apply()
+
+
 func _show_target() -> void:
 	var t := _target()
 	_shown = t[0]
@@ -634,6 +665,8 @@ func clock_text() -> String:
 
 func _process(delta: float) -> void:
 	_drift_sky(delta)
+	if outdoor and OS.is_debug_build():
+		_follow_night_file(delta)
 	if _toast_time > 0.0:
 		_toast_time -= delta
 		_toast.modulate.a = clampf(_toast_time / 0.5, 0.0, 1.0)
@@ -700,6 +733,12 @@ func _push_town_sky(env: Environment, p: LightingPreset) -> void:
 	m.set_shader_parameter("moon_disc", p.sky_moon_disc)
 	m.set_shader_parameter("stars", p.sky_stars)
 	m.set_shader_parameter("town_glow", p.sky_town_glow)
+	if outdoor:
+		var look := NightLook.current()
+		m.set_shader_parameter("night", p.night)
+		m.set_shader_parameter("arrives", look.sky_gain(p))
+		m.set_shader_parameter("bounce", look.ground_bounce)
+		m.set_shader_parameter("patches", look.cloud_patches)
 	env.sky = _town_sky
 	env.background_mode = Environment.BG_SKY
 
@@ -757,14 +796,17 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 	env.adjustment_saturation = p.saturation
 	env.adjustment_contrast = p.contrast
 	env.sdfgi_energy = p.sdfgi_energy
-	env.sdfgi_read_sky_light = p.sdfgi_read_sky_light and not outdoor
+	env.sdfgi_read_sky_light = p.sdfgi_read_sky_light and (not outdoor or NightLook.sky_counts(p))
+	if outdoor:
+		NightLook.current().develop(env, p)
+		NightLook.current().corners(env, high, p.night)
 
 	# The key light is the sun by day and the moon at night: always dynamic.
 	var key: DirectionalLight3D = main.moon
 	if key:
 		key.light_color = p.key_color
 		if outdoor:
-			var moonlight := 0.39 * TownAtmosphere.darkness(p)
+			var moonlight := 0.39 * TownAtmosphere.darkness(p) * (1.0 - p.night)
 			key.light_color = p.key_color.lerp(Color(0.65, 0.78, 1.0), moonlight)
 		key.light_energy = p.outdoor_key_energy if outdoor else p.key_energy
 		key.light_angular_distance = p.key_angular_distance
@@ -835,7 +877,8 @@ func _sun_shadow(key: DirectionalLight3D, p: LightingPreset, high: bool) -> void
 	var night := TownAtmosphere.darkness(p)
 	var obscured := maxf(night, TownAtmosphere.mist(p))
 	var reach := 110.0 if high else 60.0
-	key.directional_shadow_max_distance = lerpf(reach, 32.0, obscured)
+	var look := NightLook.current()
+	key.directional_shadow_max_distance = lerpf(lerpf(reach, 32.0, obscured), look.moon_shadows.x if high else look.moon_shadows.y, p.night)
 	key.directional_shadow_blend_splits = high
 	key.directional_shadow_fade_start = lerpf(0.75, 0.86, obscured)
 	key.shadow_normal_bias = 0.97
@@ -845,6 +888,16 @@ func _sun_shadow(key: DirectionalLight3D, p: LightingPreset, high: bool) -> void
 	key.light_specular = lerpf(1.0, 0.58, TownAtmosphere.mist(p))
 	# On Forward+ some indirect sky reaches the street under long shadows.
 	key.shadow_opacity = lerpf(0.81, 0.97, night) if high else 1.0
+	if p.night > 0.0:
+		# behind a lid of cloud there is no moon to be seen in a pane or a puddle, only where it must be
+		var glint := lerpf(look.moon_glint.x, look.moon_glint.y, smoothstep(0.55, 0.95, p.sky_clouds))
+		key.light_specular = lerpf(key.light_specular, glint, p.night)
+		key.shadow_opacity = lerpf(key.shadow_opacity, 1.0, p.night)      # the sky's light is in the shade by itself
+
+
+## A lamp has been given another strength (the night file): that is its full one from now on.
+func now_burns(lamp: Light3D, energy: float) -> void:
+	_lamp_base[lamp] = energy
 
 
 func _capture_base() -> void:

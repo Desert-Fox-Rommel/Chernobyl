@@ -111,6 +111,10 @@ extends Resource
 ## How much the fog covers the sky outdoors (the house uses distance_fog_sky_affect).
 @export_range(0.0, 1.0, 0.01) var outdoor_sky_fog := 0.3
 
+## How far this is one of the nights of res://presets/night_look.tres: 1 at 03:00 and 20:00, 0 by day,
+## something between at dusk and dawn. (scripts/graphics/night_look.gd writes it.)
+@export_range(0.0, 1.0, 0.01) var night := 0.0
+
 @export_group("Practical lights")
 ## Multiplier on the indoor lamps (table lamps, porch light, flicker bulb, TV).
 @export_range(0.0, 4.0, 0.01) var lamp_energy_scale := 1.0
