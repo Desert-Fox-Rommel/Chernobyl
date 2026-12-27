@@ -185,7 +185,8 @@ func _drift(foot: Vector3, along: Vector3, out: Vector3, length: float, amount: 
 		var c := foot + along * s1 + out * w1 + Vector3.UP * 0.002
 		var d := foot + along * s0 + out * w0 + Vector3.UP * 0.002
 		var nrm := (out * maxf(h0, 0.01) + Vector3.UP * 0.3).normalized()
-		for v: Vector3 in [a, c, b, a, d, c]:
+		# the other way round where the drift lies on the sidewalk, or it is seen from below: black
+		for v: Vector3 in [a, c, b, a, d, c] if (b - a).cross(c - a).y > 0.0 else [a, b, c, a, c, d]:
 			_mound.set_normal(nrm)
 			_mound.set_uv(Vector2(v.x, v.z) * 1.4)
 			_mound.add_vertex(v)
@@ -271,6 +272,7 @@ func _commit_leaves() -> void:
 	mound.name = "leaf_mounds"
 	mound.mesh = _mound.commit()
 	var mm_mat := StandardMaterial3D.new()
+	mm_mat.resource_name = "leaf_mound"
 	mm_mat.albedo_texture = load(GEN + "fallen_leaves_ground.png")
 	mm_mat.albedo_color = Color(0.62, 0.52, 0.42)
 	mm_mat.roughness = 0.9

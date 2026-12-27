@@ -37,6 +37,7 @@ void vertex() {
 }
 
 void fragment() {
+	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;        // the engine turns it round on the back of a card, and half the crown was lit from within
 	vec4 t = texture(leaf_tex, UV);
 	float inside = mix(0.42, 1.0, smoothstep(0.15, 0.95, depth));
 	vec3 col = t.rgb * COLOR.rgb * inside;

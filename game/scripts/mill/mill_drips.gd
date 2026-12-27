@@ -154,7 +154,7 @@ func _ring_mesh() -> Mesh:
 		var o1 := Vector3(cos(a1), 0, sin(a1)) * 0.5
 		var i0 := o0 * 0.86
 		var i1 := o1 * 0.86
-		for v in [i0, o1, o0, i0, i1, o1]:
+		for v in [i0, o0, o1, i0, o1, i1]:
 			st.set_normal(Vector3.UP)
 			st.add_vertex(v)
 	var mesh := st.commit()

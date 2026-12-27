@@ -61,7 +61,7 @@ const WETTABLE := {
 	"roof_shingle": [0.50, 0.72, 0.55], "roof_slate": [0.42, 0.70, 0.6], "roof_tin": [0.55, 0.82, 0.6],
 	"wood_weathered": [0.72, 0.72, 0.45], "porch_deck": [0.62, 0.78, 0.5], "plywood": [0.75, 0.75, 0.45],
 	"brick": [0.72, 0.80, 0.45], "siding": [0.78, 0.88, 0.45], "leaves": [0.55, 0.72, 0.5], "decal_leaves": [0.55, 0.72, 0.5],
-	"decal_litter": [0.62, 0.70, 0.5],
+	"decal_litter": [0.62, 0.70, 0.5], "leaf_mound": [0.65, 0.62, 0.5],
 	"m_ground_dirt": [0.6, 0.7, 0.5], "lawn_dead": [0.75, 0.75, 0.45], "lawn_leafy": [0.7, 0.75, 0.45], "grass_card": [0.8, 0.8, 0.45],
 	"metal_painted": [0.8, 0.95, 0.5], "metal_rust": [0.7, 0.82, 0.5],
 	# what lies about out there (small_props.gd), and the papers the wind has let go of (wind_litter.gd)
@@ -342,7 +342,7 @@ func _usual_frost() -> float:
 	var coldest := hour if hour > 12.0 else minf(hour, 2.5)
 	var ground := _hour_temperature(coldest) + float(KINDS[kind]["warm"]) - chill
 	var left := 1.0
-	if hour < 12.0:
+	if hour <= 12.0:
 		left = 1.0 - (smoothstep(8.0, 13.0, hour) if _sunny() > 0.0 else smoothstep(6.5, 10.0, hour))
 	return (1.0 - smoothstep(-1.5, 2.0, ground)) * left * (1.0 - smoothstep(0.1, 0.4, wet)) * (1.0 - smoothstep(0.0, 0.3, snow))
 

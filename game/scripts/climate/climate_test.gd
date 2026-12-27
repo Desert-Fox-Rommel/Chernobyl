@@ -205,6 +205,8 @@ static func _frost(c: Climate) -> void:
 	for hour: float in [13.0, 17.0, 20.0]:
 		if at.call("clear", hour) > 0.02:
 			wrong.append("clear at %d" % hour)
+	if at.call("clear", 12.0) > 0.2:                  # on the stroke of noon it was white all over
+		wrong.append("clear at noon")
 	var night: Array = [at.call("clear", 23.0), at.call("clear", 3.0), at.call("clear", 6.0), at.call("clear", 10.0)]
 	say(wrong.is_empty() and night[0] > 0.1 and night[1] > 0.9 and night[1] > night[0] and night[2] >= night[1] and night[3] < 0.8 and at.call("foggy", 3.0) < 0.8,
 		"rime on clear still nights only: %.2f at eleven, %.2f at three, %.2f at ten in the morning %s" % [night[0], night[1], night[3], wrong])
