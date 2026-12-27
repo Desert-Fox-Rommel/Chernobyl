@@ -30,7 +30,7 @@ What to turn first:
 | --- | --- |
 | lighter or darker as a whole, and still night | `sky_fill` (the light of the clouds on roofs, ground and walls), under a clear sky `sky_fill_clear`, then `exposure` |
 | the same on Low and Medium only | `sky_fill_low`, then `exposure_low` |
-| lighter or darker at dusk and dawn | `evening_shade`, `evening_sky`: so many times the night's, at least |
+| lighter or darker at dusk and dawn | `evening_shade`, `evening_sky`, `evening_side`: so many times the night's, at least |
 | readable in the corners, without more light in the open | `shadow_fill`, `ground_bounce`, `contact_strength` |
 | lighter or darker in the crowns of the trees | `leaves` (how much of the sky one sees through a leaf) |
 | more moon | `moon_energy`, and `moon_through` for what each weather lets by |
@@ -76,7 +76,16 @@ dark, the film between the stones, and water that stands in the low places
 ([`road_water.gdshaderinc`](../game/scripts/world/shaders/road_water.gdshaderinc)).
 Only the last is a mirror. Rings run over it where drops fall. Trowelled concrete
 is finer than tarmac: in the rain its film lies smoother and it soaks darker, so a
-sidewalk shines in the lamplight and is still no mirror.
+sidewalk shines in the lamplight and is still no mirror. Leaves turn brown when they
+are soaked, whatever tree they fell from; the carpets under the maples are red in the
+sun, and lose most of that under the lamps, where they used to glow like embers.
+
+The town's puddles and potholes are photos and cards by day. At night a painted sky is
+a hole in the light, so they are put away and the street's own water rises in the same
+places, by a map of its depth that is made while the game loads
+([`standing_water.gd`](../game/scripts/world/standing_water.gd)): with a shore that
+wanders between the stones, rings on it, and the lamps and the clouds in it. Papers,
+wrappers and boxes in the street soak as well.
 
 The long streaks are worked out from where the lamps, windows and headlights
 really are (`wet_glints.gd` hands the nearest over, `wet_glints.gdshaderinc` draws
@@ -151,14 +160,19 @@ In the rain at 03:00 on High, before and now:
 
 | | Quite black, before | now | Draw calls with shadows, before | now |
 | --- | --- | --- | --- | --- |
-| Number 14 | 24.8 % | 0.0 % | 5130 | 4020 |
-| The junction | 20.5 % | 0.0 % | 4770 | 4390 |
-| Ashgrove Street, east | 12.8 % | 0.1 % | 2950 | 2200 |
-| Ashgrove Street, west | 10.3 % | 0.0 % | 3820 | 3680 |
-| A neighbour's porch | 61.9 % | 0.7 % | 4360 | 3770 |
-| Down the side street | 13.8 % | 0.0 % | 2500 | 1680 |
-| Along the kerb | 3.5 % | 0.0 % | 4120 | 3840 |
-| Out of the front door | 6.6 % | 1.2 % | 3440 | 3590 |
+| Number 14 | 43.9 % | 0.0 % | 5280 | 4120 |
+| The junction | 21.0 % | 0.0 % | 5000 | 4500 |
+| Ashgrove Street, east | 27.3 % | 0.1 % | 3290 | 2260 |
+| Ashgrove Street, west | 16.6 % | 0.0 % | 4380 | 3800 |
+| A neighbour's porch | 63.7 % | 0.4 % | 4740 | 3840 |
+| Down the side street | 4.2 % | 0.0 % | 2740 | 1730 |
+| Along the kerb | 2.3 % | 0.0 % | 4410 | 3720 |
+| Out of the front door | 6.8 % | 1.2 % | 4560 | 3690 |
+
+The same street at five in the afternoon and at six in the morning in the rain, then
+at three in a storm, under a clear sky with frost, in fog and in snow:
+
+![Ashgrove Street in six weathers](night/weathers.jpg)
 
 Left as it was, right as it is:
 

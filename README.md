@@ -2,7 +2,7 @@
 
 a game. it's a town. go walk around.
 
-![Porch light reflecting in the wet street at 14 Ashgrove, Compatibility Ultra](docs/visual-remaster/ashgrove-night.jpg)
+![Number 14 across the street, in the rain at three in the morning](docs/night/ashgrove_rain.jpg)
 
 ## get it
 
@@ -22,14 +22,16 @@ godot --path game -- --world=town
 
 Start at 14 Ashgrove. Turn right at the gate for the market and the
 school. Press **E** at a neighbour's door, a light switch or a marked
-object on a hall shelf. Or at a neighbour: they talk.
+object on a hall shelf. Or at a neighbour: they talk. Or at a dog or a cat.
 
 The red car at the gate is yours. **E** gets in, WASD drives, **V** changes
-the view. **F5** changes the weather.
+the view. **F5** changes the weather. The first time it opens at three in the
+morning, in the rain; after that the hour and the weather are yours.
 
 [Walking map](docs/bigger-world/walk.svg) · [Controls](game/README.md) ·
 [Bigger World changes and screenshots](docs/CHANGELOG_BIGGER_WORLD.md) ·
-[Visual remaster and performance](docs/CHANGELOG_VISUAL_REMASTER.md)
+[Visual remaster and performance](docs/CHANGELOG_VISUAL_REMASTER.md) ·
+[The town at night](docs/NIGHT_LIGHT.md)
 
 ## update it
 
