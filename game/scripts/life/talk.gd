@@ -179,6 +179,8 @@ func _opener(who: String) -> String:
 			"fog": climate.kind == "foggy",
 			"wind": climate.kind == "windy",
 			"cold": climate.temperature < 3.0,
+			"frost": climate.frost > 0.35,
+			"prints": climate.frost > 0.35 and climate.tracks and climate.tracks.visited(),
 		}
 		for key: String in wild:
 			if wild[key] and mine.has(key):

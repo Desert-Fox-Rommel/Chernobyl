@@ -2,9 +2,13 @@
 // gather on it and run down, faster and slantwise when it drives; the wipers
 // take them off: every place on the windscreen knows how long ago a blade came
 // by. Snow sticks where no blade reaches. Dry, it is plain tinted glass.
+// After a frosty night one looks out through rime; the heater clears the
+// windscreen, a patch over each vent first, and the other windows after it.
 // `at` is the place on the car in metres: x ahead, y up, z to the right.
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, diffuse_burley, specular_schlick_ggx, shadows_disabled;
+
+#include "res://scripts/life/rime.gdshaderinc"
 
 uniform vec4 tint : source_color = vec4(0.05, 0.065, 0.06, 0.34);
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear_mipmap;
@@ -16,6 +20,9 @@ uniform vec4 stroke = vec4(0.0, 100.0, 100.0, 1.5);      // where it is (0..1 up
 uniform float water : hint_range(0.0, 1.0) = 0.0;        // on the glass
 uniform float white : hint_range(0.0, 1.0) = 0.0;        // snow on it
 uniform float pace = 0.0;                                // m/s
+uniform float ice : hint_range(0.0, 1.0) = 0.0;          // rime on it
+uniform float heat = 0.0;                                // what the heater has done: 1 the windscreen is clear, 2 all of it
+uniform vec2 sill = vec2(0.90, 1.30);                    // foot and top of the windscreen, metres up
 
 varying vec3 at;
 varying vec3 facing;
@@ -134,5 +141,28 @@ void fragment() {
 	ALPHA = clamp(mix(glass.a, 0.97, lens.z) + snowy, 0.0, 0.97);
 	METALLIC = 0.0;
 	ROUGHNESS = mix(0.06, 0.8, snowy);
+	if (ice > 0.01) {
+		float icy = rime_on_glass(at, n, ice, 0.0);
+		float ragged = (_rime_blot(p * 14.0) - 0.5) * 0.16 + (_rime_blot(p * 47.0) - 0.5) * 0.07;
+		if (n.x > 0.35) {
+			float h = (at.y - sill.x) / (sill.y - sill.x);
+			float vents = min(abs(at.z - 0.34), abs(at.z + 0.34)) * 0.9;      // it blows up from two slots in the dash
+			icy *= smoothstep(0.0, 0.14, h + vents + ragged + 0.18 - heat * 1.55);
+		} else {
+			icy *= smoothstep(0.0, 0.25, 1.15 - (heat - 1.0) * 1.4 + ragged * 2.0 - (at.y - sill.x) * 0.4);
+		}
+		// nothing to be seen through it but the light of what is behind, scattered by every crystal
+		vec3 glow = vec3(0.0);
+		float turn = _rime_dice(floor(p * 700.0)) * TAU;
+		for (int i = 0; i < 12; i++) {
+			float a = turn + float(i) * 2.39996;
+			vec2 off = vec2(cos(a), sin(a) * VIEWPORT_SIZE.x / VIEWPORT_SIZE.y) * sqrt((float(i) + 0.5) / 12.0) * 0.13;
+			glow += min(textureLod(screen, clamp(SCREEN_UV + off, vec2(0.002), vec2(0.998)), 4.0).rgb, vec3(3.0)) / 12.0;
+		}
+		ALBEDO = mix(ALBEDO, vec3(0.40, 0.44, 0.50), icy);
+		EMISSION = mix(EMISSION, glow * (0.45 + 0.75 * icy), icy);
+		ALPHA = mix(ALPHA, 1.0, smoothstep(0.0, 0.55, icy));
+		ROUGHNESS = mix(ROUGHNESS, 0.7, icy);
+	}
 	SPECULAR = 0.6;
 }

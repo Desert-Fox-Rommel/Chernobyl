@@ -172,7 +172,8 @@ func _material(part: String, of: String, paint: Color, plate: int, dirt: float, 
 		"paint":
 			return CarLooks.surface(part, paint, dirt, two, rust)
 		"glass":
-			return CarLooks.glass()
+			# whoever works beside the police car sits in it to get warm, and the bus has riders to be seen
+			return CarLooks.ice() if stays and not kind in ["cruiser", "bus"] else CarLooks.glass()
 		"plate":
 			return CarLooks.plate(plate)
 		"sign":

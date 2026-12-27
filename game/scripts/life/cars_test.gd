@@ -39,6 +39,7 @@ static func run(world: Node3D) -> void:
 	_road(traffic)
 	_weathers(traffic)
 	_tracks(traffic)
+	_ice(traffic, main.get_node("LightingPresets"))
 	_walls(traffic)
 	_people(traffic, folk)
 	_queue(traffic)
@@ -260,6 +261,38 @@ static func _tracks(traffic: StreetTraffic) -> void:
 	say(pressed > 0.7 and t.depth(Vector2(-31.0, 14.0)) == 0.0, "a car leaves two tracks in the snow, %.2f deep" % pressed)
 	_weather("normal")
 	t.wipe()
+
+
+## A clear night: rime on the glass of whatever stands outside; the heater clears the windscreen from below.
+static func _ice(traffic: StreetTraffic, presets: Node) -> void:
+	if Climate.current == null:
+		return
+	presets.call("set_time", 3.0, false)
+	_weather("clear")
+	var car := traffic.mine
+	car._heat = 0.0
+	car._glaze(false)
+	var pane: Array = car._panes[0]
+	var outside: bool = (pane[0] as MeshInstance3D).get_surface_override_material(pane[1]) == CarLooks.ice()
+	car._glaze(true)
+	var ice := car._ice
+	var took := 0.0
+	while car._heat < 1.0 and took < 60.0:
+		car._wet_glass(0.1)
+		took += 0.1
+	car._glaze(false)
+	var clear: bool = (pane[0] as MeshInstance3D).get_surface_override_material(pane[1]) == CarLooks.glass()
+	car._glaze(car.inside)
+	say(outside and ice > 0.9 and took > 6.0 and took < 20.0 and clear, "the windows have frozen over; the heater clears the windscreen in %.0f s" % took)
+	var frozen := PackedStringArray()
+	for p in traffic.parked:
+		for mesh: MeshInstance3D in p.find_children("*", "MeshInstance3D", true, false):
+			for s in mesh.mesh.get_surface_count():
+				if mesh.get_surface_override_material(s) == CarLooks.ice() and not p.name in frozen:
+					frozen.append(p.name)
+	say(frozen.size() == traffic.parked.size() - 2, "and so have those of %d cars that stand about, but not the police car's" % frozen.size())
+	presets.call("set_time", 13.0, false)
+	_weather("normal")
 
 
 static func _away(traffic: StreetTraffic) -> void:

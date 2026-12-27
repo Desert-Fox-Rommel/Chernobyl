@@ -1,13 +1,14 @@
 class_name SnowTracks
 extends Node
-## Footprints, paw marks and tyre tracks in the snow (climate.gd owns it).
+## Footprints, paw marks and tyre tracks in the snow, and in the rime on the grass (climate.gd owns it).
 ##
 ## snow_cover.gdshader lays the snow over the finished picture, so a track is a
 ## mark on a map which that shader reads: where something has trodden, the snow
 ## is thinner and the edges of the print catch the light. The map is in sheets
 ## of 10.24 m, 2 cm to the pixel, made where something treads first; the sixteen
 ## round the camera are with the graphics card. Snow that goes on falling fills
-## the tracks again, and they go when the snow goes.
+## the tracks again, and they go when the snow goes. Rime takes them on lawns only:
+## the road has none. The blades of grass read the same map (grass.gdshader).
 
 const SHEET := 10.24                 # metres, as in snow_cover.gdshader
 const WIDE := 512                    # pixels
@@ -15,6 +16,7 @@ const PIXEL := SHEET / WIDE
 const AROUND := 4                    # sheets each way with the card, as in snow_cover.gdshader
 const MOST := 170                    # sheets in all: half a megabyte each
 const LIES := 0.28                   # so much snow takes a print
+const RIME := 0.25                   # and so much rime
 const TURNS := 48                    # ways a stamp can point
 const UPLOADS := 12.0                # sheets a second that go to the card
 const BAND := 64                     # rows of a sheet that fill up in one frame
@@ -41,10 +43,20 @@ const GAITS := {
 	"rabbit": ["hop", 0.55, 0.0], "squirrel": ["cat", 0.22, 0.05],
 }
 
+## Who has been out in the night, before anybody looks: x, z, and where they stood a while, the way they
+## looked in degrees (180 = north). Boots come in at the gate of 14, stand at the window of the living room
+## and again at the back door, and go off between the trees. Small shoes go to the tyre at 12, and do not come back.
+const VISITORS := [
+	["boot", 0.70, [[2.9, 6.9], [3.9, 5.6], [5.2, 3.6], [6.1, 1.75, 184.0], [7.6, 1.9], [9.1, 0.9], [9.35, -2.0], [9.2, -5.5], [8.6, -8.7],
+		[6.0, -9.7], [3.3, -10.2, 352.0], [4.4, -11.6], [6.1, -14.0], [6.6, -17.5], [6.2, -21.0]]],
+	["shoe", 0.52, [[-13.9, 5.9], [-12.2, 5.0], [-10.2, 5.1], [-8.15, 6.2, 90.0]]],
+]
+
 static var _stamps := {}             # "kind turn" -> Image
 
 var climate: Climate
 var cover: ShaderMaterial
+var others: Array[ShaderMaterial] = []       # read the map as well: the grass
 var prints := 0                      # made so far, for the tests
 
 var _sheets := {}                    # Vector2i -> Image
@@ -62,6 +74,8 @@ var _filling: Array = []             # sheets still to be filled this time round
 var _row := 0
 var _round := 0.0                    # seconds since the last time round
 var _fresh: Image
+var _been := false                   # the visitors have been
+var _snowed := false                 # some of the marks are in snow
 
 
 func setup(owner_: Climate, material: ShaderMaterial) -> void:
@@ -79,8 +93,22 @@ static func forget() -> void:
 	_stamps.clear()
 
 
+## One more material that shows where somebody has trodden (tracks.gdshaderinc).
+func show_in(material: ShaderMaterial) -> void:
+	others.append(material)
+	material.set_shader_parameter("sheets", _layers)
+	if _card:
+		material.set_shader_parameter("tracks", _card)
+
+
+func _tell(what: String, value: Variant) -> void:
+	cover.set_shader_parameter(what, value)
+	for m in others:
+		m.set_shader_parameter(what, value)
+
+
 func _process(delta: float) -> void:
-	if climate.snow < 0.04:
+	if maxf(climate.snow, climate.frost) < 0.04 or (_snowed and climate.snow < 0.04):
 		if not _sheets.is_empty():
 			wipe()
 		return
@@ -88,8 +116,12 @@ func _process(delta: float) -> void:
 	if _look <= 0.0:
 		_look = 1.0
 		_find()
-	if climate.snow > LIES:
+	if climate.snow > LIES or climate.frost > RIME:
 		_everyone()
+	if climate.frost > RIME and not _been and climate.presets.time_hours < 9.0:
+		_been = true
+		for v: Array in VISITORS:
+			trail(v[0], v[1], v[2])
 	_fill_up(delta)
 	var cam := get_viewport().get_camera_3d()
 	if cam:
@@ -98,14 +130,21 @@ func _process(delta: float) -> void:
 			_give(cam.global_position, delta)
 
 
+## Whether somebody has been round the houses in the night.
+func visited() -> bool:
+	return _been
+
+
 func wipe() -> void:
 	_sheets.clear()
 	_dirty.clear()
 	_last.clear()
 	_filling.clear()
+	_been = false
+	_snowed = false
 	_shown.fill(Vector2i(9999, 9999))
 	_layers.fill(Vector4.ZERO)
-	cover.set_shader_parameter("sheets", _layers)
+	_tell("sheets", _layers)
 
 
 # --- Who treads where --------------------------------------------------------------------
@@ -134,7 +173,7 @@ func _everyone() -> void:
 			if GAITS.has(a.kind) and a.visible and not a.held:
 				var how: Array = GAITS[a.kind]
 				_walk(a, how[0], how[1], how[2])
-	if _traffic:
+	if _traffic and climate.snow > LIES:
 		for d in _traffic.everyone:
 			_roll(d.car)
 		if _traffic.line_four.bus:
@@ -196,6 +235,34 @@ func _walk(who: Node3D, kind: String, stride: float, off: float) -> void:
 	_last[id] = [Vector3(foot.x, at.y, foot.y), left]
 
 
+## Prints along a line of points; where one has a third number somebody stood and looked that way.
+func trail(kind: String, stride: float, points: Array) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1113
+	var left := false
+	var over := 0.0
+	for i in points.size():
+		var p := Vector2(points[i][0], points[i][1])
+		if i > 0:
+			var from := Vector2(points[i - 1][0], points[i - 1][1])
+			var ahead := (p - from).normalized()
+			var right := Vector2(-ahead.y, ahead.x)
+			var s := over
+			while s < from.distance_to(p):
+				var foot := from + ahead * s + right * ((-0.10 if left else 0.10) + rng.randf_range(-0.025, 0.025))
+				if _open(foot, climate.heights.at(foot.x, foot.y)):
+					mark(kind, foot, atan2(ahead.x, ahead.y) + rng.randf_range(-0.10, 0.10) + (-0.09 if left else 0.09))
+				left = not left
+				s += stride * rng.randf_range(0.9, 1.1)
+			over = s - from.distance_to(p)
+		if points[i].size() > 2:
+			var yaw := deg_to_rad(points[i][2])
+			var beside := Vector2(-cos(yaw), sin(yaw))
+			for k in 5:                                    # from one foot to the other, in the same place
+				var foot := p + beside * (-0.13 if k % 2 else 0.13) + Vector2(rng.randf_range(-0.05, 0.05), rng.randf_range(-0.05, 0.05))
+				mark(kind, foot, yaw + rng.randf_range(-0.25, 0.25))
+
+
 ## A car: its hind wheels, and the front ones where they do not run in the same track.
 func _roll(car: StreetCar) -> void:
 	if not is_instance_valid(car) or not car.is_visible_in_tree():
@@ -228,9 +295,9 @@ func _roll(car: StreetCar) -> void:
 			mark(kind, Vector2(from.x, from.z) + way * (float(i) / steps), yaw)
 
 
-## Does snow lie here: is this the topmost thing, and out in the open?
+## Does it lie here: is this the topmost thing, out in the open, and for rime a lawn?
 func _open(at: Vector2, y: float) -> bool:
-	return absf(climate.heights.at(at.x, at.y) - y) < 0.4
+	return absf(climate.heights.at(at.x, at.y) - y) < 0.4 and (climate.snow > LIES or not climate.heights.is_hard(at.x, at.y))
 
 
 # --- The map -----------------------------------------------------------------------------------
@@ -254,6 +321,7 @@ func mark(kind: String, at: Vector2, yaw: float) -> void:
 			sheet.blend_rect(stamp, Rect2i(0, 0, size, size), Vector2i(((low - Vector2(cell) * SHEET) / PIXEL).round()))
 			_dirty[cell] = true
 	prints += 1
+	_snowed = _snowed or climate.snow >= 0.04
 
 
 ## How deep the snow is trodden at a point, 0..1 (for the tests).
@@ -362,7 +430,7 @@ func _give(eye: Vector3, delta: float) -> void:
 		_upload(best)
 		changed = true
 	if changed:
-		cover.set_shader_parameter("sheets", _layers)
+		_tell("sheets", _layers)
 
 
 func _upload(cell: Vector2i) -> void:
@@ -375,7 +443,7 @@ func _upload(cell: Vector2i) -> void:
 			all.append(blank)
 		_card = Texture2DArray.new()
 		_card.create_from_images(all)
-		cover.set_shader_parameter("tracks", _card)
+		_tell("tracks", _card)
 	var picture := (_sheets[cell] as Image).duplicate() as Image
 	picture.generate_mipmaps()
 	_card.update_layer(picture, layer)

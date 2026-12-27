@@ -6,8 +6,9 @@ extends RefCounted
 ##
 ## Read once with rays from above when the town has been built (0.4 m apart,
 ## 174 000 of them in about half a second). Scripts read the array; the
-## weather's shaders read the texture: metres in red, and in green 1 where
-## the surface is hard (road, pavement, roof), 0 where it is grass or earth.
+## weather's shaders read the texture: metres in red, in green 1 where the
+## surface is hard (road, pavement, roof), 0 where it is grass or earth, and in
+## blue how soon rime lies there: never on a road, which keeps the day's warmth.
 ##
 ## Trunks, poles and people are looked through: they are thin, and a drop that
 ## stopped on top of a trunk's collision shape would hang in the air.
@@ -21,6 +22,8 @@ const TOP := 34.0
 const NOTHING := -60.0               # no ground at all: outside the town
 const SOFT := ["lawn", "grass", "dirt", "yard", "leaf", "bank", "beyond", "land", "wood_floor", "terrain"]
 const HARD_YARDS := ["yard_concrete", "mill_yard"]
+const WARM := {"ground_road": 0.0, "ground_streets": 0.0, "curb_ramp": 0.0, "mill_yard": 0.12, "ground_sidewalks": 0.28, "ground_mill_road": 0.5}
+const PAVEMENT := -0.47              # the western streets are one piece: what is higher than this is not the road
 
 var heights := PackedFloat32Array()
 var hard := PackedByteArray()
@@ -51,8 +54,9 @@ func _read(world: Node3D) -> void:
 			skip.append((body as CollisionObject3D).get_rid())         # trunks, poles, bins; the unseen walls round the map
 	_ray.exclude = skip
 	var kinds := {}                                                    # body -> hard or not
-	var pairs := PackedFloat32Array()
-	pairs.resize(WIDE * DEEP * 2)
+	var colds := {}                                                    # body -> how soon rime lies on it
+	var texels := PackedFloat32Array()
+	texels.resize(WIDE * DEEP * 4)
 	for j in DEEP:
 		var z := Z0 + (j + 0.5) * STEP
 		for i in WIDE:
@@ -60,18 +64,24 @@ func _read(world: Node3D) -> void:
 			var k := j * WIDE + i
 			var y := NOTHING
 			var firm := 0
+			var cold := 0.0
 			if hit:
 				y = hit["position"].y
 				var id: int = hit["collider_id"]
 				if not kinds.has(id):
 					kinds[id] = _is_hard(hit["collider"])
+					colds[id] = _is_cold(hit["collider"])
 				firm = kinds[id]
+				cold = colds[id]
+				if cold == 0.0 and y > PAVEMENT:
+					cold = WARM["ground_sidewalks"]
 			heights[k] = y
 			hard[k] = firm
-			pairs[k * 2] = y
-			pairs[k * 2 + 1] = firm
-	var image := Image.create_from_data(WIDE, DEEP, false, Image.FORMAT_RGF, pairs.to_byte_array())
-	image.convert(Image.FORMAT_RGH)                                    # half floats: every card can filter them
+			texels[k * 4] = y
+			texels[k * 4 + 1] = firm
+			texels[k * 4 + 2] = cold
+	var image := Image.create_from_data(WIDE, DEEP, false, Image.FORMAT_RGBAF, texels.to_byte_array())
+	image.convert(Image.FORMAT_RGBAH)                                  # half floats: every card can filter them
 	texture = ImageTexture.create_from_image(image)
 
 
@@ -90,6 +100,13 @@ func _is_hard(body: Node) -> int:
 		if n.contains(word):
 			return 0
 	return 1
+
+
+func _is_cold(body: Node) -> float:
+	for word: String in WARM:
+		if String(body.name).contains(word):
+			return WARM[word]
+	return 1.0
 
 
 ## The topmost surface at x, z (the nearest reading).

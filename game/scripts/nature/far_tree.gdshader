@@ -6,6 +6,7 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specula
 
 global uniform vec4 climate_wind;
 global uniform float climate_snow;
+global uniform float climate_frost;
 
 uniform sampler2D cards : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec2 sheet = vec2(7.0, 3.0);
@@ -41,7 +42,7 @@ void fragment() {
 	ALPHA_SCISSOR_THRESHOLD = mix(0.42, 0.20, smoothstep(1.0, 4.0, mip));
 	vec3 n = normalize(round_nrm);
 	NORMAL = n;
-	float white = climate_snow * smoothstep(0.05, 0.7, (INV_VIEW_MATRIX * vec4(n, 0.0)).y) * 0.55;
+	float white = max(climate_snow * 0.55, climate_frost * 0.13) * smoothstep(0.05, 0.7, (INV_VIEW_MATRIX * vec4(n, 0.0)).y);
 	ALBEDO = mix(t.rgb * tone, vec3(0.78, 0.82, 0.88), white);
 	ROUGHNESS = 0.95;
 	AO = 0.72;

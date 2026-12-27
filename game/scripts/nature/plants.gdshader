@@ -6,6 +6,7 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specula
 global uniform vec4 climate_wind;
 global uniform float climate_wet;
 global uniform float climate_snow;
+global uniform float climate_frost;
 
 uniform sampler2D plant_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 
@@ -30,6 +31,7 @@ void fragment() {
 	vec4 t = texture(plant_tex, UV);
 	vec3 col = t.rgb * tone * mix(0.55, 1.0, smoothstep(0.0, 0.45, high));
 	col *= mix(1.0, 0.70, climate_wet);
+	col = mix(col, vec3(0.68, 0.74, 0.82), climate_frost * 0.42 * smoothstep(0.15, 0.9, high));
 	ALBEDO = mix(col, vec3(0.80, 0.84, 0.90), climate_snow * 0.45 * smoothstep(0.2, 0.9, high));
 	ALPHA = t.a;
 	vec2 pixel = fwidth(UV) * vec2(textureSize(plant_tex, 0));

@@ -15,32 +15,33 @@ extends Node
 ## another kind is given.
 ##
 ## Others ask `Climate.current` (null in the house world): `rain`, `snowing`,
-## `strength`, `temperature`, `sheltered(at)`.
+## `frost`, `strength`, `temperature`, `sheltered(at)`.
 
 ## rain, snow  how hard it comes down, 0..1
 ## wind        1 = the light air of a still day, 3 = a storm
 ## gust        how uneven it blows
 ## warm        degrees more or less than the hour's usual
+## chill       degrees the ground gets colder than the air in a still night, the more the clearer; 0 no rime
 ## lasts       minutes before it changes by itself
 ## next        what it can turn into, and how likely
 const KINDS := {
-	"clear": {"label": "Sunny", "rain": 0.0, "snow": 0.0, "wind": 1.0, "gust": 0.35, "warm": 1.5, "lasts": Vector2(2.5, 4.5),
+	"clear": {"label": "Sunny", "rain": 0.0, "snow": 0.0, "wind": 1.0, "gust": 0.35, "warm": 1.5, "chill": 5.0, "lasts": Vector2(2.5, 4.5),
 		"next": {"normal": 4.0, "windy": 2.0, "hazy": 1.0}},
-	"normal": {"label": "Normal", "rain": 0.0, "snow": 0.0, "wind": 1.15, "gust": 0.4, "warm": 0.0, "lasts": Vector2(2.0, 4.0),
+	"normal": {"label": "Normal", "rain": 0.0, "snow": 0.0, "wind": 1.15, "gust": 0.4, "warm": 0.0, "chill": 3.0, "lasts": Vector2(2.0, 4.0),
 		"next": {"windy": 3.0, "drizzle": 2.5, "clear": 2.0, "foggy": 1.0, "snow": 0.6}},
-	"hazy": {"label": "Hazy", "rain": 0.0, "snow": 0.0, "wind": 0.7, "gust": 0.2, "warm": 0.5, "lasts": Vector2(2.0, 3.5),
+	"hazy": {"label": "Hazy", "rain": 0.0, "snow": 0.0, "wind": 0.7, "gust": 0.2, "warm": 0.5, "chill": 4.0, "lasts": Vector2(2.0, 3.5),
 		"next": {"normal": 3.0, "clear": 2.0, "foggy": 1.0}},
-	"foggy": {"label": "Foggy", "rain": 0.0, "snow": 0.0, "wind": 0.55, "gust": 0.2, "warm": -1.0, "lasts": Vector2(2.0, 4.0),
+	"foggy": {"label": "Foggy", "rain": 0.0, "snow": 0.0, "wind": 0.55, "gust": 0.2, "warm": -1.0, "chill": 1.0, "lasts": Vector2(2.0, 4.0),
 		"next": {"normal": 2.0, "drizzle": 2.5, "windy": 1.0, "snow": 0.6}},
-	"windy": {"label": "Windy", "rain": 0.0, "snow": 0.0, "wind": 2.7, "gust": 0.9, "warm": -0.5, "lasts": Vector2(1.6, 3.0),
+	"windy": {"label": "Windy", "rain": 0.0, "snow": 0.0, "wind": 2.7, "gust": 0.9, "warm": -0.5, "chill": 0.0, "lasts": Vector2(1.6, 3.0),
 		"next": {"rain": 3.0, "storm": 1.5, "drizzle": 1.0, "normal": 1.5}},
-	"drizzle": {"label": "Drizzle", "rain": 0.26, "snow": 0.0, "wind": 1.1, "gust": 0.4, "warm": -1.0, "lasts": Vector2(1.6, 3.0),
+	"drizzle": {"label": "Drizzle", "rain": 0.26, "snow": 0.0, "wind": 1.1, "gust": 0.4, "warm": -1.0, "chill": 0.0, "lasts": Vector2(1.6, 3.0),
 		"next": {"rain": 3.5, "normal": 1.5, "foggy": 1.5}},
-	"rain": {"label": "Rain", "rain": 0.66, "snow": 0.0, "wind": 1.7, "gust": 0.6, "warm": -2.0, "lasts": Vector2(2.0, 3.6),
+	"rain": {"label": "Rain", "rain": 0.66, "snow": 0.0, "wind": 1.7, "gust": 0.6, "warm": -2.0, "chill": 0.0, "lasts": Vector2(2.0, 3.6),
 		"next": {"storm": 2.5, "drizzle": 2.5, "normal": 1.0}},
-	"storm": {"label": "Storm", "rain": 1.0, "snow": 0.0, "wind": 3.1, "gust": 1.0, "warm": -2.5, "lasts": Vector2(2.0, 3.2),
+	"storm": {"label": "Storm", "rain": 1.0, "snow": 0.0, "wind": 3.1, "gust": 1.0, "warm": -2.5, "chill": 0.0, "lasts": Vector2(2.0, 3.2),
 		"next": {"rain": 3.0, "drizzle": 1.0}},
-	"snow": {"label": "Snow", "rain": 0.0, "snow": 0.75, "wind": 0.95, "gust": 0.45, "warm": -8.0, "lasts": Vector2(2.6, 4.0),
+	"snow": {"label": "Snow", "rain": 0.0, "snow": 0.75, "wind": 0.95, "gust": 0.45, "warm": -8.0, "chill": 0.0, "lasts": Vector2(2.6, 4.0),
 		"next": {"normal": 2.0, "foggy": 1.0, "clear": 1.0}},
 }
 ## In this order on F5 and in the menus.
@@ -82,6 +83,7 @@ var rain := 0.0                        # what is coming down now, eased
 var snowing := 0.0
 var wet := 0.0                         # how wet the streets are
 var snow := 0.0                        # how much of it lies
+var frost := 0.0                       # rime on grass, roofs and cars
 var strength := 1.0                    # the wind now, gusts included
 var gust := 0.0
 var wind := Vector2(0.87, 0.49)        # the way it blows: x east, y south
@@ -92,6 +94,8 @@ var _still := false                    # a test or a camera run: the old air, no
 var _no_save := false
 var _blow := 1.0                       # the wind without its gusts
 var _until := 0.0                      # seconds to the next change
+var _rush := 0.0                       # seconds in which rime comes and goes at once: somebody has turned the clock
+var _hour_was := 0.0
 var _since := 0.0                      # seconds of this weather
 var _time := 0.0
 var _drift := Vector2.ZERO
@@ -163,7 +167,9 @@ func _ready() -> void:
 	if leaves:
 		leaves.know(heights)
 	if town.has_node("Town"):
-		GrassField.sow(get_parent(), town.get_node("Town"), heights)      # blades of grass on the lawns (scripts/nature/)
+		var grass := GrassField.sow(get_parent(), town.get_node("Town"), heights)      # blades of grass on the lawns (scripts/nature/)
+		if grass:
+			grass.materials.map(tracks.show_in)
 	_find_wettable(town)
 	_load_settings()
 	_build_menu()
@@ -182,6 +188,8 @@ func settle() -> void:
 	snowing = k["snow"]
 	wet = smoothstep(0.0, 0.3, rain)
 	snow = 1.0 if snowing > 0.0 else 0.0
+	frost = _usual_frost()
+	_hour_was = presets.time_hours
 	_blow = 1.0 if _still else k["wind"]
 	falling.flow = rain
 	temperature = _usual_temperature()
@@ -201,6 +209,7 @@ func choose(which: String, by_hand := true, save := true) -> void:
 	_since = 0.0
 	if by_hand:
 		auto = false
+		_rush = 4.0
 	_until = _minutes(which)
 	presets._start_fade()
 	presets.weather = which
@@ -236,7 +245,7 @@ func _minutes(which: String) -> float:
 func pick_next(from: String, roll: float) -> String:
 	var choices: Dictionary = (KINDS[from]["next"] as Dictionary).duplicate()
 	if choices.has("snow"):
-		choices["snow"] = float(choices["snow"]) * (2.5 if _hour_temperature() < 5.0 else 0.6)
+		choices["snow"] = float(choices["snow"]) * (2.5 if _hour_temperature(presets.time_hours) < 5.0 else 0.6)
 	var sum := 0.0
 	for w in choices:
 		sum += choices[w]
@@ -298,16 +307,53 @@ func _ease(delta: float) -> void:
 	else:
 		snow = move_toward(snow, 0.0, delta / (45.0 if rain > 0.1 else 110.0))
 	temperature = move_toward(temperature, _usual_temperature(), delta * 0.12)
+	if absf(wrapf(presets.time_hours - _hour_was, -12.0, 12.0)) > 0.25:
+		_rush = 4.0
+	_hour_was = presets.time_hours
+	_rush = maxf(_rush - delta, 0.0)
+	frost = _usual_frost() if _still else move_toward(frost, _usual_frost(), delta / (3.0 if _rush > 0.0 else 40.0))
 
 
 ## Late autumn, 42 degrees north: 2 at dawn, 11 in the early afternoon.
-func _hour_temperature() -> float:
-	return 6.5 + 4.5 * cos((presets.time_hours - 14.5) / 24.0 * TAU)
+func _hour_temperature(hour: float) -> float:
+	return 6.5 + 4.5 * cos((hour - 14.5) / 24.0 * TAU)
 
 
 func _usual_temperature() -> float:
-	var t := _hour_temperature() + float(KINDS[kind]["warm"])
+	var t := _hour_temperature(presets.time_hours) + float(KINDS[kind]["warm"])
 	return minf(t, 0.5) if float(KINDS[kind]["snow"]) > 0.0 else t
+
+
+## How thick the rime is when a night has gone on like this: it grows till the coldest hour,
+## and the morning takes it. What the sun does is in _sun(): in the shade of a house some is left at ten.
+func _usual_frost() -> float:
+	var chill: float = KINDS[kind]["chill"]
+	if chill <= 0.0:
+		return 0.0
+	var hour := presets.time_hours
+	var coldest := hour if hour > 12.0 else minf(hour, 2.5)
+	var ground := _hour_temperature(coldest) + float(KINDS[kind]["warm"]) - chill
+	var left := 1.0
+	if hour < 12.0:
+		left = 1.0 - (smoothstep(8.0, 13.0, hour) if _sunny() > 0.0 else smoothstep(6.5, 10.0, hour))
+	return (1.0 - smoothstep(-1.5, 2.0, ground)) * left * (1.0 - smoothstep(0.1, 0.4, wet)) * (1.0 - smoothstep(0.0, 0.3, snow))
+
+
+## How much sun gets through this sky.
+func _sunny() -> float:
+	return {"clear": 1.0, "normal": 0.9, "hazy": 0.6}.get(kind, 0.0)
+
+
+## For the rime: metres towards the sun for each metre up, and how much it has melted where it shines.
+## It has only just come round the houses, so their shade of a while ago is still white.
+func _sun() -> Vector4:
+	var hour := presets.time_hours
+	if frost < 0.002 or hour > 12.0:
+		return Vector4.ZERO
+	var angles := LightingPresets.sun_angles(hour - 0.6)
+	var thaw := smoothstep(7.2, 9.4, hour) * _sunny()
+	var away := 1.0 / tan(deg_to_rad(maxf(angles.x, 4.0)))
+	return Vector4(sin(deg_to_rad(angles.y)) * away, -cos(deg_to_rad(angles.y)) * away, thaw, 0.0)
 
 
 ## What it is like to stand about in: wind and rain make it colder than the thermometer says.
@@ -333,10 +379,15 @@ func _blow_about(delta: float) -> void:
 func _send() -> void:
 	RenderingServer.global_shader_parameter_set("climate_wind", Vector4(wind.x, wind.y, strength, gust))
 	RenderingServer.global_shader_parameter_set("climate_drift", _drift)
-	for pair: Array in [["climate_rain", rain], ["climate_wet", wet], ["climate_snowing", snowing], ["climate_snow", snow]]:
+	for pair: Array in [["climate_rain", rain], ["climate_wet", wet], ["climate_snowing", snowing], ["climate_snow", snow],
+			["climate_frost", frost]]:
 		if absf(float(_given.get(pair[0], -1.0)) - float(pair[1])) > 0.002:
 			_given[pair[0]] = pair[1]
 			RenderingServer.global_shader_parameter_set(pair[0], pair[1])
+	var sun := _sun()
+	if not sun.is_equal_approx(_given.get("climate_sun", Vector4.INF)):
+		_given["climate_sun"] = sun
+		RenderingServer.global_shader_parameter_set("climate_sun", sun)
 
 
 func _show(cam: Camera3D, delta: float) -> void:
@@ -348,7 +399,7 @@ func _show(cam: Camera3D, delta: float) -> void:
 	var light := Vector3(sky.r, sky.g, sky.b) + Vector3.ONE * lightning.glow * 0.5
 	var at := cam.global_position
 	var covered := maxf(heights.shelter(at), 1.0 if cabin > 0.0 else 0.0)
-	falling.update(cam, rain, snowing, snow, light)
+	falling.update(cam, rain, snowing, maxf(snow, frost if _quality != "low" else 0.0), light)
 	hearths.update(self, delta, light)
 	Things.mist().set_shader_parameter("sky_light", light)
 	breaths.update(main, breath(), covered, delta)
@@ -454,11 +505,15 @@ func rained_on(at: Vector3) -> bool:
 	return rain > 0.08 and not heights.covered(at)
 
 
-## What a foot comes down on out here: "snow", "wet" where water stands on something hard, or "" for neither.
+## What a foot comes down on out here: "snow", "wet" where water stands on something hard, "frost" on stiff grass, or "".
 func underfoot(at: Vector3) -> String:
-	if (snow < 0.35 and wet < 0.6) or absf(heights.at(at.x, at.z) - at.y) > 0.4:
+	if (snow < 0.35 and wet < 0.6 and frost < 0.35) or absf(heights.at(at.x, at.z) - at.y) > 0.4:
 		return ""
-	return "snow" if snow >= 0.35 else ("wet" if heights.is_hard(at.x, at.z) else "")
+	if snow >= 0.35:
+		return "snow"
+	if heights.is_hard(at.x, at.z):
+		return "wet" if wet >= 0.6 else ""
+	return "frost" if frost >= 0.35 else ""
 
 
 ## Is it dark enough under this sky for a driver to have the lamps on?

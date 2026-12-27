@@ -175,7 +175,10 @@ twice each time. Three cars drive by day and two at night.
 ![The red hatchback at the gate of number 14, Nora Whitcomb writing the houses down](../game/screenshots/life/my_car.png)
 
 It stands at the gate of number 14. `E` gets in. It has stood out in the damp
-and does not start the first time.
+and does not start the first time. After a [frosty night](CLIMATE.md#what-it-does)
+there is nothing to be seen through its windows; once the engine runs the heater
+clears the windscreen in a quarter of a minute, from two holes above the dash
+upwards, and the other windows after it.
 
 | Key | Gamepad | |
 | --- | --- | --- |

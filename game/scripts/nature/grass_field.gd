@@ -21,7 +21,7 @@ const SHARE := {"low": 0.35, "medium": 0.6, "high": 1.0, "ultra": 1.0}
 const LAWNS := ["ground_lawns", "ground_lawns_west", "ground_mill_road", "ground_mill_yard"]
 
 var _nodes: Array[MultiMeshInstance3D] = []
-var _materials: Array[ShaderMaterial] = []
+var materials: Array[ShaderMaterial] = []
 var _quality := ""
 var _main: Node
 
@@ -52,7 +52,7 @@ func _sow(town: Node3D, heights: SkyHeights) -> void:
 		m.set_shader_parameter("tall", 1.0)
 		m.set_shader_parameter("inner", 0.0 if i == 0 else float(FIELDS[0]["side"]))
 		heights.give_to(m)
-		_materials.append(m)
+		materials.append(m)
 		var node := MultiMeshInstance3D.new()
 		node.name = "grass_%d" % i
 		node.multimesh = _tufts(d, m, i)
@@ -128,7 +128,7 @@ func _process(_delta: float) -> void:
 	if cam == null:
 		return
 	var at := cam.get_global_transform_interpolated().origin
-	for m in _materials:
+	for m in materials:
 		m.set_shader_parameter("eye", at)
 	if _main and "quality" in _main and _main.quality != _quality:
 		_quality = _main.quality

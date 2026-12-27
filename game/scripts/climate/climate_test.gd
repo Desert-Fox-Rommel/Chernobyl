@@ -5,7 +5,8 @@ extends RefCounted
 ## Every kind has a look for every hour; the map knows the roofs; a storm wets
 ## the streets and a dry spell dries them back to what they were; snow comes with
 ## frost and melts, and feet and tyres leave their marks in it; there is smoke where
-## somebody has a fire, and breath in the cold; what hangs between the houses swings
+## somebody has a fire, and breath in the cold; on a clear still night the grass turns
+## white, and shows where somebody has walked; what hangs between the houses swings
 ## in the wind; left alone the weather visits every kind; a stroke of lightning leaves
 ## the light as it found it; and in the other tests the air stands still.
 
@@ -30,6 +31,7 @@ static func run(climate: Climate) -> void:
 	_storm(climate)
 	_snow(climate)
 	_tracks(climate)
+	_frost(climate)
 	_smoke(climate)
 	_breath(climate)
 	_wind(climate)
@@ -159,6 +161,67 @@ static func _tracks(c: Climate) -> void:
 	_pass_time(c, 160.0)
 	t._process(0.02)
 	say(t._sheets.is_empty() and t.depth(Vector2(street.x + 0.72, street.z + 0.10)) == 0.0, "they go with the snow")
+
+
+## Rime comes on a clear still night, grows until the morning and goes with the sun. Grass takes it, the road does not.
+static func _frost(c: Climate) -> void:
+	var was := [c.kind, c.presets.time_hours]
+	var at := func(kind: String, hour: float) -> float:
+		c.kind = kind
+		c.presets.time_hours = hour
+		c.settle()
+		return c.frost
+	var wrong := PackedStringArray()
+	for kind: String in ["windy", "drizzle", "rain", "storm", "snow"]:
+		if at.call(kind, 3.0) > 0.0:
+			wrong.append("%s at 3" % kind)
+	for hour: float in [13.0, 17.0, 20.0]:
+		if at.call("clear", hour) > 0.02:
+			wrong.append("clear at %d" % hour)
+	var night: Array = [at.call("clear", 23.0), at.call("clear", 3.0), at.call("clear", 6.0), at.call("clear", 10.0)]
+	say(wrong.is_empty() and night[0] > 0.1 and night[1] > 0.9 and night[1] > night[0] and night[2] >= night[1] and night[3] < 0.8 and at.call("foggy", 3.0) < 0.8,
+		"rime on clear still nights only: %.2f at eleven, %.2f at three, %.2f at ten in the morning %s" % [night[0], night[1], night[3], wrong])
+	at.call("clear", 10.0)
+	var sun := c._sun()
+	say(sun.z > 0.8 and sun.x > 0.5 and sun.y > 0.5 and at.call("foggy", 8.0) > 0.1 and c._sun().z == 0.0, "at ten it is left where a house shades it from the south-east")
+	at.call("windy", 3.0)
+	c.choose("clear", false, false)
+	_pass_time(c, 10.0)
+	var soon := c.frost
+	_pass_time(c, 60.0)
+	var later := c.frost
+	c.presets.time_hours = 13.0
+	_pass_time(c, 5.0)
+	say(soon < 0.4 and later > 0.9 and c.frost == 0.0, "it grows slowly (%.2f after ten seconds, %.2f after seventy), and goes with the hand of the clock" % [soon, later])
+	# who walks on it
+	at.call("clear", 3.0)
+	var t := c.tracks
+	var player: CharacterBody3D = c.main.get("player")
+	var home := player.global_position
+	var lawn := Vector3(3.6, c.heights.at(3.6, 5.0), 5.0)
+	var street := Vector3(-16.0, c.heights.at(-16.0, 13.0), 13.0)
+	say(c.underfoot(lawn) == "frost" and c.underfoot(street) == "" and c.underfoot(home) == "", "frozen grass snaps underfoot, the street and the hall do not")
+	t.wipe()
+	var made := []
+	for from: Vector3 in [lawn, street]:
+		t.prints = 0
+		t._last.clear()
+		player.global_position = from
+		t._walk(player, "boot", 0.72, 0.10)
+		for i in 28:
+			player.global_position.x += 0.18
+			t._walk(player, "boot", 0.72, 0.10)
+		made.append(t.prints)
+	player.global_position = home
+	say(made[0] == 6 and made[1] == 0, "five metres over the lawn leave %d dark prints, and as many on the road %d" % made)
+	t.wipe()
+	t._process(0.01)
+	var stood := func(x: float, z: float) -> float: return maxf(t.depth(Vector2(x - 0.13, z)), t.depth(Vector2(x + 0.13, z)))
+	say(stood.call(6.1, 1.75) > 0.4 and stood.call(3.3, -10.2) > 0.4 and stood.call(6.0, 3.0) == 0.0, "in the night somebody has stood under the window of 14, and at its back door")
+	at.call("clear", 13.0)
+	t._process(0.01)
+	say(t._sheets.is_empty(), "nothing is left of that at noon")
+	at.call(was[0], was[1])
 
 
 ## The oven of the bakery at night, the stoves in the evening, nothing at the mill; and the wind takes it along.

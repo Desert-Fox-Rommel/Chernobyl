@@ -10,6 +10,7 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specula
 
 global uniform float climate_wet;
 global uniform float climate_snow;
+global uniform float climate_frost;
 
 uniform sampler2D leaf_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D leaf_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -41,6 +42,7 @@ void fragment() {
 	// snow stays on the boughs that face up, most of all on needles
 	float lum = dot(t.rgb, vec3(0.333));
 	float white = climate_snow * smoothstep(-0.1, 0.55, up + (depth - 0.6) * 0.5) * mix(0.45, 0.85, needles);
+	white = max(white, climate_frost * mix(0.22, 0.13, needles) * smoothstep(-0.1, 0.9, up) * smoothstep(0.45, 1.0, depth));
 	white *= smoothstep(0.02, 0.16, lum + 0.05);
 	ALBEDO = mix(col, vec3(0.80, 0.84, 0.90), white * 0.8);
 	ALPHA = t.a;

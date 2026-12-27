@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The sounds of the weather (game/assets/climate/): rain in the open and on a
 roof, water dripping off the eaves, wind low and high, dry leaves blowing,
-thunder near and far, and steps in the snow and on streaming tarmac.
+thunder near and far, and steps in the snow, on frozen grass and on streaming
+tarmac.
 
     python3 projects/08-climate/make_audio.py            # all of them, about 20 seconds
     python3 projects/08-climate/make_audio.py thunder    # only names that contain this
@@ -300,9 +301,28 @@ def steps_wet():
         save(f"step_wet_{k}", soft(x * np.minimum((t[-1] - t) / 0.06, 1), 4.0), 0.44, 4)
 
 
+def steps_frost():
+    """Frozen grass: the sole goes down through stiff blades, and each of them snaps. Thinner
+    and drier than snow, with the soft ground under it."""
+    for k in range(4):
+        rng = np.random.default_rng(90 + k)
+        n = int(RATE * 0.40)
+        t = np.arange(n) / RATE
+        toe = rng.uniform(0.13, 0.17)
+        e = humps(t, (0.030, 0.008, 0.030, 1.0), (toe, 0.022, 0.036, rng.uniform(0.6, 0.9)))
+        snaps = np.zeros(n)
+        for at in np.flatnonzero(rng.random(n) < e * 1500 / RATE):
+            g = tick(rng, 2100, 8200, rng.uniform(0.12, 0.55))[:n - at]
+            snaps[at:at + len(g)] += g * rng.lognormal(0, 1.0)
+        blades = filtered(rng.standard_normal(n), 1800, 7000, 1.0) * humps(t, (0.028, 0.012, 0.030, 1.0), (toe, 0.030, 0.040, 0.7))
+        sod = filtered(rng.standard_normal(n), 90, 420, 1.5) * humps(t, (0.020, 0.006, 0.040, 1.0), (toe, 0.020, 0.040, 0.5))
+        x = 0.85 * snaps / np.std(snaps) + 0.45 * blades / np.std(blades) + 0.75 * sod / np.std(sod)
+        save(f"step_frost_{k}", soft(x * np.minimum((t[-1] - t) / 0.06, 1), 4.0), 0.40, 4)
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    for make in [rain_light, rain_heavy, rain_roof, drips, wind_low, wind_high, leaves, thunder, steps_snow, steps_wet]:
+    for make in [rain_light, rain_heavy, rain_roof, drips, wind_low, wind_high, leaves, thunder, steps_snow, steps_wet, steps_frost]:
         if len(sys.argv) < 2 or any(a in make.__name__ for a in sys.argv[1:]):
             make()
             print(make.__name__)

@@ -43,6 +43,13 @@ box is ticked again. Both are saved. `-- --climate=storm` starts with one.
   player's boots, the neighbours' shoes, hooves, paws, the rabbit's four feet at a
   time, tyres, four of them where a car has turned. Snow that goes on falling fills
   them. A trail through a garden means that somebody has been there.
+- **Frost** comes without a cloud: on a clear, still night rime grows from about
+  eleven until the morning, half as much of it in fog, none in wind, rain or snow.
+  Lawns and leaves turn white, and roofs, and the cars that are left out, whose
+  windows freeze over in flowers. The roads stay bare. Frozen grass snaps underfoot
+  and stays trodden down, dark: whoever crossed a garden in the night can be told in
+  the morning by which way they went, and where they stood. From nine the sun takes
+  it back, and in the long shadows of the houses it lies until noon.
 - **Wind** comes in gusts, and one gust goes through the trees, the grass, the
   leaves in the air, the wires, the rain and the sound of it.
 - **What hangs between the houses** swings with it: washing behind 14, 2 and 10
@@ -86,7 +93,8 @@ box is ticked again. Both are saved. `-- --climate=storm` starts with one.
 | `climate_looks.gd` | light and sky for the five new kinds at the six hours, made from Sunny and Foggy |
 | `sky_heights.gd` | the map of the topmost surfaces: what is under a roof |
 | `precipitation.gd` | drops, sheets of rain, splashes, flakes, dripping eaves, the lying snow; all of it moves in shaders |
-| `snow_tracks.gd` | the tracks: a map of trodden snow, 2 cm to the pixel, which `snow_cover.gdshader` reads |
+| `snow_tracks.gd` | the tracks: a map of trodden snow, 2 cm to the pixel (`tracks.gdshaderinc`), which the snow and the grass read; and who has been round the houses on a frosty night |
+| `frost.gdshaderinc` | what the sun has thawed already, and what still lies in a shadow |
 | `lightning.gd` | the stroke, its light and its thunder |
 | `hearths.gd` | the smoke over the chimneys: who has a fire at which hour |
 | `breaths.gd` | the breath of the player and of the animals; the neighbours' is in `life/person_body.gd` |
@@ -98,16 +106,18 @@ Others ask `Climate.current` (there is none in the house world):
 ```gdscript
 Climate.current.rained_on(at)          # would somebody standing here get wet?
 Climate.current.sheltered(at)          # 0 in the open .. 1 indoors
-Climate.current.underfoot(at)          # "snow", "wet" or ""
+Climate.current.underfoot(at)          # "snow", "frost", "wet" or ""
 Climate.current.strength               # the wind now, gusts and all: 1 a still day, 3 a storm
 Climate.current.tracks.mark("boot", Vector2(x, z), yaw)
 ```
 
 Shaders have the same as global values: `climate_wind`, `climate_drift`,
-`climate_rain`, `climate_wet`, `climate_snowing`, `climate_snow`.
+`climate_rain`, `climate_wet`, `climate_snowing`, `climate_snow`, `climate_frost`
+and `climate_sun` (the way to the sun, and how far it has thawed what it reaches).
 
 - **A new kind** is a line in `KINDS` (`climate.gd`): how much falls, how it blows,
-  how long it lasts and what it can turn into. If its light is new as well, add it
+  how much colder than the air the ground gets on such a night (`chill`: that is what
+  rime needs), how long it lasts and what it can turn into. If its light is new as well, add it
   to `climate_looks.gd`.
 - **A new material that gets wet** goes into `WETTABLE` by its name.
 - **The roads, lawns, leaves, trees and parked cars** have shaders that know how damp
@@ -135,5 +145,6 @@ scripts/game-selftests.sh climate
 
 It turns the clock through a storm, a dry spell, a snowfall and a thaw: every kind
 has a look for every hour, the streets go back to exactly what they were, tracks
-come and go, there is smoke where somebody has a fire, breath shows out in the cold
+come and go, rime comes on clear nights only, keeps footprints on the lawn and none
+on the road and is gone at noon, there is smoke where somebody has a fire, breath shows out in the cold
 and not indoors, the swing hardly stirs in the fog and creaks in a storm, and lightning leaves the light as it found it.

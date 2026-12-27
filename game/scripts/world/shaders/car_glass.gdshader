@@ -1,9 +1,13 @@
 // Car windows: a grime film thickest along the sills and in smudges, and rain
-// beads running down the glass (scripts/world/car_tree_detail.gd).
+// beads running down the glass (scripts/world/car_tree_detail.gd). On a cold
+// still night they freeze over (scripts/climate/climate.gd).
 shader_type spatial;
 render_mode blend_mix, depth_prepass_alpha, cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 #include "res://scripts/world/shaders/detail.gdshaderinc"
+#include "res://scripts/life/rime.gdshaderinc"
+
+global uniform float climate_frost;
 
 uniform sampler2D glass_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rain_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
@@ -42,4 +46,8 @@ void fragment() {
 	METALLIC = 0.0;
 	SPECULAR = 0.42 + 0.08 * wetness;
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(bead.xyz * wet * 0.5, 0.0)).xyz);
+	float icy = rime_on_glass(p, n, climate_frost, 0.0);
+	ALBEDO = mix(ALBEDO, vec3(0.62, 0.68, 0.75), icy);
+	ALPHA = mix(ALPHA, 0.94, icy);
+	ROUGHNESS = mix(ROUGHNESS, 0.62, icy);
 }

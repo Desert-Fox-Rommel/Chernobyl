@@ -3,11 +3,14 @@
 // tuft stays where it is; how high the ground is comes from the weather's map,
 // and how much grows there from the lawns' own (bare earth, trodden paths,
 // pavement and roofs have none). It leans with the same wind as everything
-// else, gives way round the walker's feet and goes under in the snow.
+// else, gives way round the walker's feet and goes under in the snow. On a cold
+// still night its tips are white, but not where somebody has walked.
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx, world_vertex_coords;
 
 #include "res://scripts/climate/climate.gdshaderinc"
+#include "res://scripts/climate/frost.gdshaderinc"
+#include "res://scripts/climate/tracks.gdshaderinc"
 
 global uniform float climate_wet;
 global uniform float climate_snow;
@@ -21,6 +24,7 @@ uniform float tall = 1.0;
 
 varying vec3 tone;
 varying float up;
+varying float rime;
 
 void vertex() {
 	vec2 seat = MODEL_MATRIX[3].xz;
@@ -52,6 +56,12 @@ void vertex() {
 	float bend = climate_wind.z * (0.10 + 0.22 * gust) + climate_wind.w * max(climate_wind.z - 1.0, 0.0) * 0.35;
 	vec2 lean = climate_wind.xy * bend + vec2(sin(TIME * 3.1 + ph), cos(TIME * 2.7 + ph)) * 0.05 * climate_wind.z;
 	lean += climate_wet * vec2(cos(a), sin(a)) * 0.35;                       // beaten down by the rain
+	rime = 0.0;
+	if (climate_frost > 0.001 && here > 0.0) {
+		float print = smoothstep(0.08, 0.5, trodden(foot, side > 12.0 ? 3.0 : 2.0));
+		rime = climate_frost * unthawed(vec3(foot.x, top.r, foot.y)) * (1.0 - print) * mix(0.55, 1.0, d2);
+		lean = lean * (1.0 - 0.55 * rime) + vec2(cos(a), sin(a)) * print * 1.1;       // stiff, and trodden down
+	}
 	// it gives way round your feet
 	vec2 from = foot - eye.xz;
 	float near = 1.0 - smoothstep(0.15, 0.62, far);
@@ -75,6 +85,7 @@ void vertex() {
 void fragment() {
 	vec3 col = tone * mix(0.38, 1.12, up);
 	col *= mix(1.0, 0.66, climate_wet);
+	col = mix(col, RIME, rime * smoothstep(0.10, 0.95, up) * 0.62);
 	ALBEDO = mix(col, vec3(0.78, 0.82, 0.88), climate_snow * smoothstep(0.3, 1.0, up) * 0.75);
 	ROUGHNESS = mix(0.88, 0.42, climate_wet);
 	SPECULAR = 0.22;

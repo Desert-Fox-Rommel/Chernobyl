@@ -289,7 +289,7 @@ func _setup_audio() -> void:
 		for i in 4:
 			list.append(stream("step_%s_%d" % [kind, i]))
 		_steps[kind] = list
-	for kind in ["snow", "wet"]:
+	for kind in ["snow", "wet", "frost"]:
 		_steps[kind] = range(4).map(func(i: int) -> AudioStream: return load("res://assets/climate/step_%s_%d.ogg" % [kind, i]))
 	_step_player = AudioStreamPlayer3D.new()
 	_step_player.bus = "FeelSFX"

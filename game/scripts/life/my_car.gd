@@ -28,6 +28,7 @@ const DRY := 0.92                    # grip
 const WET := 0.62
 const SNOW := 0.24
 const EYE := Vector3(0.075, 0.085, 0.0)       # from the top of the neck to between the eyes: ahead, up
+const HEATER := 13.0                 # seconds until the windscreen is free of rime
 const CABIN := 1.9                   # metres round the eyes where no rain falls
 const HINTS := [["W  S", "gas, brake"], ["A  D", "steer"], ["Space", "handbrake"], ["H", "horn"], ["L", "lamps"], ["V", "view"], ["E", "get out"]]
 
@@ -61,6 +62,8 @@ var _rested := 100.0                 # seconds since the wipers' last stroke
 var _rested_before := 100.0
 var _water := 0.0
 var _white := 0.0
+var _ice := 0.0                      # rime on the windows, as the night has left it
+var _heat := 0.0                     # what the heater has cleared: 1 the windscreen, 2 all of them
 var _cab: AudioStreamPlayer
 var _drum: AudioStreamPlayer
 var _hiss: AudioStreamPlayer
@@ -88,6 +91,7 @@ func stand() -> void:
 		for s in mesh.mesh.get_surface_count():
 			if String(mesh.mesh.surface_get_material(s).resource_name) == "glass":
 				_panes.append([mesh, s])
+	_glaze(false)
 
 
 func _exit_tree() -> void:
@@ -314,6 +318,7 @@ func _furnish() -> void:
 	for w in _wipers:
 		_glass.set_shader_parameter("pivot_l" if w.name == &"wiper_l" else "pivot_r", w.position)
 	_glass.set_shader_parameter("sweep", deg_to_rad(SWEEP))
+	_glass.set_shader_parameter("sill", Vector2(0.94, 1.33))
 	_cab = _loop("inside")
 	_drum = _loop("roof_rain")
 	_hiss = _loop("radio")
@@ -390,10 +395,14 @@ func set_view(from_seat: bool) -> void:
 	_glaze(inside)
 
 
-## The glass that knows rain is only there for whoever looks through it.
+## The glass that knows rain is only there for whoever looks through it. From outside it is
+## frozen over like that of any other car, until the heater has been on for a while.
 func _glaze(on: bool) -> void:
+	var plain: Material = CarLooks.ice() if _heat < 0.6 else CarLooks.glass()
 	for pane: Array in _panes:
-		(pane[0] as MeshInstance3D).set_surface_override_material(pane[1], _glass if on else CarLooks.glass())
+		(pane[0] as MeshInstance3D).set_surface_override_material(pane[1], _glass if on else plain)
+	if on and Climate.current:
+		_ice = Climate.current.frost
 
 
 func _build_hints() -> void:
@@ -798,11 +807,17 @@ func _wet_glass(delta: float) -> void:
 	if not _stroke:
 		_rested += delta
 	var c := Climate.current
-	if c == null or not inside:
+	if c == null:
+		return
+	_heat = move_toward(_heat, 2.0 if running else 0.0, delta / (HEATER if running else 300.0))
+	if not inside:
 		return
 	var open := c.heights.shelter(global_position + Vector3.UP * 2.2) < 0.5
 	_water = move_toward(_water, clampf(c.rain * 1.15 + 0.15 * (1.0 if c.rain > 0.02 else 0.0), 0.0, 1.0) if open else 0.0, delta * (0.22 if open else 0.05))
 	_white = move_toward(_white, clampf(c.snowing * 0.9, 0.0, 0.85) if open else 0.0, delta * 0.03)
+	_ice = move_toward(_ice, c.frost if open else _ice, delta * 0.03)
+	_glass.set_shader_parameter("ice", _ice)
+	_glass.set_shader_parameter("heat", _heat)
 	_glass.set_shader_parameter("water", _water)
 	_glass.set_shader_parameter("white", _white)
 	_glass.set_shader_parameter("pace", absf(speed))

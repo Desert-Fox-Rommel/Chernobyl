@@ -114,6 +114,15 @@ static func glass() -> StandardMaterial3D:
 	return _shared["glass"]
 
 
+## The windows of a car that stands out all night: they freeze over (car_ice.gdshader).
+static func ice() -> ShaderMaterial:
+	if not _shared.has("ice"):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://scripts/life/car_ice.gdshader")
+		_shared["ice"] = m
+	return _shared["ice"]
+
+
 static func plate(number: int) -> StandardMaterial3D:
 	var key := "plate %d" % number
 	if not _shared.has(key):
