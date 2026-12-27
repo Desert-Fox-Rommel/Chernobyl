@@ -3,7 +3,8 @@ extends RefCounted
 ## `-- --world=town --climate-selftest`: the weather.
 ##
 ## Every kind has a look for every hour; the map knows the roofs; a storm wets
-## the streets and a dry spell dries them back to what they were; snow comes with
+## the streets and a dry spell dries them back to what they were; where puddles lie
+## by day there is real water in a rainy night; snow comes with
 ## frost and melts, and feet and tyres leave their marks in it; there is smoke where
 ## somebody has a fire, and breath in the cold; on a clear still night the grass turns
 ## white, and shows where somebody has walked; what hangs between the houses swings
@@ -29,6 +30,7 @@ static func run(climate: Climate) -> void:
 	_looks(climate)
 	_map(climate)
 	_storm(climate)
+	_puddles(climate)
 	_snow(climate)
 	_tracks(climate)
 	_frost(climate)
@@ -112,6 +114,29 @@ static func _storm(c: Climate) -> void:
 	if road:
 		var m := road[0] as BaseMaterial3D
 		say(is_equal_approx(m.roughness, road[1]) and m.albedo_color.is_equal_approx(road[2]), "the pavement is as it was")
+
+
+## The puddles are pictures by day (world/standing_water.gd). A picture of the sky in the lamplight is a hole in the road.
+static func _puddles(c: Climate) -> void:
+	var was := [c.kind, c.presets.time_hours]
+	var water := (c.get_tree().get_first_node_in_group("outdoor_world").get("_paving") as WetPaving).pools
+	# how much of the pictures is there: the least of any, and the most
+	var at := func(kind: String, hour: float) -> Vector2:
+		c.kind = kind
+		c.presets.time_hours = hour
+		c.settle()
+		c.presets._show_target()
+		c._wet_everything()
+		var there: Array = water._decals.map(func(d: Array) -> float: return d[0].modulate.a / d[1] if d[0].visible else 0.0)
+		there.append_array(water._cards.map(func(m: Array) -> float: return m[0].albedo_color.a / m[1]))
+		return Vector2(there.min(), there.max())
+	var dry: Array = RoadEdges.PUDDLES.filter(func(p: Vector3) -> bool: return water.depth_at(Vector3(p.x, 0.0, p.y)) < 0.8)
+	say(water.count > 100 and water._decals.size() > 40 and water._cards.size() > 0 and dry.is_empty(), "%d puddles of the town are on the map of its water %s" % [water.count, dry])
+	say(water.depth_at(Vector3(-16.0, 0.0, 14.2)) == 0.0 and water.depth_at(Vector3(1.8, 0.0, -3.0)) == 0.0, "none in the middle of the road or in the hall")
+	var pictures: Array = [at.call("rain", 3.0), at.call("rain", 12.0), at.call("clear", 3.0), at.call("clear", 12.0)]
+	say(pictures[0].y < 0.01 and pictures[2].y < 0.05, "at night their pictures are put away, in the rain and without (%.2f, %.2f)" % [pictures[0].y, pictures[2].y])
+	say(pictures[1].x > 0.99 and pictures[3].x > 0.99, "by day they lie there again, rain or sun (%.2f, %.2f)" % [pictures[1].x, pictures[3].x])
+	at.call(was[0], was[1])
 
 
 static func _snow(c: Climate) -> void:

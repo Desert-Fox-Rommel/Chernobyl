@@ -135,6 +135,8 @@ static func apply_town(town: Node3D) -> Dictionary:
 const TOWN_SWAPS := {
 	"sidewalk": ["sidewalk_slabs.png", 0.85],
 	"chainlink": ["chainlink_fence.png", 0.6],
+	"decal_leaves": ["loose_leaves.png", 0.72],          # projects/03-town/loose_things.py: the drawn ones were stars
+	"decal_litter": ["loose_papers.png", 0.85],
 }
 ## The player's house, inside and out: material -> [photo, roughness].
 const HOUSE_SWAPS := {

@@ -61,8 +61,14 @@ const WETTABLE := {
 	"roof_shingle": [0.50, 0.72, 0.55], "roof_slate": [0.42, 0.70, 0.6], "roof_tin": [0.55, 0.82, 0.6],
 	"wood_weathered": [0.72, 0.72, 0.45], "porch_deck": [0.62, 0.78, 0.5], "plywood": [0.75, 0.75, 0.45],
 	"brick": [0.72, 0.80, 0.45], "siding": [0.78, 0.88, 0.45], "leaves": [0.55, 0.72, 0.5], "decal_leaves": [0.55, 0.72, 0.5],
+	"decal_litter": [0.62, 0.70, 0.5],
 	"m_ground_dirt": [0.6, 0.7, 0.5], "lawn_dead": [0.75, 0.75, 0.45], "lawn_leafy": [0.7, 0.75, 0.45], "grass_card": [0.8, 0.8, 0.45],
 	"metal_painted": [0.8, 0.95, 0.5], "metal_rust": [0.7, 0.82, 0.5],
+	# what lies about out there (small_props.gd), and the papers the wind has let go of (wind_litter.gd)
+	"sp_paper_outside": [0.55, 0.60, 0.5], "sp_cardboard_outside": [0.70, 0.62, 0.45], "sp_cloth_outside": [0.75, 0.62, 0.45],
+	"sp_rawwood_outside": [0.72, 0.72, 0.45], "sp_wood_outside": [0.70, 0.80, 0.5], "sp_plastic_outside": [0.55, 0.88, 0.55],
+	"sp_leather_outside": [0.60, 0.75, 0.5], "sp_rubber_outside": [0.50, 0.85, 0.5], "sp_brick_outside": [0.72, 0.80, 0.45],
+	"sp_rust_outside": [0.70, 0.82, 0.5], "wind_paper": [0.55, 0.62, 0.5],
 }
 
 static var current: Climate

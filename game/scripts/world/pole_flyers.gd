@@ -41,7 +41,7 @@ func build(town: Node3D) -> Dictionary:
 		if nm.begins_with("pole_P") or nm.begins_with("millpole"):
 			_pole(n as MeshInstance3D)
 	if stats["poles"] > 0:
-		SmallProps.finish(k, _parent, "pole_flyers", false, FADE)
+		SmallProps.finish(k, _parent, "pole_flyers", false, FADE, true)
 	stats["ms"] = Time.get_ticks_msec() - t0
 	return stats
 

@@ -41,7 +41,7 @@ func build() -> Dictionary:
 		_heap(c)
 		stats["heaps"] += 1
 	if stats["heaps"] > 0:
-		SmallProps.finish(k, s, "fly_tipping", true, FADE)
+		SmallProps.finish(k, s, "fly_tipping", true, FADE, true)
 	stats["ms"] = Time.get_ticks_msec() - t0
 	return stats
 

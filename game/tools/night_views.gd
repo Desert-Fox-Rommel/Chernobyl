@@ -302,7 +302,8 @@ func _seen(g: VisualInstance3D, views: Array, reach: float) -> bool:
 		var away := eye.distance_to(eye.clamp(box.position, box.end))
 		if away > reach or away > 22.0 and box.size.length() < 0.35 or away > 30.0 and g is Decal:
 			continue
-		cam.fov = v[3]
+		# The pieces are kept from a small square window; the pictures are 16:9, and what stands at their sides belongs in.
+		cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(v[3]) * 0.5) * 16.0 / 9.0))
 		cam.look_at_from_position(v[1], v[2])
 		var inside := true
 		for side: Plane in cam.get_frustum():

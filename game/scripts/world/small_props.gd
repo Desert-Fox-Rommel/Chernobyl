@@ -18,13 +18,13 @@ static var _mats := {}
 
 
 ## Build `k` under `parent` and dress its sp_* surfaces. Returns the nodes.
-## `fade`: past this many metres the small things are not drawn.
-static func finish(k: MillKit, parent: Node3D, label: String, shadows := true, fade := 40.0) -> Array[MeshInstance3D]:
+## `fade`: past this many metres the small things are not drawn. `outside`: the rain wets them (climate.gd).
+static func finish(k: MillKit, parent: Node3D, label: String, shadows := true, fade := 40.0, outside := false) -> Array[MeshInstance3D]:
 	var out := k.build(parent, label, shadows)
 	for mi in out:
 		var key := String(mi.name).trim_prefix(label + "_")
 		if key.begins_with("sp_"):
-			mi.material_override = material(key)
+			mi.material_override = material(key, outside)
 			# small things: no shadows from the glass, none at all past a few metres
 			if key == "sp_glass":
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -77,7 +77,13 @@ static func put(tm: TriangleMesh, x: float, z: float, y: float, tol := 0.06, wan
 	return Vector3.INF
 
 
-static func material(key: String) -> Material:
+static func material(key: String, outside := false) -> Material:
+	if outside:
+		var there := key + "_outside"          # its own copy, or the papers on the desks would soak as well
+		if not _mats.has(there):
+			_mats[there] = material(key).duplicate()
+			(_mats[there] as Material).resource_name = there
+		return _mats[there]
 	if _mats.has(key):
 		return _mats[key]
 	var m := StandardMaterial3D.new()
@@ -504,13 +510,13 @@ static func litter(k: MillKit, p: Vector3, rng: RandomNumberGenerator, n := 6, s
 		var yaw := rng.randf() * TAU
 		match rng.randi() % 5:
 			0:
-				block(k, "sp_plastic", q, yaw, Vector3(0.12, 0.012, 0.17), Color.from_hsv(rng.randf(), 0.7, 0.7))
+				block(k, "sp_plastic", q, yaw, Vector3(0.12, 0.012, 0.17), Color.from_hsv(rng.randf(), 0.5, 0.5))      # bleached and trodden on
 			1:
-				block(k, "sp_paper", q, yaw, Vector3(0.06, 0.004, 0.03), Color.from_hsv(rng.randf(), 0.5, 0.8))
+				block(k, "sp_paper", q, yaw, Vector3(0.06, 0.004, 0.03), Color.from_hsv(rng.randf(), 0.36, 0.62))
 			2:
 				k.rod("sp_paper", q + Vector3(0, 0.004, 0), q + Vector3(0, 0.004, 0) + _b(yaw) * Vector3(0.03, 0, 0), 0.004, 4, Color(0.85, 0.82, 0.75))
 			3:
-				can(k, q, yaw, Color.from_hsv(rng.randf(), 0.6, 0.6), true)
+				can(k, q, yaw, Color.from_hsv(rng.randf(), 0.5, 0.5), true)
 			4:
 				papers(k, q, yaw, rng, 1, Vector2(0.12, 0.15))
 
