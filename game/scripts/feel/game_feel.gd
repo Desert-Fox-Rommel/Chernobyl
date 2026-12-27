@@ -225,6 +225,9 @@ func _input(event: InputEvent) -> void:
 		menu.dev.player_to_free_camera()
 		get_viewport().set_input_as_handled()
 		return
+	if MyCar.at_wheel and MyCar.at_wheel.key(event, BASE_SENSITIVITY * float(settings["sensitivity"]), bool(settings["invert_y"])):
+		get_viewport().set_input_as_handled()        # hands on a wheel: the keys are the car's
+		return
 	# mouse look with the player's sensitivity and invert-Y; the free camera keeps its own
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and player_has_control():
 		var pivot: Node3D = player.get("_pivot")
@@ -286,6 +289,8 @@ func _setup_audio() -> void:
 		for i in 4:
 			list.append(stream("step_%s_%d" % [kind, i]))
 		_steps[kind] = list
+	for kind in ["snow", "wet", "frost"]:
+		_steps[kind] = range(4).map(func(i: int) -> AudioStream: return load("res://assets/climate/step_%s_%d.ogg" % [kind, i]))
 	_step_player = AudioStreamPlayer3D.new()
 	_step_player.bus = "FeelSFX"
 	_step_player.unit_size = 3.0
@@ -347,6 +352,9 @@ func play_flat(sound: String, db := 0.0, pitch := 1.0) -> void:
 
 ## The kind of ground under the player, from the name of what it stands on.
 func ground_kind() -> String:
+	var weather := Climate.current.underfoot(player.global_position) if Climate.current else ""
+	if weather != "":
+		return weather
 	var q := PhysicsRayQueryParameters3D.create(player.global_position + Vector3(0, 0.3, 0), player.global_position + Vector3(0, -0.6, 0))
 	q.exclude = [player.get_rid()]
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
@@ -390,7 +398,7 @@ func _footsteps(delta: float) -> void:
 		var list: Array = _steps[kind]
 		_step_player.stream = list[randi() % list.size()]
 		_step_player.pitch_scale = randf_range(0.92, 1.08) * (1.06 if running else 1.0)
-		_step_player.volume_db = (-9.0 if running else -14.0) + (2.0 if kind == "grass" else 0.0)
+		_step_player.volume_db = (-9.0 if running else -14.0) + (2.0 if kind in ["grass", "snow"] else 0.0)
 		_step_player.global_position = player.global_position
 		_step_player.play()
 		steps_taken += 1
@@ -434,6 +442,9 @@ func _update_ambience(delta: float) -> void:
 	if presets:
 		day = (presets.call("preset") as LightingPreset).sky_sun_disc > 0.4
 	var outdoor := 0.0 if in_mill else (0.2 if in_house else 1.0)
+	if Climate.current:
+		# birds and crickets keep quiet in the wet and in a hard wind
+		outdoor *= 1.0 - 0.9 * clampf(Climate.current.rain * 2.0 + Climate.current.snow * 0.5 + (Climate.current.strength - 1.6) * 0.3, 0.0, 1.0)
 	var targets := {"ambience_night": (-14.0 if not day else -60.0), "ambience_day": (-16.0 if day else -60.0),
 		"house_tone": (-12.0 if in_house else -60.0)}
 	for name in targets:

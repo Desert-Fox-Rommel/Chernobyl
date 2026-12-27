@@ -56,7 +56,7 @@ the front door opens, lit by the streetlight on pole P5.
 | --- | --- | --- |
 | L1 | 14 Ashgrove Street | **The player's house.** Original furnished house with an open entrance. Picket fence, path to the porch, mailbox, two trash cans at the curb. |
 | L2 | 12 Ashgrove Street | Abandoned since the mill closed. Front-gable, faded blue. Ground floor boarded, one upstairs window smashed. Dead lawn. |
-| L3 | 16 Ashgrove Street | Side-gable with a full-width porch, sage green. **One upstairs window glows dimly** behind a blind. |
+| L3 | 16 Ashgrove Street | Side-gable with a full-width porch, sage green. **One upstairs window glows** all night. |
 | L4 | 15 Ashgrove Street | A one-storey cottage on the corner of Mill Road, putty, a hooded stoop. One window broken, a lamp burns in the front room (`tk/villa.py`, `build_cottage`). |
 | L5 | 17 Ashgrove Street | **Chernobyl Community Hospital**, closed: two storeys of buff brick and ribbon windows, chained glass doors under a canopy, the emergency bay with its red EMERGENCY panel at the east end. One ward lamp still burns upstairs (`tk/hospital.py`). Its site extends east to the perimeter fence. An abandoned sedan with flat tyres sits at the curb in front. |
 | L6 | 3 Mill Road | Faces Mill Road. Oxblood paint, side-gable, boarded throughout. |
@@ -125,7 +125,8 @@ metre away, in daylight as well as fog:
 - Every window has see-through, dirty glass and something behind it:
   curtains with folds, a venetian blind half down with a few slats askew, a
   sheet pinned up, or a bare dark room.
-- The upstairs light at 16 is part of the facade. On approach, ground-floor
+- Who is at home in the five houses that are lived in shows in their windows
+  ([At home](TOWNSFOLK.md#at-home)). On approach, ground-floor
   windows give onto the same rooms the player can enter. The curtains and
   boards stay in place. [Room layouts](bigger-world/floors.svg) mark the
   original openings.
@@ -163,6 +164,25 @@ roof rack on the wagon and a ticket and tow notice on the sedan.
 | 3 Mill Road | An empty dog house, a chain, a bowl, and a BEWARE OF DOG sign on the fence. |
 | 4 Mill Road | The vacant lot: a station wagon on blocks, tyres, pallets, a mattress. |
 | 10 Ashgrove | The boarding-up was never finished: spare plywood leaning on the front wall, a sawhorse still out, a ladder in the grass, a paint can on its side. |
+
+## What the neighbours know
+
+It is Friday 13 November 1998, three years after the last shift. The people in
+the streets ([TOWNSFOLK.md](TOWNSFOLK.md)) each have a piece of it, and some
+want to hear what the player finds:
+
+- **Toby**, the grey tabby with white paws on the posters, lives round the market
+  square on the baker's rolls. Stroke him, then tell Carol Dunn on the corner of
+  Mill Road. From then on she sits on a bench there by day, and he comes.
+- **Biscuit**, the stray that sniffs along Ashgrove, was Hank Lowery's; the chain
+  and the bowl are still at 3 Mill Road.
+- **The foreman's log** lies in the mill office. Erin Vale wants to know what it
+  says about her sister Elian, the woman on the county's two notices. Lloyd
+  Kessler, who waits for the bus, is in it too, and so is his knock.
+- **The horn** sounds at ten past ten, the hour at which the mill's time clock
+  stopped. Several people have an opinion about it.
+- **The pumpkins** at number 16 are Emma Lang's. Her mother notices when one is
+  shot.
 
 ## Where the player walks
 

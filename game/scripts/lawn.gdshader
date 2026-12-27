@@ -16,6 +16,7 @@ uniform float grass_size = 2.5;
 uniform float leaf_amount : hint_range(0.0, 1.0) = 0.35;
 uniform float tint_gain = 0.8;
 uniform float wetness = 0.6;
+global uniform float climate_wet;       // rain, on top of the damp of the season (scripts/climate/climate.gd)
 uniform bool detailed = true;
 uniform bool painted = true;
 
@@ -68,7 +69,7 @@ void fragment() {
 	response = mix(response, texture(dirt_arm, d).rg, bare);
 	response = mix(response, dry.rg, leaves);
 
-	float damp = wetness * (0.24 + 0.37 * fine + 0.35 * bare);
+	float damp = wetness * (0.24 + 0.37 * fine + 0.35 * bare) + climate_wet * (0.16 + 0.16 * bare);
 	ALBEDO = colour * (1.04 - 0.32 * damp);
 	AO = response.r;
 	AO_LIGHT_AFFECT = 0.36;

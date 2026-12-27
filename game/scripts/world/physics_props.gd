@@ -22,6 +22,8 @@ const LIGHT := 1.5
 ## Rolling resistance, which Godot's physics leaves out: without it a can or a
 ## cone knocked over on the road rolled on for ever. kind: angular damp.
 const ROLL_DAMP := {"can": 2.2, "bottle": 2.2, "cone": 2.6, "bucket": 1.8, "drum": 1.4, "tyre": 0.9}
+## Half the ground each of them takes up; one steps over the rest.
+const WAY := {"cone": 0.15, "crate": 0.24, "box": 0.2, "tyre": 0.3, "bucket": 0.13, "drum": 0.28}
 ## name: [mass kg, friction, bounce, sound]
 const KINDS := {
 	"cone": [2.5, 0.7, 0.15, "impact_wood"], "bucket": [1.2, 0.5, 0.25, "impact_metal"],
@@ -109,6 +111,14 @@ func _drop(kind: String, from: Vector3, district := false) -> void:
 	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 8.0)
 	q.collision_mask = 1 | LAYER
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	for again in 8:                                          # beside a parked car, not on its roof
+		if hit.is_empty() or not hit["collider"] is StreetCar:
+			break
+		var car := hit["collider"] as StreetCar
+		var side := car.global_basis.x * signf((from - car.global_position).dot(car.global_basis.x) + 0.001)
+		q.from += side * (car.half + 0.45 - absf((q.from - car.global_position).dot(side)))
+		q.to = q.from + Vector3.DOWN * 8.0
+		hit = get_world_3d().direct_space_state.intersect_ray(q)
 	if hit.is_empty():
 		return
 	var k: Array = KINDS[kind]
@@ -127,6 +137,8 @@ func _drop(kind: String, from: Vector3, district := false) -> void:
 	body.max_contacts_reported = 1
 	body.linear_damp = 0.25
 	body.angular_damp = ROLL_DAMP.get(kind, 0.6)
+	if kind == "cone":
+		body.set_meta("shin", 0.1)                          # wide at the foot, but it is the shin that knocks it over (player.gd)
 	if body.mass < LIGHT:
 		body.set_meta("light", true)
 		var main := get_tree().current_scene
@@ -151,6 +163,9 @@ func _drop(kind: String, from: Vector3, district := false) -> void:
 		body.body_entered.connect(_on_hit.bind(body, k[3]))
 	body.set_meta("from", hit["position"])
 	props.append(body)
+	var room: float = WAY.get(kind, 0.0)
+	if room > 0.0 and WalkMap.walk_map():                   # the neighbours walk round it
+		WalkMap.walk_map().block(Transform3D(Basis.IDENTITY, hit["position"]), Vector2(room, room))
 
 
 var _last_sound := {}
@@ -175,8 +190,13 @@ func _shape(kind: String) -> Shape3D:
 		return _shapes[kind]
 	var s: Shape3D
 	match kind:
-		"cone":
-			var c := CylinderShape3D.new(); c.radius = 0.16; c.height = 0.7; s = c
+		"cone":                                            # its square foot: over it goes, but it does not roll off
+			var c := ConvexPolygonShape3D.new()
+			var pts := PackedVector3Array()
+			for at: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				pts.append_array([Vector3(at.x * 0.2, -0.35, at.y * 0.2), Vector3(at.x * 0.2, -0.32, at.y * 0.2), Vector3(at.x * 0.025, 0.35, at.y * 0.025)])
+			c.points = pts
+			s = c
 		"bucket":
 			var c := CylinderShape3D.new(); c.radius = 0.15; c.height = 0.3; s = c
 		"crate":

@@ -97,6 +97,16 @@ func _exit_tree() -> void:
 	MillHallDetail._kits.clear()
 	MillBay._paint = null
 	PhotoTextures._weed_mesh = null
+	NatureKit.forget()
+	Undergrowth.forget()
+	TownTrees.standing.clear()
+	Animal.forget()
+	WalkMap.forget()
+	PersonBody.forget()
+	Things.forget()
+	Talk.forget()
+	CarLooks.forget()
+	SnowTracks.forget()
 	if _catcher == null:
 		return
 	var errs := _catcher.taken()
@@ -140,7 +150,11 @@ func _ready() -> void:
 	_spawn_player()
 	await LoadingScreen.step("The player")
 	_load_quality()
+	HouseShade.attach(house, func(part: Node) -> bool: return part.name == "clothesline_sheet" \
+			or _doors.any(func(door: Node) -> bool: return door == part or door.is_ancestor_of(part)))
 	LightingPresets.attach(self)    # time-of-day presets and brightness (F2, F4)
+	Climate.attach(self)            # rain, storms, snow, wind (F5, scripts/climate/)
+	await LoadingScreen.step("The weather")
 	var daylight := HouseDaylight.attach(self)
 	if get_tree().has_group("town_entries"):
 		homes = TownHomes.attach(self, daylight)
@@ -238,6 +252,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var door := _nearest_door()
 		if door:
 			toggle_door(door)
+		else:
+			Usable.use(player)          # an animal to pat, a neighbour, a car (scripts/life/usable.gd)
 	elif event.is_action_pressed("toggle_fps"):
 		_fps.visible = not _fps.visible
 	elif event.is_action_pressed("toggle_quality"):
@@ -680,7 +696,7 @@ func _update_prompt() -> void:
 	if door:
 		_prompt.text = "%s  %s door" % [interact_key, "close" if _door_open[door] else "open"]
 	else:
-		_prompt.text = ""
+		_prompt.text = Usable.hint(player, interact_key)
 
 
 # --- Screenshots and self-test -------------------------------------------------

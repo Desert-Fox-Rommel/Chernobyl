@@ -8,7 +8,8 @@ extends StabilityTest
 ## wall, not flung higher than a jump goes, not dropped through a floor. A
 ## jump into a ledge in reach climbs it: it must end standing on top, clear
 ## of everything, like any other landing.
-## Prints TEST lines and quits.
+## Prints TEST lines and quits. All of it takes half an hour; `--part=2/4` takes
+## every fourth spot, beginning with the second, so four runs can share it.
 
 var _trace := false
 ## A jump's own height: JUMP_SPEED up against gravity (about 0.59 m).
@@ -59,6 +60,7 @@ func _jump_run() -> void:
 
 func _jump_sweep(label: String, rects: Array, from_y: float, top: float, step: float, bottom := -INF) -> void:
 	var jumps := 0
+	var spots := 0
 	var bad: Array[String] = []
 	for r: Rect2 in rects:
 		var x := r.position.x + step * 0.5
@@ -72,6 +74,9 @@ func _jump_sweep(label: String, rects: Array, from_y: float, top: float, step: f
 					continue
 				at.y = (hit["position"] as Vector3).y + 0.05
 				if _inside(at):
+					continue
+				spots += 1
+				if not in_part(spots - 1):
 					continue
 				for dir in 4:
 					_put(at)

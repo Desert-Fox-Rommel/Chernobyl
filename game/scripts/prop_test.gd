@@ -6,6 +6,8 @@ extends Node
 ## not shoved through a wall to the far side, and at rest again five
 ## seconds later. The player must not be lifted onto it
 ## or stopped dead by it. Prints TEST lines and quits.
+## `--part=2/4` takes every fourth of them, beginning with the second: four runs
+## at once are done in a quarter of the time.
 
 var props_node: PhysicsProps
 var player: CharacterBody3D
@@ -76,7 +78,14 @@ func _floor_y(x: float, z: float, near_y: float) -> float:
 func _run() -> void:
 	await _frames(240)                  # all dropped and settled
 	player = get_tree().current_scene.get("player") as CharacterBody3D
-	var bodies: Array[RigidBody3D] = props_node.props.duplicate()
+	var bodies: Array[RigidBody3D] = []
+	var part := PackedInt32Array([1, 1])
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--part="):
+			part = PackedInt32Array(Array(arg.trim_prefix("--part=").split("/")).map(func(n: String) -> int: return n.to_int()))
+	for i in props_node.props.size():
+		if i % part[1] == part[0] - 1:
+			bodies.append(props_node.props[i])
 	var tried := 0
 	# One kick can send several tins into the same stall. Measure from
 	# their settled positions before any of the runs, including those hits.
@@ -171,7 +180,7 @@ func _run() -> void:
 		print("TEST   ", line)
 	var good := bad.is_empty() and tried > bodies.size() / 2
 	var total := starts.size()
-	var enough := total == 20 and moved == total
+	var enough := (total == 20 or part[1] > 1) and moved == total
 	print("TEST West End and siding props: %d of %d moved: %s" % [
 		moved, total, "PASS" if enough else "FAIL"
 	])

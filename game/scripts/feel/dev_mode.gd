@@ -17,6 +17,11 @@ const PLACES_TOWN := [
 	["County road", Vector3(4.0, -1.8, 90.0), PI],
 	["Mill yard", Vector3(3.0, -3.1, 128.0), PI],
 	["Inside the mill", Vector3(4.5, -2.4, 160.0), PI],
+	["Police car", Vector3(17.6, -0.5, 13.8), deg_to_rad(-72.0)],
+	["School bus", Vector3(-55.45, -0.35, 18.3), 0.0],
+	["Market", Vector3(-68.0, -0.35, -1.0), deg_to_rad(-70.0)],
+	["Garages", Vector3(-60.5, -0.5, 43.0), deg_to_rad(120.0)],
+	["Station", Vector3(15.0, -0.4, 50.0), deg_to_rad(125.0)],
 ]
 const VIEWS := [["Normal", Viewport.DEBUG_DRAW_DISABLED], ["Unshaded", Viewport.DEBUG_DRAW_UNSHADED],
 	["Lighting", Viewport.DEBUG_DRAW_LIGHTING], ["Overdraw", Viewport.DEBUG_DRAW_OVERDRAW]]
@@ -29,6 +34,7 @@ var _time_label: Label
 var _weather_buttons: Array[Button] = []
 var _quality_buttons: Array[Button] = []
 var _freeze: CheckBox
+var _weather_changes: CheckBox
 var _syncing := false
 
 
@@ -74,6 +80,20 @@ func setup(feel_menu: FeelMenu) -> void:
 		b.set_meta("weather", w)
 		_weather_buttons.append(b)
 		row.add_child(b)
+	if Climate.current:
+		row = _row(grid, "")
+		for w: String in ClimateLooks.KINDS:
+			var b := _small(ClimateLooks.KINDS[w]["label"], func() -> void: set_weather(w))
+			b.toggle_mode = true
+			b.set_meta("weather", w)
+			_weather_buttons.append(b)
+			row.add_child(b)
+		_weather_changes = CheckBox.new()
+		_weather_changes.text = "Changes by itself"
+		_weather_changes.toggled.connect(func(on: bool) -> void:
+			if not _syncing and Climate.current:
+				Climate.current.set_auto(on))
+		row.add_child(_weather_changes)
 	row = _row(grid, "Clock")
 	_freeze = CheckBox.new()
 	_freeze.text = "Freeze time"
@@ -135,6 +155,16 @@ func setup(feel_menu: FeelMenu) -> void:
 		flow.add_child(_small(p[0], func() -> void:
 			menu.resume()
 			teleport(p[1], p[2])))
+	var traffic := get_tree().current_scene.find_child("StreetTraffic", true, false) as StreetTraffic
+	if traffic and traffic.mine:
+		row = _row(grid, "Cars")
+		row.add_child(_small("To your own car", func() -> void:
+			menu.resume()
+			teleport(traffic.mine.global_transform * Vector3(traffic.mine.half + 0.6, 0.1, 1.0), traffic.mine.rotation.y + PI / 2.0)))
+		row.add_child(_small("The last bus comes", func() -> void:
+			menu.resume()
+			teleport(Vector3(8.0, -0.35, 24.0), PI + 0.25)
+			traffic.line_four.call_now()))
 	var back := Button.new()
 	back.text = "Back"
 	back.set_meta("menu", true)
@@ -165,10 +195,14 @@ func set_weather(w: String) -> void:
 	var p := _presets()
 	if p == null:
 		return
-	p.set("weather", w)
-	p.call("_show_target")
-	p.call("_sync_ui")
-	p.call("_save_settings")
+	if Climate.current:
+		Climate.current.choose(w)
+		p.call("_show_target")              # at once, even while paused
+	else:
+		p.set("weather", w)
+		p.call("_show_target")
+		p.call("_sync_ui")
+		p.call("_save_settings")
 	sync()
 
 
@@ -200,6 +234,8 @@ func teleport(at: Vector3, yaw: float) -> void:
 	if p and p.get("free_camera"):
 		p.call("toggle_free_camera")
 	var player := feel.player
+	if MyCar.at_wheel:
+		MyCar.at_wheel.get_out(at)
 	player.global_position = at
 	player.velocity = Vector3.ZERO
 	player.face(yaw)
@@ -217,6 +253,8 @@ func sync() -> void:
 		for b in _weather_buttons:
 			b.set_pressed_no_signal(b.get_meta("weather", "") == p.get("weather"))
 		_freeze.set_pressed_no_signal(p.get("frozen"))
+	if _weather_changes and Climate.current:
+		_weather_changes.set_pressed_no_signal(Climate.current.auto)
 	for b in _quality_buttons:
 		b.set_pressed_no_signal(b.text.to_lower() == feel.main.get("quality"))
 	_syncing = false

@@ -115,6 +115,8 @@ func fired() -> void:
 	q.exclude = [player.get_rid()]
 	q.collision_mask &= ~Townsperson.LAYER       # nobody is shot here: the neighbours only take cover
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
+	if WindThings.current:
+		WindThings.current.shot(from, dir, RANGE if hit.is_empty() else from.distance_to(hit["position"]) + 0.3)
 	if hit.is_empty():
 		last_hit = "nothing"
 		return
@@ -124,6 +126,8 @@ func fired() -> void:
 		# a rifle round hands a light thing a real kick: about 4 N s
 		var rb := node as RigidBody3D
 		rb.apply_impulse(dir * 4.0, (hit["position"] as Vector3) - rb.global_position)
+		if rb.has_method("shot"):
+			rb.call("shot", hit["position"], dir)        # a pumpkin (world/pumpkin.gd)
 	var kind := _material_kind(node)
 	_impact(hit["position"], hit["normal"], kind)
 
@@ -148,7 +152,7 @@ func _impact(at: Vector3, normal: Vector3, kind: String) -> void:
 	var x := y.cross(Vector3.UP if absf(y.y) < 0.9 else Vector3.RIGHT).normalized()
 	var z := x.cross(y).normalized()
 	d.transform = Transform3D(Basis(x, y, z).rotated(y, _rng.randf() * TAU), at)
-	d.cull_mask = 1
+	d.cull_mask = 1 | HouseLights.WIND_LAYER
 	add_child(d)
 	_holes.append(d)
 	if _holes.size() > MAX_HOLES:

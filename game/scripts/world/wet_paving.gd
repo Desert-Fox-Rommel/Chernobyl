@@ -40,7 +40,9 @@ func surface(key: String) -> ShaderMaterial:
 static func moisture(preset: LightingPreset) -> float:
 	# The afternoon sun dries the porous surface first. Use the same
 	# continuous values as the clouds so changing weather never pops.
-	return clampf(0.64 + 0.36 * preset.sky_clouds - 0.26 * preset.sky_sun_disc, 0.0, 1.0)
+	var damp := clampf(0.64 + 0.36 * preset.sky_clouds - 0.26 * preset.sky_sun_disc, 0.0, 1.0)
+	# After a shower the water is still there when the sun comes back.
+	return lerpf(damp, 1.0, Climate.current.wet) if Climate.current else damp
 
 
 func weather(wetness: float, detailed: bool) -> void:

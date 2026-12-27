@@ -99,6 +99,8 @@ func build() -> void:
 	await LoadingScreen.step("Litter in the streets")
 	stats["surround"] = WorldSurround.attach(self)   # land, hills and a dead wood round the map (world_surround.gd)
 	await LoadingScreen.step("The dead wood around the town")
+	if town.get_parent() and "_leafy" in town.get_parent():
+		town.get_parent()._leafy.carpets(self)       # the leaves the garden maples and oaks have dropped (scripts/nature/town_trees.gd)
 	stats["overgrown"] = OvergrownYards.attach(self)   # weeds along walls and fences, wild shrubs (overgrown_yards.gd)
 	stats["roofs"] = RoofDetail.attach(self)        # TV aerials, dishes and vents on the roofs (roof_detail.gd)
 	stats["crows"] = Crows.attach(self)              # crows on the wires and circling over the wood (crows.gd)
@@ -116,6 +118,7 @@ func build() -> void:
 	if "--dump-materials" in OS.get_cmdline_user_args():
 		UserPhotos.dump(world)
 	PhysicsProps.attach(self)
+	Autumn.attach(self)                 # pumpkins, lit lanterns, corn, hay, straw men (autumn.gd)
 	await LoadingScreen.step("Loose things")
 	print("world pass in %d ms: %s" % [Time.get_ticks_msec() - t0, stats])
 
