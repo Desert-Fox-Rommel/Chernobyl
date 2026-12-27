@@ -14,7 +14,10 @@ extends SceneTree
 ##
 ##   godot --path game --rendering-method gl_compatibility --script res://tools/night_views.gd --
 ##       --world=town --no-title --quality=high --keep=<folder> --near=45 --only=home_gate,junction
-##   godot --path game --script res://tools/night_views.gd -- --from=<folder>/rain_3.scn --out=<folder>
+##   godot --path game --fixed-fps 60 --script res://tools/night_views.gd -- --from=<folder>/rain_3.scn --out=<folder>
+##
+## (--fixed-fps: a frame takes seconds there. Without it every drop is somewhere else in each, and the smoothing
+## of the edges over time takes them for noise and leaves no rain in the picture.)
 ##
 ## --view=name:px,py,pz:tx,ty,tz:fov   another place
 ## --frames=24                         drawn before the picture is taken
@@ -206,6 +209,9 @@ func _air() -> Dictionary:
 ## mesh and material a copy. (A mesh from an imported file would bring that whole
 ## file along, and its shaders.)
 func _keep_piece(file: String, reach: float, views: Array) -> void:
+	_meshes.clear()                  # the last weather's roads and drops are no use in this one
+	_materials.clear()
+	_kinds.clear()
 	var piece := Node3D.new()
 	piece.name = "Piece"
 	var count := {}

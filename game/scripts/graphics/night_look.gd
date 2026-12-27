@@ -23,9 +23,9 @@ const FILE := "res://presets/night_look.tres"
 ## The width of the moon in the sky, in degrees, as the shadows show it: under
 ## a clear sky (hard edges) and behind a lid of cloud (soft ones).
 @export var moon_width := Vector2(1.1, 7.0)
-## How sharply wet and smooth things catch it: under a clear sky, and behind cloud. (Behind a closed lid there is
-## no moon to be seen in a pane; the bright cloud all round is, and that comes with the sky.)
-@export var moon_glint := Vector2(0.75, 0.0)
+## How sharply wet and smooth things catch it under a clear sky. (Behind cloud there is no moon to be seen in a pane;
+## the bright cloud all round is, and that comes with the sky.)
+@export_range(0.0, 2.0, 0.01) var moon_glint := 0.75
 ## How far off it still throws shadows (metres): High and Ultra, and the two lower qualities.
 @export var moon_shadows := Vector2(58.0, 32.0)
 ## The same under a closed lid of cloud, where they are soft and faint: a share of it. (They are what costs most out there.)
@@ -42,6 +42,8 @@ const FILE := "res://presets/night_look.tres"
 	"foggy": 0.92, "drizzle": 1.0, "rain": 0.92, "storm": 0.74, "snow": 1.35}
 ## How patchy they are: thin places that wander, brighter and darker by so much.
 @export_range(0.0, 1.0, 0.01) var cloud_patches := 0.55
+## How far thick mist hides their shapes, 0 to 1.
+@export_range(0.0, 1.0, 0.01) var cloud_veil := 0.65
 ## Low over the roofs.
 @export var horizon := Color(0.196, 0.212, 0.236)
 ## The clear sky between the clouds.
@@ -51,6 +53,12 @@ const FILE := "res://presets/night_look.tres"
 ## How much of the sky's light arrives on roofs, ground and walls (1: exactly
 ## as much as one sees up there).
 @export_range(0.0, 6.0, 0.01) var sky_fill := 3.6
+## So many times as much under a clear sky: that is darker, but moonlit air and ground light up the shade.
+@export_range(0.5, 4.0, 0.01) var sky_fill_clear := 2.0
+## Dusk and dawn stay as they were made, but no darker than the night beside them: so many times its light in the
+## shade they have at least, and so many times its sky.
+@export_range(0.0, 3.0, 0.01) var evening_shade := 1.35
+@export_range(0.0, 4.0, 0.01) var evening_sky := 1.6
 ## What the wet ground sends back up, under eaves and branches.
 @export_range(0.0, 2.0, 0.01) var ground_bounce := 0.60
 ## How much of the sky comes through a leaf: what one sees of a crown from below.
@@ -72,9 +80,10 @@ const FILE := "res://presets/night_look.tres"
 @export_range(4.0, 40.0, 0.1) var lamp_reach := 22.0
 ## How fast the light falls off: 1 slowly, 2 fast.
 @export_range(0.1, 4.0, 0.01) var lamp_falloff := 1.25
-## The lamp shines down in a cone: degrees from its middle to its edge, and how soft that edge is.
-@export_range(30.0, 85.0, 0.5) var lamp_cone := 82.0
-@export_range(0.1, 4.0, 0.01) var lamp_edge := 2.6
+## The lamp shines down in a cone: degrees from its middle to its edge, and how soft that edge is. (The last few degrees cost a
+## lot: 82 throw twice the shadows of 78, from things the light does not reach.)
+@export_range(30.0, 85.0, 0.5) var lamp_cone := 78.0
+@export_range(0.1, 4.0, 0.01) var lamp_edge := 3.5
 ## The short lamps along the footpaths, as a share of the others.
 @export_range(0.0, 1.0, 0.01) var foot_lamp := 0.45
 ## How sharply wet things catch them.
@@ -129,8 +138,10 @@ const FILE := "res://presets/night_look.tres"
 ## The same on the other qualities, where it is drawn as a glow in the air.
 @export_range(0.0, 4.0, 0.01) var lamp_glow := 1.0
 ## The rain where a lamp shines through it, and where nothing does.
-@export_range(0.0, 6.0, 0.01) var rain_in_light := 1.6
-@export_range(0.0, 2.0, 0.01) var rain_in_dark := 0.55
+@export_range(0.0, 6.0, 0.01) var rain_in_light := 3.2
+@export_range(0.0, 2.0, 0.01) var rain_in_dark := 0.42
+## Smoke over the chimneys, and breath: how much of the light on a white wall they show.
+@export_range(0.0, 2.0, 0.01) var smoke_light := 0.42
 
 ## Where things stand on the ground, under eaves, between boards and in hedges.
 @export_group("Shade in corners")
@@ -201,21 +212,34 @@ static func _from_command_line(look: NightLook) -> void:
 
 ## The times of LightingPresets that are night. Dawn (06:00) and sunset (17:00) stay as they were made.
 const NIGHTS := ["0300", "2000"]
+const SKY_COLOURS := ["sky_top_color", "sky_horizon_color", "sky_cloud_lit", "sky_cloud_shade", "outdoor_distance_fog_color"]
+
+
+## The looks on either side of the night, and the night each of them borders on.
+const BESIDE := {"0600": "0300", "1700": "2000"}
 
 
 ## Write this into the night looks of every weather. The town only: the house
 ## world keeps the light it was built for, so these are copies of its looks.
 func dress(looks: Dictionary) -> void:
+	for key: String in looks:
+		var p: LightingPreset = looks[key]
+		if p.resource_path != "":
+			looks[key] = p.duplicate()
 	for id: String in NIGHTS:
 		for kind: String in moon_through:
-			var key := "%s_%s" % [id, kind]
-			var p: LightingPreset = looks.get(key)
-			if p == null:
-				continue
-			if p.resource_path != "":
-				p = p.duplicate()
-				looks[key] = p
-			_dress(p, kind, id == "2000")
+			var p: LightingPreset = looks.get("%s_%s" % [id, kind])
+			if p:
+				_dress(p, kind, id == "2000")
+	for p: LightingPreset in looks.values():
+		if p.night == 0.0:
+			p.shade_light = _flat(p)
+	for id: String in BESIDE:
+		for kind: String in moon_through:
+			var p: LightingPreset = looks.get("%s_%s" % [id, kind])
+			var dark: LightingPreset = looks.get("%s_%s" % [BESIDE[id], kind])
+			if p and dark:
+				_lead_over(p, dark)
 
 
 func _dress(p: LightingPreset, kind: String, evening: bool) -> void:
@@ -247,6 +271,42 @@ func _dress(p: LightingPreset, kind: String, evening: bool) -> void:
 	p.glow_bloom = 0.0
 	p.saturation = saturation
 	p.contrast = contrast
+	p.shade_light = sky_fill * lerpf(sky_fill_clear, 1.0, smoothstep(0.0, 0.5, lid)) / FROM_SKY * _brightness(p)
+
+
+## The sky of an evening or an early morning, and what it gives the shade, are never darker than in the night beside
+## it. (The looks were made for a night that was black.) What they were made with is kept, for the next time.
+func _lead_over(p: LightingPreset, dark: LightingPreset) -> void:
+	if not p.has_meta("made"):
+		p.set_meta("made", SKY_COLOURS.map(func(what: String) -> Color: return p.get(what)))
+	var made: Array = p.get_meta("made")
+	for i in SKY_COLOURS.size():
+		p.set(SKY_COLOURS[i], made[i])
+	var up := maxf(1.0, evening_sky * _brightness(dark) / _brightness(p))
+	for i in SKY_COLOURS.size():
+		p.set(SKY_COLOURS[i], lighter(made[i], up))
+	p.shade_light = maxf(_flat(p), evening_shade * dark.shade_light / p.outdoor_exposure_high)
+
+
+## A look as it was made, before all this.
+static func as_made(p: LightingPreset) -> LightingPreset:
+	if not p.has_meta("made"):
+		return p
+	var m: LightingPreset = p.duplicate()
+	for i in SKY_COLOURS.size():
+		m.set(SKY_COLOURS[i], p.get_meta("made")[i])
+	return m
+
+
+## So many times the flat light it was made with a look has in the shade: more than 1 for an evening that was too
+## dark. (On the two lower qualities such looks are exposed longer, so they take less.)
+static func lift(p: LightingPreset) -> float:
+	return maxf(1.0, p.shade_light / maxf(_flat(p), 0.001) * minf(1.0, p.outdoor_exposure_high / p.outdoor_exposure_low))
+
+
+## What the look has for the shade by itself: one colour, from everywhere. Linear.
+static func _flat(p: LightingPreset) -> float:
+	return p.ambient_color.srgb_to_linear().get_luminance() * p.outdoor_ambient_energy
 
 
 ## 0 under an open sky, 1 under a closed lid of cloud.
@@ -254,34 +314,54 @@ static func overcast(kind: String) -> float:
 	return {"clear": 0.0, "hazy": 0.45, "normal": 0.55, "windy": 0.75}.get(kind, 1.0)
 
 
+## The same of a look that may be half way from one weather to the next: its moon is as wide as the cloud is thick.
+func lid(p: LightingPreset) -> float:
+	var span := moon_width.y - moon_width.x
+	return clampf((p.key_angular_distance - moon_width.x) / span, 0.0, 1.0) if span > 0.05 else smoothstep(0.55, 0.95, p.sky_clouds)
+
+
+## How far the mist hides the clouds: hardly in rain, nearly all of them in a thick fog.
+func veil(p: LightingPreset) -> float:
+	return cloud_veil * p.night * smoothstep(0.012, 0.034, p.outdoor_distance_fog_density)
+
+
 # --- Light from the sky -------------------------------------------------------------
 #
-# By day the shade in the streets has one flat colour, made for each look. At night it
-# comes from the sky as it is drawn: the engine takes it from the small picture of the
-# sky that also serves the reflections (AT_CUBEMAP_PASS in sky.gdshader), and the bounced
-# light of High and Ultra (SDFGI) reads the same one. How strong it is there is set in
-# that picture, for nothing else can: Godot scales it with the visible sky only. At dusk
-# it goes down to nothing first and up again as sky light, so nothing jumps.
+# Light in the shade comes from the sky as it is drawn: the engine takes it from the small
+# picture of the sky that also serves the reflections (AT_CUBEMAP_PASS in sky.gdshader).
+# How strong it is there is set in that picture, for nothing else can: Godot scales it
+# with the visible sky only.
+#
+# High and Ultra have bounced light (SDFGI), and that takes the place of every other light
+# in the shade: it reads the sky at all hours, or a street under a bright grey sky lies in
+# the dark. The two lower qualities have one flat colour by day, made for each look, and go
+# over to the sky in the dusk.
 
 const FROM_SKY := 0.9
-const TURN := 0.35
 
 
-## How much of the shade is the sky's: 0 by day, FROM_SKY at night.
+## How much of the shade is the sky's where nothing is bounced: 0 by day, FROM_SKY at night.
 static func sky_share(p: LightingPreset) -> float:
-	return FROM_SKY * smoothstep(TURN, 1.0, p.night)
+	return FROM_SKY * turned(p)
 
 
-## Does the bounced light count the sky?
-static func sky_counts(p: LightingPreset) -> bool:
-	return p.night > TURN
+## The same as 0 to 1: how far the shade has gone over from its one flat colour to the sky.
+static func turned(p: LightingPreset) -> float:
+	return smoothstep(0.15, 0.45, p.night)
 
 
-## How bright the sky is in the small picture: 1 as one sees it.
-func sky_gain(p: LightingPreset) -> float:
-	if p.night <= TURN:
-		return 1.0 - p.night / TURN
-	return sky_fill / FROM_SKY * (p.night - TURN) / (1.0 - TURN)
+## How bright the sky is in the small picture: 1 as one sees it, more or less than that so that the shade gets the
+## light it should have. `bounced`: on High and Ultra. (The others have it there before the shade begins to use it.)
+static func sky_gain(p: LightingPreset, bounced: bool) -> float:
+	var gain := p.shade_light / _brightness(p)
+	return gain if bounced else lerpf(1.0, gain, smoothstep(0.0, 0.2, p.night))
+
+
+## How bright the whole sky is as it is drawn, roughly. Linear.
+static func _brightness(p: LightingPreset) -> float:
+	var cloud := p.sky_cloud_shade.srgb_to_linear().lerp(p.sky_cloud_lit.srgb_to_linear(), 0.42)
+	var open := p.sky_horizon_color.srgb_to_linear().lerp(p.sky_top_color.srgb_to_linear(), 0.5)
+	return maxf(open.lerp(cloud, smoothstep(0.2, 0.9, p.sky_clouds)).get_luminance(), 0.001)
 
 
 ## The light of the whole sky on something that floats in it, for what the engine does not

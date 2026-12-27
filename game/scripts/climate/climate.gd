@@ -409,8 +409,10 @@ func _show(cam: Camera3D, delta: float) -> void:
 	var at := cam.global_position
 	var covered := maxf(heights.shelter(at), 1.0 if cabin > 0.0 else 0.0)
 	falling.update(cam, rain, snowing, maxf(snow, frost if _quality != "low" else 0.0), light, p.night)
-	hearths.update(self, delta, light)
-	Things.mist().set_shader_parameter("sky_light", light)
+	# Smoke and breath hang before the very sky that lights them, and are not much brighter than that.
+	var thin := Vector3(sky.r, sky.g, sky.b) * lerpf(1.0, NightLook.current().smoke_light, p.night) + Vector3.ONE * lightning.glow * 0.5
+	hearths.update(self, delta, thin)
+	Things.mist().set_shader_parameter("sky_light", thin)
 	breaths.update(main, breath(), covered, delta)
 	falling.keep_out(cabin)
 	things.update(cam, delta)

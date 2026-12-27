@@ -158,9 +158,7 @@ func _ready() -> void:
 	var daylight := HouseDaylight.attach(self)
 	if get_tree().has_group("town_entries"):
 		homes = TownHomes.attach(self, daylight)
-	var town := world.get_node_or_null("Town") as Node3D
-	if town:
-		TownShade.attach(town)      # one shadow from each house, not one from each of its materials
+	TownShade.attach([house, world.get_node_or_null("Town"), world.get_node_or_null("WorldPass/Autumn")])      # one shadow from each thing
 	GameFeel.attach(self)           # title, pause menu, sound, camera feel, HUD (scripts/feel/)
 	await LoadingScreen.step("Ready")
 	if loading:

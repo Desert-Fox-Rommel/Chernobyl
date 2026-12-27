@@ -68,8 +68,8 @@ extends Resource
 @export_range(0.0, 2.0, 0.01) var contrast := 1.06
 @export_range(0.0, 4.0, 0.01) var sdfgi_energy := 1.0
 ## High only. SDFGI adds the background colour as sky light everywhere it sees
-## the sky, which floods outdoor areas. Night keeps the original (on); the
-## town world turns it off for every preset (see LightingPresets.outdoor).
+## the sky, which floods the rooms of the house world by day. The town has it on
+## in every look, as strong as shade_light says (see NightLook.sky_gain).
 @export var sdfgi_read_sky_light := true
 
 @export_group("Outdoors (town world only)")
@@ -114,6 +114,8 @@ extends Resource
 ## How far this is one of the nights of res://presets/night_look.tres: 1 at 03:00 and 20:00, 0 by day,
 ## something between at dusk and dawn. (scripts/graphics/night_look.gd writes it.)
 @export_range(0.0, 1.0, 0.01) var night := 0.0
+## All the light in the shade out in the street, linear. (Worked out by night_look.gd as well, from the ambient above.)
+@export_range(0.0, 4.0, 0.001) var shade_light := 0.0
 
 @export_group("Practical lights")
 ## Multiplier on the indoor lamps (table lamps, porch light, flicker bulb, TV).

@@ -7,7 +7,7 @@ extends RefCounted
 ## frost and melts, and feet and tyres leave their marks in it; there is smoke where
 ## somebody has a fire, and breath in the cold; on a clear still night the grass turns
 ## white, and shows where somebody has walked; what hangs between the houses swings
-## in the wind; left alone the weather visits every kind; a stroke of lightning leaves
+## in the wind; dusk is lighter than the night it leads to; left alone the weather visits every kind; a stroke of lightning leaves
 ## the light as it found it; and in the other tests the air stands still.
 
 static var ok := true
@@ -36,6 +36,7 @@ static func run(climate: Climate) -> void:
 	_breath(climate)
 	_wind(climate)
 	_in_and_out(climate)
+	_dusk(climate)
 	_changes(climate)
 	await _flash(climate)
 	_menu(climate)
@@ -394,6 +395,41 @@ static func _in_and_out(c: Climate) -> void:
 	c.choose(was[0], true, false)
 	c.presets._show_target()
 	c.settle()
+
+
+## From the afternoon into the night it only ever gets darker, in the sky and in the shade under it, in every weather
+## and on every quality; and a sun or a moon that is behind the cloud is not mirrored in the windows. (Dusk in the
+## rain was darker than midnight, with every pane in the street burning white.)
+static func _dusk(c: Climate) -> void:
+	var was := [c.presets.weather, c.presets.time_hours]
+	var key: DirectionalLight3D = c.main.moon
+	var wrong := PackedStringArray()
+	var glare := PackedStringArray()
+	for kind: String in Climate.ORDER:
+		c.presets.weather = kind
+		for way: Array in [[13.0, 23.0], [10.0, 3.0]]:
+			var before := [INF, INF, INF]
+			for i in 41:
+				var hour := lerpf(way[0], way[1], i / 40.0)
+				c.presets.time_hours = hour
+				var p: LightingPreset = c.presets._target()[0]
+				var sky := NightLook._brightness(p)
+				var share := NightLook.sky_share(p)
+				var flat := TownAtmosphere.fill(p).srgb_to_linear().get_luminance() * TownAtmosphere.energy(p)
+				var now := [sky, NightLook.sky_gain(p, true) * sky * p.outdoor_exposure_high,
+					(flat * (1.0 - share) + NightLook.sky_gain(p, false) * sky * share) * p.outdoor_exposure_low]
+				for j in 3:
+					if now[j] > before[j] * 1.2:
+						wrong.append("%s %.2f %s" % [kind, hour, ["sky", "high", "low"][j]])
+					before[j] = minf(before[j], now[j])
+				c.presets._sun_shadow(key, p, true)
+				if p.sky_sun_disc + p.sky_moon_disc < 0.05 and key.light_specular > 0.01:
+					glare.append("%s %.2f" % [kind, hour])
+	say(wrong.is_empty(), "every evening gets darker and every morning lighter, sky and shade, on all qualities %s" % " ".join(wrong))
+	say(glare.is_empty(), "no glare in the windows from a sun or moon behind cloud %s" % " ".join(glare))
+	c.presets.weather = was[0]
+	c.presets.time_hours = was[1]
+	c.presets._show_target()
 
 
 static func _changes(c: Climate) -> void:

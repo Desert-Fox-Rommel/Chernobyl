@@ -23,19 +23,19 @@ static func horizon(p: LightingPreset) -> Color:
 ## that is left of it in the darkest corners (the rest is the sky's: shade(), graphics/night_look.gd).
 static func fill(p: LightingPreset) -> Color:
 	var c := p.ambient_color.lerp(p.sky_horizon_color, 0.14 * (1.0 - darkness(p)))
-	return c.lerp(NightLook.current().shadow_fill_color, p.night) if p.night > 0.0 else c
+	return c.lerp(NightLook.current().shadow_fill_color, NightLook.turned(p)) if p.night > 0.0 else c
 
 
 static func energy(p: LightingPreset) -> float:
 	# Keep a little more skylight in the pools between sodium lamps.
-	var e := p.outdoor_ambient_energy * lerpf(0.79, 0.95, darkness(p))
-	return lerpf(e, NightLook.current().shadow_fill / (1.0 - NightLook.FROM_SKY), p.night) if p.night > 0.0 else e
+	var e := p.outdoor_ambient_energy * lerpf(0.79, 0.95, darkness(p)) * NightLook.lift(p)
+	return lerpf(e, NightLook.current().shadow_fill / (1.0 - NightLook.FROM_SKY), NightLook.turned(p)) if p.night > 0.0 else e
 
 
 ## What the whole sky throws on something that floats in it: rain, smoke, breath. Linear.
 static func skylight(p: LightingPreset) -> Color:
 	var flat := fill(p).srgb_to_linear() * energy(p)
-	return flat.lerp(NightLook.current().from_sky(p), p.night) if p.night > 0.0 else flat
+	return flat.lerp(NightLook.current().from_sky(p), NightLook.turned(p)) if p.night > 0.0 else flat
 
 
 static func distance_fog(env: Environment, p: LightingPreset, inside: float) -> void:

@@ -6,9 +6,11 @@ lit windows that throw their light out on the porch.
 
 ![Ashgrove Street in the rain at 03:00, before and after](night/ashgrove.jpg)
 
-Everything below is the town's. The house world, the mill and every hour of the
-day keep the light they had; dusk and dawn go over from the one to the other by
-the clock (`LightingPreset.night`, 0 to 1).
+Everything below is the town's; the house world and the mill keep the light they
+had. So does the day, but for one thing: High and Ultra had left the sky's light
+out of every shadow in the street, and a grey noon was darker down there than any
+noon is. Dusk and dawn go over from day to night by the clock
+(`LightingPreset.night`, 0 to 1), and neither is darker than the night beside it.
 
 ## Where the numbers are
 
@@ -26,7 +28,8 @@ What to turn first:
 
 | It should be … | Turn |
 | --- | --- |
-| lighter or darker as a whole, and still night | `sky_fill` (the light of the clouds on roofs, ground and walls), then `exposure` |
+| lighter or darker as a whole, and still night | `sky_fill` (the light of the clouds on roofs, ground and walls), under a clear sky `sky_fill_clear`, then `exposure` |
+| lighter or darker at dusk and dawn | `evening_shade`, `evening_sky`: so many times the night's, at least |
 | readable in the corners, without more light in the open | `shadow_fill`, `ground_bounce`, `contact_strength` |
 | lighter or darker in the crowns of the trees | `leaves` (how much of the sky one sees through a leaf) |
 | more moon | `moon_energy`, and `moon_through` for what each weather lets by |
@@ -36,6 +39,8 @@ What to turn first:
 | wetter, or less of a mirror | `puddles`, `film_roughness`, `reflections` |
 | more mist round the lamps | `lamp_mist`, `lamp_in_air`; `haze` for the distance |
 | more or less rain in the light | `rain_in_light`, `rain_in_dark` |
+| paler or darker smoke over the chimneys | `smoke_light` |
+| clouds one can or cannot make out in fog | `cloud_veil` |
 | more contrast | `steepness`: the film curve; it is also what decides how dark the darkest thing looks |
 
 ## What gives the light
@@ -102,8 +107,13 @@ Nothing here adds a pass over the picture. The lamps' cones reach less far than
 the balls of light they replace, so fewer things are lit by each. And shadows cost
 less than they did: every lamp and every stretch of moonlight draws what throws them
 once more, a house with twenty-five materials twenty-five times. Now each house, each
-parked car and each pole throws its shadow from one plain mesh
-([`town_shade.gd`](../game/scripts/world/town_shade.gd)).
+parked car, each pole and each pumpkin throws its shadow from one plain mesh
+([`town_shade.gd`](../game/scripts/world/town_shade.gd)). Under cloud the moon gets by
+with two pictures of its shadows instead of four (High and Ultra).
+
+If a machine is short of breath at night, turn these first: `lamp_shadows`,
+`moon_shadows`, `lamp_cone` (beyond 78 degrees every degree brings in a great many
+things that throw shadows and get no light), then `haze_reach`.
 
 ## Pictures from the same places
 

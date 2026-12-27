@@ -1,14 +1,14 @@
 class_name TownShade
 extends RefCounted
-## The shadows of the town's houses, parked cars and fittings: each thing from one mesh, not from one for
-## every material it has.
+## The shadows of the town's houses, parked cars, fittings and pumpkins: each thing from one mesh, not from
+## one for every material it has.
 ##
 ## A street lamp draws all that is in its reach once more for its shadows, and the moon or the sun several
 ## times over. On Ashgrove Street that was two of every three draw calls, a good part of them for houses of
 ## twenty-five materials that all throw one shadow. What is whole is copied once, when the town is ready, into
 ## a plain mesh that is not seen and only throws shadows. What has holes in it (wire, lattice, leaves) keeps the
-## picture that cuts them. The copy hangs on the original and goes where that goes. (Number 14 has HouseShade,
-## the cars that drive have CarLooks.shade.)
+## picture that cuts them. The copy hangs on the original and goes where that goes. (The walls of number 14
+## have HouseShade, the cars that drive have CarLooks.shade.)
 
 const FEW := 3                       # surfaces: with fewer there is nothing to be saved
 const FLAT: Array[String] = ["decal_", "glass_crack"]        # stains, wet leaves, cracks: flush with what they are on
@@ -17,12 +17,15 @@ const CUTS: Array[String] = ["ALPHA_SCISSOR", "ALPHA_HASH", "ALPHA_ANTIALIASING"
 static var _assigns: RegEx           # a shader that moves its mesh about
 
 
-## The things that stand right under `town`, one by one or many of a kind. Returns [things, surfaces before, surfaces now].
-static func attach(town: Node3D) -> Vector3i:
+## Everything under these that has three materials or more, one of a kind or many. Returns [things, surfaces before, surfaces now].
+static func attach(roots: Array[Node]) -> Vector3i:
 	var made := {}                       # [mesh, what each surface is] -> Mesh
 	var sum := Vector3i.ZERO
-	for thing in town.get_children():
-		var part := thing as GeometryInstance3D
+	var things: Array[Node] = []
+	for root in roots:
+		if root:
+			things.append_array(root.find_children("*", "GeometryInstance3D", true, false))
+	for part: GeometryInstance3D in things:
 		var mesh := _mesh(part)
 		if mesh == null or part.get_script() or mesh.get_surface_count() < FEW \
 				or not part.cast_shadow in [GeometryInstance3D.SHADOW_CASTING_SETTING_ON, GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED]:

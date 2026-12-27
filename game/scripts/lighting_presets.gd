@@ -736,9 +736,13 @@ func _push_town_sky(env: Environment, p: LightingPreset) -> void:
 	if outdoor:
 		var look := NightLook.current()
 		m.set_shader_parameter("night", p.night)
-		m.set_shader_parameter("arrives", look.sky_gain(p))
+		m.set_shader_parameter("arrives", NightLook.sky_gain(p, env.sdfgi_enabled and GraphicsQuality.forward_plus()))
 		m.set_shader_parameter("bounce", look.ground_bounce)
-		m.set_shader_parameter("patches", look.cloud_patches)
+		# In thick mist little is left of the shapes up there.
+		var veil := look.veil(p)
+		m.set_shader_parameter("patches", look.cloud_patches * (1.0 - veil))
+		m.set_shader_parameter("cloud_lit", p.sky_cloud_lit.lerp(p.sky_horizon_color, veil))
+		m.set_shader_parameter("cloud_shade", p.sky_cloud_shade.lerp(p.sky_horizon_color, veil))
 	env.sky = _town_sky
 	env.background_mode = Environment.BG_SKY
 
@@ -796,7 +800,7 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 	env.adjustment_saturation = p.saturation
 	env.adjustment_contrast = p.contrast
 	env.sdfgi_energy = p.sdfgi_energy
-	env.sdfgi_read_sky_light = p.sdfgi_read_sky_light and (not outdoor or NightLook.sky_counts(p))
+	env.sdfgi_read_sky_light = outdoor or p.sdfgi_read_sky_light
 	if outdoor:
 		NightLook.current().develop(env, p)
 		NightLook.current().corners(env, high, p.night)
@@ -879,10 +883,13 @@ func _sun_shadow(key: DirectionalLight3D, p: LightingPreset, high: bool) -> void
 	var reach := 110.0 if high else 60.0
 	var look := NightLook.current()
 	# Behind a closed lid of cloud the moon is one light among others: its shadows are soft, and go lost in the haze sooner.
-	var lid := smoothstep(0.55, 0.95, p.sky_clouds)
+	var lid := look.lid(p)
 	var moonlit := (look.moon_shadows.x if high else look.moon_shadows.y) * lerpf(1.0, look.moon_shadows_cloud, lid)
 	key.directional_shadow_max_distance = lerpf(lerpf(reach, 32.0, obscured), moonlit, p.night)
 	key.directional_shadow_blend_splits = high
+	# Soft ones that end soon need no more than two pictures. (Not on Compatibility: there it is another version of every shader.)
+	if high and GraphicsQuality.forward_plus():
+		key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if p.night > 0.5 and lid > 0.7 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	key.directional_shadow_fade_start = lerpf(0.75, 0.86, obscured)
 	key.shadow_normal_bias = 0.97
 	key.shadow_blur = lerpf(1.66, 1.21, p.sky_sun_disc)
@@ -892,10 +899,12 @@ func _sun_shadow(key: DirectionalLight3D, p: LightingPreset, high: bool) -> void
 	# On Forward+ some indirect sky reaches the street under long shadows.
 	key.shadow_opacity = lerpf(0.81, 0.97, night) if high else 1.0
 	if p.night > 0.0:
-		# behind a lid of cloud there is no moon to be seen in a pane or a puddle, only where it must be
-		var glint := lerpf(look.moon_glint.x, look.moon_glint.y, lid)
-		key.light_specular = lerpf(key.light_specular, glint, p.night)
+		key.light_specular = lerpf(key.light_specular, look.moon_glint, p.night)
 		key.shadow_opacity = lerpf(key.shadow_opacity, 1.0, p.night)      # the sky's light is in the shade by itself
+	# What is not to be seen in the sky is not to be seen in a pane or a puddle either. Behind cloud the light is as
+	# wide as its shadows are soft, and the engine would fill whole windows, and a whole car, with the glare of it.
+	var blurred := smoothstep(1.6, 3.2, p.key_angular_distance) * minf(p.night * 3.0, 1.0)
+	key.light_specular *= smoothstep(0.05, 0.3, p.sky_sun_disc + p.sky_moon_disc) * (1.0 - blurred)
 
 
 ## A lamp has been given another strength (the night file): that is its full one from now on.
