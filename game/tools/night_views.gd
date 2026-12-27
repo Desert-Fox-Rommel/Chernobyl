@@ -76,9 +76,11 @@ func _run() -> void:
 			_set_look(float(hour), kind)
 			if keep:
 				var views := _views()
-				for v: Array in views:                              # what the wet street shows is another thing from each place
+				for v: Array in views:                              # what depends on where one stands
 					await _look_from(v)
 					v.append(WetGlints.current._paving.shone.duplicate())
+					v.append(_lights())
+					v.append(_air())
 				await _look_from(views[0])
 				for i in 12:
 					await process_frame
@@ -164,10 +166,38 @@ func _look_from(v: Array) -> void:
 		await process_frame
 	if player.get("flashlight"):
 		(player.get("flashlight") as Light3D).visible = false
+	for n in main.find_children("*", "", true, false):          # in the rooms the eye has got used to it
+		if n is HouseDaylight:
+			n._update(10.0, true)
 	if WindowSpill.current:
 		WindowSpill.current.settle()
 	if WetGlints.current:
 		WetGlints.current.settle()
+
+
+const LAMP := ["visible", "light_energy", "light_color", "shadow_enabled", "omni_range", "spot_range", "spot_attenuation", "spot_angle", "spot_angle_attenuation",
+	"directional_shadow_max_distance"]
+const AIR := ["ambient_light_energy", "ambient_light_color", "ambient_light_sky_contribution", "adjustment_contrast", "tonemap_exposure"]
+
+
+## Which lamps burn from here, and which throw shadows: the nearest do, and windows take their lamps along.
+func _lights() -> Dictionary:
+	var list := {}
+	for l: Light3D in main.find_children("*", "Light3D", true, false):
+		var is_now := {"at": l.global_transform}
+		for p: String in LAMP:
+			if p in l:
+				is_now[p] = l.is_visible_in_tree() if p == "visible" else l.get(p)
+		list[String(main.get_path_to(l))] = is_now
+	return list
+
+
+## In a room the eye gets another light in the shade than out in the street.
+func _air() -> Dictionary:
+	var values := {}
+	for p: String in AIR:
+		values[p] = (main.world_env.environment as Environment).get(p)
+	return values
 
 
 # --- A piece of it on file -------------------------------------------------------------------
@@ -184,7 +214,7 @@ func _keep_piece(file: String, reach: float, views: Array) -> void:
 		var kind := n.get_class()
 		if not kind in COPIED:
 			continue
-		if n is Node3D and not (n as Node3D).is_visible_in_tree():
+		if n is Node3D and not (n as Node3D).is_visible_in_tree() and not n is Light3D:
 			continue
 		if n is CanvasLayer and not n.get_parent() is GraphicsExtras or n is ColorRect and not n.get_parent().get_parent() is GraphicsExtras:
 			continue
@@ -204,7 +234,9 @@ func _keep_piece(file: String, reach: float, views: Array) -> void:
 		if n is Node3D:
 			(copy as Node3D).transform = (n as Node3D).global_transform
 			(copy as Node3D).top_level = false
-			(copy as Node3D).visible = true
+			(copy as Node3D).visible = (n as Node3D).is_visible_in_tree()
+		if n is Light3D:
+			copy.set_meta("path", String(main.get_path_to(n)))
 		if n is CanvasLayer:
 			layers[n] = copy
 		(layers[n.get_parent()] if n is ColorRect else piece).add_child(copy, true)
@@ -427,6 +459,37 @@ static func give_glints(piece: Node3D, view: Array) -> void:
 						m.set_shader_parameter(k, shone[k])
 
 
+## The rain is where the camera is, as in Precipitation.update().
+static func bring_rain(piece: Node3D, eye: Transform3D) -> void:
+	var ahead := Vector3(-eye.basis.z.x, 0.0, -eye.basis.z.z).normalized()
+	var before := {"rain_drops": Precipitation.BOX.x * 0.30, "rain_splashes": 5.5, "snow_flakes": Precipitation.FLAKE_BOX.x * 0.30}
+	for n in piece.get_children():
+		var label := String(n.name)
+		if n is GeometryInstance3D and before.has(label):
+			for i in (n as MultiMeshInstance3D).multimesh.mesh.get_surface_count():
+				var m := (n as MultiMeshInstance3D).multimesh.mesh.surface_get_material(i) as ShaderMaterial
+				if m:
+					m.set_shader_parameter("eye", eye.origin + ahead * float(before[label]))
+		elif label.begins_with("sheet_"):
+			(n as Node3D).position = eye.origin
+
+
+## The lamps and the shade as they are from this place.
+static func give_place(piece: Node3D, env: Environment, view: Array) -> void:
+	if view.size() < 7:
+		return
+	for l in piece.get_children():
+		if l is Light3D and l.has_meta("path"):
+			var then: Dictionary = view[5].get(l.get_meta("path"), {})
+			for p: String in then:
+				if p == "at":
+					l.transform = then[p]
+				else:
+					l.set(p, then[p])
+	for p: String in view[6]:
+		env.set(p, view[6][p])
+
+
 func _draw_piece(file: String) -> void:
 	var started := Time.get_ticks_msec()
 	if "--memory" in OS.get_cmdline_user_args():
@@ -447,7 +510,7 @@ func _draw_piece(file: String) -> void:
 	for n in piece.get_children():
 		if n is WorldEnvironment:
 			world = n
-		elif n is DirectionalLight3D and key == null:
+		elif n is DirectionalLight3D and n.visible and key == null:
 			key = n
 	root.add_child(piece)
 	cam = Camera3D.new()
@@ -464,6 +527,8 @@ func _draw_piece(file: String) -> void:
 		cam.fov = v[3]
 		cam.look_at_from_position(v[1], v[2])
 		give_glints(piece, v)
+		bring_rain(piece, cam.global_transform)
+		give_place(piece, world.environment, v)
 		await _picture("%s_%s" % [v[0], file.get_file().get_basename()], world.environment, key)
 	piece.queue_free()
 	cam.queue_free()
@@ -492,9 +557,11 @@ func _picture(label: String, env: Environment, key: Light3D) -> void:
 	times.sort()
 	var picture := root.get_texture().get_image()
 	picture.save_png("%s/%s.png" % [out, label])
-	print("NIGHT %s after %d s: %d ms a frame, %d draw calls, %d MB for the screen, %d MB in all" % [label,
+	var calls := func(kind: RenderingServer.ViewportRenderInfoType) -> int:
+		return RenderingServer.viewport_get_render_info(root.get_viewport_rid(), kind, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+	print("NIGHT %s after %d s: %d ms a frame, %d draw calls and %d for shadows, %d MB for the screen, %d MB in all" % [label,
 			(Time.get_ticks_msec() - from) / 1000, times[times.size() / 2],
-			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			calls.call(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE), calls.call(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576,
 			_memory()])
 	if "--note" in OS.get_cmdline_user_args():

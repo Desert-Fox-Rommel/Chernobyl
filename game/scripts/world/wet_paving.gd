@@ -4,12 +4,13 @@ extends RefCounted
 ## on buildings and drains, so leave the imported surfaces themselves alone.
 
 const ROOT := "res://assets/finishes/"
-# Albedo set, gain, amount of water held, surface frequency.
+# Albedo set, gain, amount of water held, surface frequency. Then the night's rain: how rough the film lies on
+# it against the road's (trowelled concrete is finer), how much darker it soaks, and the water it holds by then.
 const TYPES := {
-	"road": ["macadam", 1.04, 1.0, 1.0],
-	"road_patch": ["macadam", 0.73, 0.78, 1.34],
-	"sidewalk": ["aggregate", 0.86, 0.52, 1.0],
-	"concrete_yard": ["aggregate", 0.93, 0.86, 1.07],
+	"road": ["macadam", 1.04, 1.0, 1.0, 1.0, 1.0, 1.0],
+	"road_patch": ["macadam", 0.73, 0.78, 1.34, 0.86, 1.0, 0.86],
+	"sidewalk": ["aggregate", 0.86, 0.52, 1.0, 0.70, 1.16, 0.74],
+	"concrete_yard": ["aggregate", 0.93, 0.86, 1.07, 0.74, 1.12, 0.92],
 }
 const REFLECTION := "res://scripts/world/shaders/road_reflection.gdshader"
 var _reflections: Dictionary[String, ShaderMaterial] = {}
@@ -58,7 +59,6 @@ func weather(wetness: float, detailed: bool, night := 0.0) -> void:
 	soaked = rain * night
 	var wet := {
 		"moisture": wetness, "detailed": detailed, "soaked": soaked,
-		"darkens": lerpf(0.50, look.wet_darkening, night), "film_rough": look.film_roughness,
 		"still_rough": lerpf(0.16, look.puddle_roughness, night),
 		"banks": Vector2(0.29, 0.56).lerp(Vector2(bank - 0.05, bank + 0.11), night),
 		"ring_strength": look.ripples, "ring_reach": look.ripple_reach
@@ -67,6 +67,10 @@ func weather(wetness: float, detailed: bool, night := 0.0) -> void:
 		var base := _materials[key]
 		for name: String in wet:
 			base.set_shader_parameter(name, wet[name])
+		var spec: Array = TYPES[key]
+		base.set_shader_parameter("darkens", lerpf(0.50, minf(look.wet_darkening * spec[5], 0.95), night))
+		base.set_shader_parameter("film_rough", look.film_roughness * spec[4])
+		base.set_shader_parameter("retention", lerpf(spec[2], spec[6], soaked))
 		if not (gl and detailed and rain > 0.0) or key == "sidewalk":
 			if base.next_pass:
 				base.next_pass = null
@@ -76,10 +80,10 @@ func weather(wetness: float, detailed: bool, night := 0.0) -> void:
 			layer.shader = load(REFLECTION)
 			layer.render_priority = -122
 			layer.set_shader_parameter("water", base.get_shader_parameter("water"))
-			layer.set_shader_parameter("retention", base.get_shader_parameter("retention"))
 			_reflections[key] = layer
 		var reflection := _reflections[key]
 		reflection.set_shader_parameter("rain", rain)
+		reflection.set_shader_parameter("retention", base.get_shader_parameter("retention"))
 		if base.next_pass != reflection:
 			base.next_pass = reflection
 

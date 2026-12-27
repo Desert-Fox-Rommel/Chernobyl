@@ -6,15 +6,19 @@ extends Node3D
 ## handful of lamps without shadows stand behind the glass of the nearest lit ones and shine out and down, in
 ## the colour of the room, and go with it: on, off, and restless before a television. A lamp that is wanted at
 ## another window goes dark first and comes up there, so nothing jumps. The player's own house takes part with
-## the lamps that burn in its rooms.
+## the lamps that burn in its rooms. The lanterns beside the neighbours' front doors are in it as well: they
+## light the door, the deck, the rail and the steps.
 ##
 ## How strong, how far and how many: res://presets/night_look.tres.
 
 const SEEN := 62.0                  # metres: from further off nobody misses it
 const FADES := 18.0                 # the last metres of that
 const BEHIND := 0.42                # how far behind the glass a lamp stands: so the wall round it stays dark
+const BEFORE := 0.06                # in the player's own house it stands before the glass: his rooms are real, and it lit curtains and blinds from inside
 const DOWN := 0.42                  # how much it looks down, against one metre out
 const UPSTAIRS := 9.0               # an upper window has to be so much nearer to be worth a lamp
+const LANTERNS := {"lit_window_L3_1": Vector3.BACK, "lit_window_L13_1": Vector3.BACK}        # the town's lamp by a door, and the way out
+const DOOR := 5.0                   # a door may be so much further off
 
 
 class Opening:
@@ -22,6 +26,7 @@ class Opening:
 	var out := Vector3.FORWARD
 	var area := 1.0
 	var up := false
+	var door: Light3D               # a lantern beside a front door: the town's own small light in it
 	var room: HomeWindows.Room      # a neighbour's, or none
 	var lamps: Array[Light3D] = []  # the player's own: what burns behind it
 	var glow := Color.BLACK         # linear, now
@@ -78,6 +83,15 @@ func _find() -> bool:
 				var size: Vector2 = w["size"]
 				_open(frame * (w["at"] as Vector3), frame.basis * (w["n"] as Vector3), size.x * size.y, w["up"], h.rooms[w["room"]], [])
 	_own_house(main)
+	for called: String in LANTERNS:
+		var lantern := _town.find_child(called, true, false) as Light3D
+		if lantern:
+			var o := Opening.new()
+			o.at = lantern.global_position
+			o.out = LANTERNS[called]
+			o.area = 0.25               # as the wet street shows it (wet_glints.gd)
+			o.door = lantern
+			openings.append(o)
 	return true
 
 
@@ -120,15 +134,15 @@ func _open(at: Vector3, out: Vector3, area: float, up: bool, room: HomeWindows.R
 
 func night_look_changed() -> void:
 	for l in _lamps:
-		_shape(l.light)
+		_shape(l.light, l.there and l.there.door)
 
 
-func _shape(light: SpotLight3D) -> void:
+func _shape(light: SpotLight3D, door := false) -> void:
 	var look := NightLook.current()
-	light.spot_range = look.window_reach
+	light.spot_range = look.porch_reach if door else look.window_reach
 	light.spot_attenuation = 1.15
-	light.spot_angle = 68.0
-	light.spot_angle_attenuation = 0.9
+	light.spot_angle = 82.0 if door else 68.0
+	light.spot_angle_attenuation = 1.6 if door else 0.9
 	light.light_specular = 0.6
 	light.light_volumetric_fog_energy = 0.4
 	light.shadow_enabled = false
@@ -156,6 +170,9 @@ func _process(delta: float) -> void:
 
 ## What comes out of a window now. Linear.
 func _glow(o: Opening) -> Color:
+	if o.door:
+		var burns := float(o.door.get_meta("preset_scale", 1.0)) * (HomeWindows.current.dark if HomeWindows.current else 1.0)
+		return NightLook.current().on_film(NightLook.current().porch_kelvin).srgb_to_linear() * burns
 	if o.room:
 		var c := o.room.flick * 0.55 if o.room.tv else o.room.colour
 		return c.srgb_to_linear() * (o.room.level * o.room.level * HomeWindows.current.dark)
@@ -180,7 +197,8 @@ func _look_round() -> void:
 		o.glow = _glow(o)
 		var metres := o.at.distance_to(eye)
 		if o.glow.r + o.glow.b > 0.02 and metres < SEEN:
-			far[o] = metres + (UPSTAIRS if o.up else 0.0) - (4.0 if _stands_at(o) else 0.0)
+			var behind := maxf((o.at - eye).dot(o.out), 0.0)        # the house stands between, or the eye is in the room
+			far[o] = metres + behind * 2.0 + (UPSTAIRS if o.up else 0.0) - (DOOR if o.door else 0.0) - (4.0 if _stands_at(o) else 0.0)
 			wanted.append(o)
 	wanted.sort_custom(func(a: Opening, b: Opening) -> bool: return far[a] < far[b])
 	var most := _count()
@@ -206,7 +224,12 @@ func _look_round() -> void:
 			if not o.taken:
 				o.taken = true
 				l.there = o
-				l.light.look_at_from_position(o.at - o.out * BEHIND, o.at + o.out * (1.0 - BEHIND) + Vector3.DOWN * DOWN, Vector3.UP)
+				if o.door:
+					l.light.look_at_from_position(o.at, o.at + o.out * 0.6 + Vector3.DOWN, Vector3.UP)
+				else:
+					var from := o.at + o.out * (BEFORE if o.room == null else -BEHIND)
+					l.light.look_at_from_position(from, from + o.out + Vector3.DOWN * DOWN, Vector3.UP)
+				_shape(l.light, o.door != null)
 				break
 
 
@@ -226,7 +249,8 @@ func _live(l: Lamp, delta: float) -> void:
 	if camera:
 		near = 1.0 - smoothstep(SEEN - FADES, SEEN, l.there.at.distance_to(camera.global_position))
 	var look := NightLook.current()
-	l.light.light_energy = look.window_energy * most * clampf(l.there.area / 1.5, 0.45, 1.7) * l.level * near
+	var strong := look.porch_energy * 1.3 if l.there.door else look.window_energy * clampf(l.there.area / 1.5, 0.45, 1.7)
+	l.light.light_energy = strong * most * l.level * near
 	l.light.light_color = Color(glow.r / most, glow.g / most, glow.b / most).linear_to_srgb()
 	l.light.visible = l.light.light_energy > 0.004
 

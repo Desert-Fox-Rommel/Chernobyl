@@ -183,8 +183,8 @@ func _update(delta: float, force: bool) -> void:
 	env.adjustment_contrast = lerpf(p.contrast, minf(p.contrast, 1.018), weight * (1.0 - day))
 	env.ambient_light_energy = ambient * lerpf(1.0, INDOOR_AMBIENT, f)
 	env.ambient_light_color = fill.lerp(INDOOR_TINT, INDOOR_TINT_MIX * f)
-	if outdoor and p.night > 0.0 and weight > 0.0:
-		TownAtmosphere.shade_indoors(env, p, weight)
+	if outdoor and p.night > 0.0:
+		TownAtmosphere.shade_indoors(env, p, weight)       # and on the last frame outside: the sky's share is back
 	var exposure := (p.outdoor_exposure_high if high else p.outdoor_exposure_low) if outdoor \
 		else (p.exposure_high if high else p.exposure_low)
 	env.tonemap_exposure = exposure * presets.brightness * lerpf(1.0, INDOOR_EXPOSURE, f)

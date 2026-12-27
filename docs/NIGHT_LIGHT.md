@@ -1,0 +1,130 @@
+# The town at night
+
+Rain at three in the morning: a grey sky one can make out the roofs against,
+warm lamps with dark street between them, wet tarmac that draws them long, and
+lit windows that throw their light out on the porch.
+
+![Ashgrove Street in the rain at 03:00, before and after](night/ashgrove.jpg)
+
+Everything below is the town's. The house world, the mill and every hour of the
+day keep the light they had; dusk and dawn go over from the one to the other by
+the clock (`LightingPreset.night`, 0 to 1).
+
+## Where the numbers are
+
+**[`game/presets/night_look.tres`](../game/presets/night_look.tres)** has all of
+them, with a sentence to each in
+[`night_look.gd`](../game/scripts/graphics/night_look.gd). Open it in the
+inspector, change something and save: a game that was started from the editor
+shows it within a second. To try a value without touching the file:
+
+```bash
+godot --path game -- --world=town --preset=0300_rain --night=sky_fill:4.2,lamp_energy:14
+```
+
+What to turn first:
+
+| It should be … | Turn |
+| --- | --- |
+| lighter or darker as a whole, and still night | `sky_fill` (the light of the clouds on roofs, ground and walls), then `exposure` |
+| readable in the corners, without more light in the open | `shadow_fill`, `ground_bounce`, `contact_strength` |
+| lighter or darker in the crowns of the trees | `leaves` (how much of the sky one sees through a leaf) |
+| more moon | `moon_energy`, and `moon_through` for what each weather lets by |
+| warmer or cooler lamps | `lamp_kelvin` (2800 warm, 3200 cool), `film_kelvin` (what the camera takes for white) |
+| larger or smaller pools of light | `lamp_energy`, `lamp_cone`, `lamp_falloff` |
+| more light from windows and porches | `window_energy`, `window_reach`, `porch_energy` |
+| wetter, or less of a mirror | `puddles`, `film_roughness`, `reflections` |
+| more mist round the lamps | `lamp_mist`, `lamp_in_air`; `haze` for the distance |
+| more or less rain in the light | `rain_in_light`, `rain_in_dark` |
+| more contrast | `steepness`: the film curve; it is also what decides how dark the darkest thing looks |
+
+## What gives the light
+
+1. **The sky.** The clouds are drawn with thin and thick places that wander, and
+   that picture is a lamp: roofs and ground get more of it than walls, porches
+   hardly any. Its strength is set where the engine takes its light from the sky
+   (`AT_CUBEMAP_PASS` in `sky.gdshader`), so the sky one sees and the light it
+   gives can be set apart. High and Ultra carry it on by bounced light (SDFGI).
+2. **The moon** behind it: grey with a little blue, from the south-west, with
+   shadows that are hard under a clear sky and wide and soft under cloud. Behind a
+   closed lid it is a lighter side to things, not a shadow.
+3. **The street lamps** are cones that hang from the arm, 3000 K give or take 200,
+   no two quite alike in brightness or colour, with the falloff of a real lamp.
+   The nearest ones throw shadows (four on High), as soft as the glass is wide.
+4. **Windows and porches.** `window_spill.gd` puts a lamp in front of the nearest
+   lit windows and takes it away when the light behind them goes out; the glass of
+   the telly flickers on the lawn as well. The lanterns beside the neighbours' front
+   doors light their own porches the same way.
+5. **A last bit from everywhere** (`shadow_fill`), so that nothing is quite black,
+   and leaves that let a little of the sky through (`leaves`), so that a crown seen
+   from below is a crown and not a hole.
+
+## Wet ground
+
+`paving.gdshader` knows three kinds of wet: the stone that has soaked itself
+dark, the film between the stones, and water that stands in the low places
+([`road_water.gdshaderinc`](../game/scripts/world/shaders/road_water.gdshaderinc)).
+Only the last is a mirror. Rings run over it where drops fall. Trowelled concrete
+is finer than tarmac: in the rain its film lies smoother and it soaks darker, so a
+sidewalk shines in the lamplight and is still no mirror.
+
+The long streaks are worked out from where the lamps, windows and headlights
+really are (`wet_glints.gd` hands the nearest over, `wet_glints.gdshaderinc` draws
+them), because reflections on the screen lose whatever is out of the picture.
+They wobble with the water and break where the road is dry. Fences, boards and
+sidewalks get their sheen from the weather's list in `climate.gd` (`WETTABLE`).
+
+## Air
+
+Fog takes its colour from the light in it: on High and Ultra it is worked out in
+depth, thicker round every lamp (`lamp_air.gd`); on the other qualities the same
+is drawn as a glow. Rain is lit by the lamp it falls past
+([`lit_drop.gdshaderinc`](../game/scripts/climate/lit_drop.gdshaderinc)): plain to
+see under a lamp, a movement in the dark elsewhere.
+
+## The picture
+
+AgX with its own curve at night, white at 14, bloom only from what is brighter
+than 1.25 (the lamp glass, a filament, a headlight), shadows a little cooler and
+bright things a little warmer, half of the day's vignette.
+
+## What it costs
+
+| | Low | Medium | High | Ultra |
+| --- | --- | --- | --- | --- |
+| Lamps with shadows | 0 | 1 | 4 | 6 |
+| Windows that throw light | 2 | 4 | 8 | 12 |
+| Moon shadows, clear and under cloud | 32 / 21 m | 32 / 21 m | 58 / 38 m | 58 / 38 m |
+| Fog | by distance, glow round lamps | the same | in depth | in depth |
+| Bounced light, reflections on the screen | – | – | yes | yes |
+
+Nothing here adds a pass over the picture. The lamps' cones reach less far than
+the balls of light they replace, so fewer things are lit by each. And shadows cost
+less than they did: every lamp and every stretch of moonlight draws what throws them
+once more, a house with twenty-five materials twenty-five times. Now each house, each
+parked car and each pole throws its shadow from one plain mesh
+([`town_shade.gd`](../game/scripts/world/town_shade.gd)).
+
+## Pictures from the same places
+
+`game/tools/night_views.gd` stands in ten places, always the same:
+
+```bash
+godot --path game --script res://tools/night_views.gd -- --world=town --no-title \
+  --out="$PWD/.scratch/night" --weather=rain,storm --hour=3,20
+```
+
+`--note` prints how much of each picture is black or burnt out, and its middle.
+Without a graphics card it needs two steps; the head of the file says how.
+
+Left as it was, right as it is, in the rain at 03:00 on High:
+
+![The junction](night/junction.jpg)
+
+![A neighbour's porch](night/porch.jpg)
+
+![Out of the front door](night/front_door.jpg)
+
+![Down the side street](night/side_street.jpg)
+
+![Along the kerb](night/kerb.jpg)

@@ -878,7 +878,10 @@ func _sun_shadow(key: DirectionalLight3D, p: LightingPreset, high: bool) -> void
 	var obscured := maxf(night, TownAtmosphere.mist(p))
 	var reach := 110.0 if high else 60.0
 	var look := NightLook.current()
-	key.directional_shadow_max_distance = lerpf(lerpf(reach, 32.0, obscured), look.moon_shadows.x if high else look.moon_shadows.y, p.night)
+	# Behind a closed lid of cloud the moon is one light among others: its shadows are soft, and go lost in the haze sooner.
+	var lid := smoothstep(0.55, 0.95, p.sky_clouds)
+	var moonlit := (look.moon_shadows.x if high else look.moon_shadows.y) * lerpf(1.0, look.moon_shadows_cloud, lid)
+	key.directional_shadow_max_distance = lerpf(lerpf(reach, 32.0, obscured), moonlit, p.night)
 	key.directional_shadow_blend_splits = high
 	key.directional_shadow_fade_start = lerpf(0.75, 0.86, obscured)
 	key.shadow_normal_bias = 0.97
@@ -890,7 +893,7 @@ func _sun_shadow(key: DirectionalLight3D, p: LightingPreset, high: bool) -> void
 	key.shadow_opacity = lerpf(0.81, 0.97, night) if high else 1.0
 	if p.night > 0.0:
 		# behind a lid of cloud there is no moon to be seen in a pane or a puddle, only where it must be
-		var glint := lerpf(look.moon_glint.x, look.moon_glint.y, smoothstep(0.55, 0.95, p.sky_clouds))
+		var glint := lerpf(look.moon_glint.x, look.moon_glint.y, lid)
 		key.light_specular = lerpf(key.light_specular, glint, p.night)
 		key.shadow_opacity = lerpf(key.shadow_opacity, 1.0, p.night)      # the sky's light is in the shade by itself
 

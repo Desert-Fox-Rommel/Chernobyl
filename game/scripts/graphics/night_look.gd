@@ -28,6 +28,8 @@ const FILE := "res://presets/night_look.tres"
 @export var moon_glint := Vector2(0.75, 0.0)
 ## How far off it still throws shadows (metres): High and Ultra, and the two lower qualities.
 @export var moon_shadows := Vector2(58.0, 32.0)
+## The same under a closed lid of cloud, where they are soft and faint: a share of it. (They are what costs most out there.)
+@export_range(0.2, 1.0, 0.01) var moon_shadows_cloud := 0.65
 
 ## The whole sky is a lamp too, a wide and weak one: it lights what faces up more
 ## than what faces sideways, and hardly anything under a roof.
@@ -51,6 +53,8 @@ const FILE := "res://presets/night_look.tres"
 @export_range(0.0, 6.0, 0.01) var sky_fill := 3.6
 ## What the wet ground sends back up, under eaves and branches.
 @export_range(0.0, 2.0, 0.01) var ground_bounce := 0.60
+## How much of the sky comes through a leaf: what one sees of a crown from below.
+@export_range(0.0, 1.0, 0.01) var leaves := 0.25
 ## The last bit, from everywhere: no shadow is ever quite black.
 @export var shadow_fill_color := Color(0.30, 0.34, 0.41)
 @export_range(0.0, 1.0, 0.001) var shadow_fill := 0.075
@@ -118,7 +122,7 @@ const FILE := "res://presets/night_look.tres"
 ## How much the lamps, the moon and the sky light the air there.
 @export_range(0.0, 8.0, 0.01) var lamp_in_air := 1.15
 @export_range(0.0, 8.0, 0.01) var moon_in_air := 0.5
-@export_range(0.0, 4.0, 0.01) var sky_in_air := 1.0
+@export_range(0.0, 4.0, 0.01) var sky_in_air := 0.7
 ## The mist that hangs round every lamp: how thick, and how wide (metres).
 @export_range(0.0, 0.5, 0.001) var lamp_mist := 0.055
 @export_range(1.0, 16.0, 0.1) var lamp_mist_width := 5.2

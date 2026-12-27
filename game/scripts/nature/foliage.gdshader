@@ -11,6 +11,7 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specula
 global uniform float climate_wet;
 global uniform float climate_snow;
 global uniform float climate_frost;
+global uniform vec3 climate_night_sky;         // what a leaf lets through of the sky at night; black by day
 
 uniform sampler2D leaf_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D leaf_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -57,4 +58,9 @@ void fragment() {
 	AO = mix(0.45, 1.0, smoothstep(0.1, 0.9, depth));
 	AO_LIGHT_AFFECT = 0.3;
 	BACKLIGHT = mix(vec3(0.34, 0.20, 0.08), vec3(0.05, 0.07, 0.03), needles);
+	// The engine gives a leaf the sky it faces, not the sky behind it. From below a crown is all behind.
+	// (The camera of the bounced light has no perspective: this is not a lamp.)
+	if (PROJECTION_MATRIX[3][3] == 0.0) {
+		EMISSION = ALBEDO * climate_night_sky * mix(0.25, 1.0, smoothstep(0.1, 0.95, depth)) * mix(1.0, 0.45, needles);
+	}
 }

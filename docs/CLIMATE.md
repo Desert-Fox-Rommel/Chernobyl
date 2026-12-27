@@ -34,9 +34,11 @@ box is ticked again. Both are saved. `-- --climate=storm` starts with one.
 
 - **Rain** stops at the roofs. A map of the topmost surface over every 40 cm of the
   town tells the drops where to end, so the porch is dry a step behind the edge
-  where the gutter runs over. Splashes and rings are where the drops land.
+  where the gutter runs over. Splashes and rings are where the drops land. At
+  night a drop shows where it falls past a lamp, and hardly anywhere else.
 - **Streets** are dark and shine after 20 seconds of rain and are dry again two and
-  a half minutes after it. Steps splash on them.
+  a half minutes after it. Steps splash on them. At night every lamp, window and
+  headlight draws a long broken streak on them ([more](NIGHT_LIGHT.md)).
 - **Snow** lies after a good minute on everything that has no roof, thin at first,
   and melts in under two, sooner in rain. It crunches underfoot.
 - **Tracks.** Everything that treads or rolls on lying snow leaves its mark: the

@@ -35,6 +35,7 @@ static func run(climate: Climate) -> void:
 	_smoke(climate)
 	_breath(climate)
 	_wind(climate)
+	_in_and_out(climate)
 	_changes(climate)
 	await _flash(climate)
 	_menu(climate)
@@ -360,6 +361,39 @@ static func _wind(c: Climate) -> void:
 	_pass_time(c, 200.0)
 	t.settle()
 	eye.free()
+
+
+## Into the house at night and out again: in the rooms the sky has no part in the light of the shade, outside it has its
+## own share back. (It had not, and every shadow in the street was ten times too light until the hour changed.)
+static func _in_and_out(c: Climate) -> void:
+	var rooms := c.main.get_node("HouseDaylight") as HouseDaylight
+	var env: Environment = c.main.world_env.environment
+	var was := [c.kind, c.presets.time_hours]
+	c.presets.time_hours = 3.0
+	c.choose("rain", true, false)
+	c.presets._show_target()
+	c.settle()
+	var before := c.get_viewport().get_camera_3d()
+	var eye := Camera3D.new()
+	c.main.add_child(eye)
+	eye.make_current()
+	var shares := []
+	var right := true
+	for at: Vector3 in [Vector3(2.0, 1.6, 9.0), Vector3(4.9, 1.6, -2.0), Vector3(2.0, 1.6, 9.0)]:
+		eye.global_position = at
+		rooms._update(10.0, false)
+		var p := c.presets.preset()
+		shares.append(env.ambient_light_sky_contribution)
+		if at.z > 0.0:
+			right = right and is_equal_approx(env.ambient_light_energy, TownAtmosphere.energy(p)) and env.ambient_light_color.is_equal_approx(TownAtmosphere.fill(p)) \
+				and is_equal_approx(env.ambient_light_sky_contribution, NightLook.sky_share(p))
+	before.make_current()
+	eye.free()
+	say(right and shares[0] > 0.8 and shares[1] < 0.01, "at night the shade has %.2f of its light from the sky, in the rooms %.2f, and outside again %.2f" % shares)
+	c.presets.time_hours = was[1]
+	c.choose(was[0], true, false)
+	c.presets._show_target()
+	c.settle()
 
 
 static func _changes(c: Climate) -> void:

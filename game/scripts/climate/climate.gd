@@ -390,6 +390,13 @@ func _send() -> void:
 	if not sun.is_equal_approx(_given.get("climate_sun", Vector4.INF)):
 		_given["climate_sun"] = sun
 		RenderingServer.global_shader_parameter_set("climate_sun", sun)
+	# what comes through the leaves of the crowns at night (foliage.gdshader)
+	var above := presets.preset()
+	var c := NightLook.current().from_sky(above) * (NightLook.current().leaves * above.night)
+	var through := Vector3(c.r, c.g, c.b)
+	if not through.is_equal_approx(_given.get("climate_night_sky", Vector3.INF)):
+		_given["climate_night_sky"] = through
+		RenderingServer.global_shader_parameter_set("climate_night_sky", through)
 
 
 func _show(cam: Camera3D, delta: float) -> void:

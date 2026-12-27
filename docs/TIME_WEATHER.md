@@ -53,10 +53,18 @@ in the east (10° up), weak, very soft, no shadows.
 The house keeps its 26 m shadow range and 03:00 moon angle from the model.
 Out on the street the shadow map covers 110 m on a clear day on Forward+
 High or Ultra, with blended cascades. The other settings cover 60 m.
-[Weather and night](GRAPHICS.md#exterior-light) shorten the distance
-toward 32 m to leave more resolution for the foreground.
+[Weather](GRAPHICS.md#exterior-light) shortens the distance to leave more
+resolution for the foreground. At night the reach is a setting: 58 m on High
+and Ultra, 32 m below them, two thirds of it under a closed lid of cloud
+([The town at night](NIGHT_LIGHT.md)).
 
 ## The twelve looks in the files (Sunny and Foggy)
+
+In the town 03:00 and 20:00 are only where the files begin: the moon, the
+clouds, the lamps, the air and the film of every weather are then set anew from
+[`night_look.tres`](../game/presets/night_look.tres), as
+[The town at night](NIGHT_LIGHT.md) says. The house world shows the files as
+they are.
 
 | File | Sky | Fog | Key light | Street lights | Porch lights | Lamps in the house | Neighbours' lit windows |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -73,7 +81,7 @@ toward 32 m to leave more resolution for the foreground.
 | `2000_clear` | deep blue-black, stars, the moon low in the east | thin | moon, cold blue, low and long | on | on | on, brighter (people still up) | on, brighter |
 | `2000_foggy` | the fog's own colour | thick | moon, cold, soft in the fog | on, in halos | on | on, brighter | on, brighter |
 
-**03:00 Foggy is the old Night.** It holds exactly the values `main.gd` and
+**03:00 Foggy is the old Night** (in the house world). It holds exactly the values `main.gd` and
 `house_lights.gd` use by themselves. `-- --preset-check` applies it over the
 untouched scene and compares 64 values; all must be identical, on High and
 Low. The old Foggy Overcast Day became 10:00 Foggy, Dusk became 17:00
