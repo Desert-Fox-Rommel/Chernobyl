@@ -106,8 +106,8 @@ up in code, so a fresh export from Blender needs no hand edits:
 | --- | --- | --- | --- | --- |
 | Low | Integrated graphics and software rendering | 77% / 58% | Distance fog, no SDFGI, SSR or SSIL | 2048 positional atlas, no town street shadows, 4x anisotropy |
 | Medium | Integrated graphics with headroom or an entry-level discrete GPU | 86% / 72% | Distance fog and Low's lighting path | One nearby town street light casts shadows, 8x anisotropy |
-| High | Discrete GPU | 100% / 100% | Volumetric fog, SDFGI, SSR, SSIL | 4096 positional and directional atlases, up to three nearby town street shadows, 16x anisotropy |
-| Ultra | Discrete GPU with frame time and VRAM headroom | 100% / 100% | High effects with a 128 × 128 fog grid | High's street-light budget, 8192 directional atlas and 4x MSAA |
+| High | Discrete GPU | 100% / 100% | Volumetric fog, SDFGI, SSR, SSIL | 4096 positional and directional atlases, four nearby town street shadows at night, 16x anisotropy |
+| Ultra | Discrete GPU with frame time and VRAM headroom | 100% / 100% | High effects with a 128 × 128 fog grid | Six nearby town street shadows, 8192 directional atlas and 4x MSAA |
 
 All tiers keep the authored normal maps, decals, mipmaps, reflection probes,
 exposure and time-of-day choices. Forward+ uses FSR on Low and Medium, with
@@ -117,8 +117,9 @@ TAA by default and SMAA available through `-- --aa=smaa` or the saved
 
 On Compatibility all four tiers use distance fog. Low and Medium use
 bilinear upscaling. High and Ultra render at native resolution with 16x
-filtering. Ultra adds 2x MSAA. The number of nearby street lamps casting
-shadows rises from zero to one, two and three as the tier increases.
+filtering. Ultra adds 2x MSAA. Medium has one nearby street lamp that casts
+shadows, High and Ultra have three (`lamp_shadows` in
+`presets/night_look.tres`, see [docs/NIGHT_LIGHT.md](../docs/NIGHT_LIGHT.md)).
 Compatibility keeps the fine overhead lines visible by widening their
 coverage at a distance. Forward+ uses temporal filtering. The software
 Vulkan Town path skips SDFGI on CPU adapters to limit shared RAM use.
@@ -281,7 +282,8 @@ wherever it sees the sky. Indoors that is right; outdoors it floods the
 yard (the porch row of the Night column shows it: that is the original
 game's look, kept on purpose). Every look but 03:00 Foggy turns
 `sdfgi_read_sky_light` off; 03:00 Foggy keeps it on to stay identical. The town
-world turns it off for every preset, because there the player is outdoors.
+world has a sky of its own and reads that at every hour, exactly as strong as each
+look needs it for the light in its shade (`NightLook.sky_gain`).
 
 ### Presets and baked lightmaps
 
@@ -343,7 +345,7 @@ Every preset has an **Outdoors (town world only)** group: key light energy,
 how much the key light and the street lights light the fog, fog density,
 ambient and exposure. `world_town.tscn` is in the group `outdoor_world`, and
 `LightingPresets` then reads those values instead of the indoor ones and
-stops SDFGI from reading sky light. The house world never reads them, so
+gives SDFGI the light of the town's sky. The house world never reads them, so
 Night there is still exactly the original. Night's indoor fog values light
 the whole street's fog at once (the moon alone turned it white), which is
 why the town needs its own.

@@ -55,10 +55,11 @@ const FILE := "res://presets/night_look.tres"
 @export_range(0.0, 6.0, 0.01) var sky_fill := 3.6
 ## So many times as much under a clear sky: that is darker, but moonlit air and ground light up the shade.
 @export_range(0.5, 4.0, 0.01) var sky_fill_clear := 2.0
-## Dusk and dawn stay as they were made, but no darker than the night beside them: so many times its light in the
-## shade they have at least, and so many times its sky.
-@export_range(0.0, 3.0, 0.01) var evening_shade := 1.35
-@export_range(0.0, 4.0, 0.01) var evening_sky := 1.6
+## Dusk and dawn stay as they were made, but their shade has at least so many times the light it has in the night
+## beside them: under an open sky, and under a closed lid of cloud.
+@export var evening_shade := Vector2(1.35, 2.1)
+## Under a closed lid there is no red in the evening: it has the night's own sky, so many times as bright.
+@export_range(1.0, 6.0, 0.01) var evening_sky := 2.6
 ## What the wet ground sends back up, under eaves and branches.
 @export_range(0.0, 2.0, 0.01) var ground_bounce := 0.60
 ## How much of the sky comes through a leaf: what one sees of a crown from below.
@@ -215,8 +216,8 @@ const NIGHTS := ["0300", "2000"]
 const SKY_COLOURS := ["sky_top_color", "sky_horizon_color", "sky_cloud_lit", "sky_cloud_shade", "outdoor_distance_fog_color"]
 
 
-## The looks on either side of the night, and the night each of them borders on.
-const BESIDE := {"0600": "0300", "1700": "2000"}
+## The looks on either side of the night, with the night and the day each of them stands between.
+const BESIDE := {"0600": ["0300", "1000"], "1700": ["2000", "1300"]}
 
 
 ## Write this into the night looks of every weather. The town only: the house
@@ -237,9 +238,10 @@ func dress(looks: Dictionary) -> void:
 	for id: String in BESIDE:
 		for kind: String in moon_through:
 			var p: LightingPreset = looks.get("%s_%s" % [id, kind])
-			var dark: LightingPreset = looks.get("%s_%s" % [BESIDE[id], kind])
-			if p and dark:
-				_lead_over(p, dark)
+			var dark: LightingPreset = looks.get("%s_%s" % [BESIDE[id][0], kind])
+			var day: LightingPreset = looks.get("%s_%s" % [BESIDE[id][1], kind])
+			if p and dark and day:
+				_lead_over(p, dark, day, kind)
 
 
 func _dress(p: LightingPreset, kind: String, evening: bool) -> void:
@@ -247,6 +249,7 @@ func _dress(p: LightingPreset, kind: String, evening: bool) -> void:
 	var bright := float(cloud_through.get(kind, 1.0)) * (1.06 if evening else 1.0)
 	var thick := float(haze.get(kind, 0.01))
 	p.night = 1.0
+	p.air_light = 1.0
 	p.key_color = moon_color
 	p.outdoor_key_energy = moon_energy * float(moon_through[kind]) * (0.85 if evening else 1.0)
 	p.outdoor_key_volumetric_fog_energy = moon_in_air
@@ -274,18 +277,17 @@ func _dress(p: LightingPreset, kind: String, evening: bool) -> void:
 	p.shade_light = sky_fill * lerpf(sky_fill_clear, 1.0, smoothstep(0.0, 0.5, lid)) / FROM_SKY * _brightness(p)
 
 
-## The sky of an evening or an early morning, and what it gives the shade, are never darker than in the night beside
-## it. (The looks were made for a night that was black.) What they were made with is kept, for the next time.
-func _lead_over(p: LightingPreset, dark: LightingPreset) -> void:
+## An evening or an early morning is never darker than the night beside it. (The looks were made for a night that was
+## black: at five in the rain one saw less than at midnight.) The sky they were made with is kept for the next time.
+func _lead_over(p: LightingPreset, dark: LightingPreset, day: LightingPreset, kind: String) -> void:
 	if not p.has_meta("made"):
 		p.set_meta("made", SKY_COLOURS.map(func(what: String) -> Color: return p.get(what)))
-	var made: Array = p.get_meta("made")
+	var closed := overcast(kind) > 0.7
 	for i in SKY_COLOURS.size():
-		p.set(SKY_COLOURS[i], made[i])
-	var up := maxf(1.0, evening_sky * _brightness(dark) / _brightness(p))
-	for i in SKY_COLOURS.size():
-		p.set(SKY_COLOURS[i], lighter(made[i], up))
-	p.shade_light = maxf(_flat(p), evening_shade * dark.shade_light / p.outdoor_exposure_high)
+		p.set(SKY_COLOURS[i], lighter(dark.get(SKY_COLOURS[i]), evening_sky) if closed else p.get_meta("made")[i])
+	var wanted := (evening_shade.y if closed else evening_shade.x) * dark.shade_light / p.outdoor_exposure_high
+	p.shade_light = maxf(_flat(p), minf(wanted, 0.8 * day.shade_light))      # (a foggy noon is not bright either)
+	p.air_light = 0.5 if closed else 0.0
 
 
 ## A look as it was made, before all this.
@@ -384,7 +386,7 @@ func develop(env: Environment, p: LightingPreset) -> void:
 	env.tonemap_agx_white = lerpf(DAY_WHITE, white, p.night)
 	env.tonemap_agx_contrast = lerpf(DAY_STEEPNESS, steepness, p.night)
 	env.glow_hdr_threshold = lerpf(DAY_BLOOM_FROM, bloom_from, p.night)
-	env.volumetric_fog_ambient_inject = sky_in_air * p.night      # the haze itself is lit by the whole sky
+	env.volumetric_fog_ambient_inject = sky_in_air * p.air_light
 
 
 ## The last pass over the picture (post_fx.gdshader): its tint, its corners, its grain.
