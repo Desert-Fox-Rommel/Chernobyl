@@ -310,6 +310,7 @@ func _clock(at_once := false) -> void:
 	var dark := hours < 7.0 or hours > 17.5
 	var day := hours >= 6.0 and hours < 21.0
 	var cam := get_viewport().get_camera_3d()
+	StreetCar.shows = (presets as LightingPresets).preset().lamps_show if presets else 1.0
 	if line_four and not at_once:
 		line_four.watch(0.7, hours)
 	for d in drives:

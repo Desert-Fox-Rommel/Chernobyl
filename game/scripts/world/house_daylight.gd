@@ -102,6 +102,7 @@ func add_window(parent: Node, label: String, c: Vector3, inward: Vector3,
 	spot.spot_attenuation = 1.07
 	spot.light_specular = 0.165
 	spot.shadow_enabled = true
+	spot.shadow_bias = 1.0            # so wide a beam has coarse shadows: they drew waves on the wall across the room
 	spot.shadow_blur = 2.5
 	spot.light_volumetric_fog_energy = 0.0
 	spot.light_energy = 0.0

@@ -52,4 +52,7 @@ void fragment() {
 	}
 	float fade = 1.0 - rim * rim;
 	ALBEDO = light * (thick * max(b - a, 0.0) / (h * 8.0 * 4.0) * sum * fade * fade);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	ALBEDO = pow(ALBEDO * 0.4, vec3(1.0 / 2.2));           // light is taken for a colour there, and added behind the film
+#endif
 }

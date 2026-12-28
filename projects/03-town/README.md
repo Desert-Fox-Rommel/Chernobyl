@@ -34,6 +34,7 @@ original central blocks.
 | `tk/facade.py` | Close-up dressing: window interiors and lit rooms, shutters, brackets, plaques, lanterns, porch furniture. |
 | `tk/store.py` | Ridge Gas & Grocery at the end of Mill Road, and the Chernobyl mill in the distance. |
 | `detail_maps.py` | Detail-pass decals, flat-material texture sets, and a normal + ORM map for every generated decal (run by `derive.py`). |
+| `loose_things.py` | Fallen leaves and lost papers for the ground, cut out of the game's photo atlases and laid where the drawn ones of `derive.py` and `detail_maps.py` lie; the game uses these (`photo_textures.gd`). |
 | `godot_imports.py` | Sets VRAM compression on newly imported town textures in `game/`. |
 | `build.py` | Blender entry point: `kit`, `town` and `stills` stages. |
 | `kit.blend` | The kit catalogue laid out for inspection. |
@@ -45,6 +46,7 @@ original central blocks.
 ```bash
 python projects/03-town/assets.py                              # fetch textures (once)
 python projects/03-town/derive.py                              # derived maps and decals
+python projects/03-town/loose_things.py                        # leaves and papers on the ground, out of the photo atlases
 python projects/03-town/district_signs.py                      # enamel signs
 python projects/03-town/domestic/patterns.py                   # domestic art
 godot --headless --path game --script ../projects/03-town/domestic/relief.gd

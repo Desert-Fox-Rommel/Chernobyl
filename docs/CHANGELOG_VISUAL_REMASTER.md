@@ -48,6 +48,7 @@ The panorama is 2048 × 1024. All new game images use Git LFS.
 
 ![Wet road, shopfront and picket reflections under fog](visual-remaster/rain.jpg)
 
+[14 Ashgrove at 03:00, Compatibility Ultra](visual-remaster/ashgrove-night.jpg) ·
 [Market, west approach and mill](visual-remaster/weather.jpg) ·
 [Porch, car and autumn ground](visual-remaster/detail.jpg) ·
 [Clouds and low sun](visual-remaster/sky.jpg)

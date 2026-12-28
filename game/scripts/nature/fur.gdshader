@@ -28,6 +28,7 @@ void vertex() {
 
 void fragment() {
 	vec3 c = texture(coat, UV).rgb * tint;
+	c = 0.018 + 0.982 * c;               // the blackest hair there is still sends a little back
 	float wet = clamp(climate_wet, 0.0, 1.0);
 	c *= mix(1.0, 0.66, wet);
 	float white = smoothstep(0.75, 1.0, high) * climate_snowing * 0.45;

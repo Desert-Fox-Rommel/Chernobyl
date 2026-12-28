@@ -37,10 +37,12 @@ box is ticked again. Both are saved. `-- --climate=storm` starts with one.
   where the gutter runs over. Splashes and rings are where the drops land. At
   night a drop shows where it falls past a lamp, and hardly anywhere else.
 - **Streets** are dark and shine after 20 seconds of rain and are dry again two and
-  a half minutes after it. Steps splash on them. At night every lamp, window and
+  a half minutes after it, with every stain and crack in them. Steps splash on them.
+  At night, and on a dull evening as soon as the lamps are lit, every lamp, window and
   headlight draws a long broken streak on them ([more](NIGHT_LIGHT.md)).
 - **Snow** lies after a good minute on everything that has no roof, thin at first,
-  and melts in under two, sooner in rain. It crunches underfoot.
+  and on top of whatever lies on the road; it melts in under two, sooner in rain. It
+  crunches underfoot.
 - **Tracks.** Everything that treads or rolls on lying snow leaves its mark: the
   player's boots, the neighbours' shoes, hooves, paws, the rabbit's four feet at a
   time, tyres, four of them where a car has turned. Snow that goes on falling fills
@@ -128,11 +130,19 @@ for the night `climate_night_sky` (what a leaf lets through of it) and `climate_
   rime needs), how long it lasts and what it can turn into. If its light is new as well, add it
   to `climate_looks.gd`.
 - **A new material that gets wet** goes into `WETTABLE` by its name.
+- **A see-through card on the ground** (tyre marks, papers, leaves) has to be drawn
+  before the snow, or it lies on top of it: `Climate._lay_under_snow()` sees to those in
+  the town's `decals_*` and `close_*`; a new one takes `Precipitation.UNDER_SNOW` for
+  its `render_priority`. Decals that lie on the ground get wet by themselves.
 - **The roads, lawns, leaves, trees and parked cars** have shaders that know how damp
   they are: `WetPaving.moisture()` works it out from the look and counts the rain in,
   and `Climate` has it worked out again while the wet comes or goes. A new one of that
   sort takes its number there, not from `WETTABLE`.
 - **Something new that walks** gets a line in `GAITS` (`snow_tracks.gd`).
+- **Something new that moves about on the ground**, or lies over it as the snow does,
+  goes through `HouseLights.keep_clean()`. The road's patches, cracks, stains and wet
+  leaves are decals, and a decal paints whatever stands in its box: shoes, paws, tyres,
+  and the snow itself.
 - **Something else on a cord or a hook** is a `Hanging`: how long it is, how light, how
   much wind gets there. `WindThings._lift_out()` takes a piece out of the town's own
   models, so that it can move.

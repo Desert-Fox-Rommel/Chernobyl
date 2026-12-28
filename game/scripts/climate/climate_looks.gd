@@ -90,6 +90,7 @@ static func make(clear: LightingPreset, foggy: LightingPreset, kind: String) -> 
 	if not clear.street_lights_on and float(k["lamps"]) > 0.0:
 		m.street_lights_on = true
 		m.street_energy_scale = 0.6 * float(k["lamps"])
+		m.lamps_show = NightLook.current().lamps_by_day
 		m.porch_lights_on = true
 		m.porch_energy_scale = 0.5 * float(k["lamps"])
 		m.window_glow_scale = maxf(clear.window_glow_scale, 0.75 * float(k["lamps"]))

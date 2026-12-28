@@ -33,7 +33,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import animals                                                                              # noqa: E402
 from animals import LEGS, TROT, WALK, export, gait, join, linear, load, planted, save, srgb, thin   # noqa: E402
-from beast import Frame, build, bump, parts, smooth, step, wave                             # noqa: E402
+from beast import Body, Frame, bump, parts, smooth, step, wave                              # noqa: E402
 
 SIZE = 1024
 
@@ -265,123 +265,11 @@ def toned(gain=1.0, colour=1.0, deep=1.0):
     return f
 
 
-# --- A body the clips fit themselves to ---------------------------------------------------------------
-
-class Body:
-    def __init__(self, o, J, voxel, leg, close=False):
-        self.J = J
-        self.rig = build(o, J, voxel, close)
-        self.rig.stand(J["htip"][1], J["ftip"][1], J["htip"][2], J["ftip"][2])
-        self.s = (J["hip"][2] - J["htip"][2]) / leg           # against the dog, or the cat, the clips were made with
-        self.q = math.sqrt(self.s)                             # short legs go faster
-        order = self.rig.order
-        at = {b: i for i, b in enumerate(order)}
-        n = len(o.data.vertices)
-        self.v = np.ones((n, 4))
-        co = np.empty(n * 3)
-        o.data.vertices.foreach_get("co", co)
-        self.v[:, :3] = co.reshape(-1, 3)
-        self.w = np.zeros((n, len(order)))
-        names = [g.name for g in o.vertex_groups]
-        for v in o.data.vertices:
-            for g in v.groups:
-                self.w[v.index, at[names[g.group]]] = g.weight
-        self.at = at
-
-    def skin(self, fr, some=slice(None)):
-        """Where the skin (or some of it) is in this frame."""
-        pose, out, v = self.rig.pose(fr), 0.0, self.v[some]
-        for b, i in self.at.items():
-            w = self.w[some, i]
-            if w.any():
-                out = out + w[:, None] * (v @ np.array(pose[b] @ self.rig.rest[b].inverted()).T)[:, :3]
-        return out
-
-    def down(self, fr, *bones, to=0.0):
-        """Let the body down (or up) until the skin of these bones touches the ground."""
-        mine = self.w[:, [self.at[b] for b in self.at if b.split("_")[0] in bones]].sum(1) > 0.5
-        fr.shift.z += to - float(np.percentile(self.skin(fr, mine)[:, 2], 0.6))
-
-    def sit(self, fr, high=0.96, ahead=0.03, most=1.0):
-        """Sit it down: the rump on the ground, the shoulders over the fore feet, the back as steep as that takes."""
-        blade = Vector(self.J["blade"])
-        low, top = 0.25, most
-        for _ in range(14):
-            lean = (low + top) / 2
-            fr.turn = (-lean, fr.turn[1], fr.turn[2])
-            fr.shift.z = 0.0
-            self.down(fr, "hips", "thigh", "shin", "hock", "toes")
-            if self.rig.where(self.rig.pose(fr), "blade_L", blade).z < blade.z * high:
-                low = lean
-            else:
-                top = lean
-        fr.shift.y += blade.y + ahead * self.s - self.rig.where(self.rig.pose(fr), "blade_L", blade).y
-        print("  sits with its back at %d degrees" % math.degrees(lean))
-        return lean
-
-    def lay(self, fr, ways):
-        """The tail, bone by bone: how steep each part goes (degrees, + up), and its turn to the left of the one before."""
-        for b, (up, yaw) in zip(self.rig.tail, ways):
-            fr.bend.pop(b, None)
-            d = self.rig.pose(fr)[b].to_3x3() @ Vector((0, 1, 0))
-            flat = max(math.hypot(d.y, d.z), 1e-4)
-            to = math.asin(max(-1.0, min(1.0, math.sin(math.radians(up)) / flat)))
-            now = math.atan2(d.z, d.y)
-            if d.y < 0:
-                to = math.pi - to
-            fr.bend[b] = ((to - now + math.pi) % math.tau - math.pi, yaw, 0.0)
-
-    def paws_down(self, fr):
-        """The legs it lies on: turn the lower part of each until its foot rests on the ground."""
-        for leg, (angles, lean) in list(fr.lie.items()):
-            hind, side = leg.split("_")
-            foot = ("hock_", "toes_") if hind == "hind" else ("wrist_", "hand_")
-            mine = self.w[:, [self.at[n + side] for n in foot]].sum(1) > 0.5
-            part = 1 if hind == "hind" else 2
-            low, top = -30.0, 34.0
-            for _ in range(9):
-                more = (low + top) / 2
-                fr.lie[leg] = (tuple(a + (more if i == part else 0.0) for i, a in enumerate(angles)), lean)
-                z = float(np.percentile(self.skin(fr, mine)[:, 2], 2))
-                if (z > 0.001) == (hind != "hind"):    # the forearm points ahead and goes down with more; the shin points back
-                    low = more
-                else:
-                    top = more
-
-    def tail_down(self, fr, *turns, thick=0.012, steep=68.0):
-        """Let the tail hang to the ground and lie there, each part turned so much to the left of the one before."""
-        ways = []
-        for b, turn in zip(self.rig.tail, turns):
-            fr.bend.pop(b, None)
-            m = self.rig.pose(fr)[b]
-            long = self.rig.arm.data.bones[b].length
-            fall = max(-math.sin(math.radians(steep)), min(math.sin(math.radians(25)), (thick * self.s - m.translation.z) / long))
-            ways.append((math.degrees(math.asin(fall)), turn))
-            self.lay(fr, ways)
-
-    def chin(self, fr, height, level=0.62):
-        """Bend the neck until the chin lies on the ground, the head kept level."""
-        low, top = 0.0, 2.6
-        keep = dict(fr.bend)
-        for _ in range(16):
-            bend = (low + top) / 2
-            fr.bend = dict(keep)
-            fr.add(["neck", "neck2"], pitch=bend)
-            fr.add(["head"], pitch=-bend * level)
-            pose = self.rig.pose(fr)
-            z = min(self.rig.where(pose, "head", (0, *self.J[n])).z for n in ("chin", "nose"))
-            if z > height:
-                low = bend
-            else:
-                top = bend
-        return bend
-
-
 # --- What dogs do --------------------------------------------------------------------------------------
 
-def dog_clips(b, mouth=0.5, neck=0.0, tail=0.0, curl=0.0, ears=1.0, wag=1.0):
+def dog_clips(b, mouth=0.5, neck=0.0, tail=0.0, curl=0.0, ears=1.0, wag=1.0, thick=0.012):
     """mouth: how far it may open. neck: its head higher (-) or lower than it was modelled. tail: carried so much
-    higher than modelled, and curled. ears: how loose they are."""
+    higher than modelled, and curled. ears: how loose they are. thick: half of the tail's thickness, metres."""
     rig, s, q, J = b.rig, b.s, b.q, b.J
     tails = rig.tail
 
@@ -430,7 +318,7 @@ def dog_clips(b, mouth=0.5, neck=0.0, tail=0.0, curl=0.0, ears=1.0, wag=1.0):
         fr.add(["neck", "neck2"], pitch=up * 0.42 + neck * 0.5 + 0.03 * wave(t), yaw=0.16 * wave(t, 1, 0.15))
         fr.add(["head"], pitch=up * 0.58 - neck * 0.4, yaw=0.18 * wave(t, 1, 0.1), roll=0.12 * bump(t, 0.55, 0.8))
         going = wag * bump(t, 0.3, 0.95)
-        b.tail_down(fr, 0.12, 0.45 * going * wave(t, 7), 0.30 * going * wave(t, 7, -0.1))
+        b.tail_down(fr, 0.12, 0.45 * going * wave(t, 7), 0.30 * going * wave(t, 7, -0.1), thick=thick)
         return fr
 
     def flat(up):
@@ -454,7 +342,7 @@ def dog_clips(b, mouth=0.5, neck=0.0, tail=0.0, curl=0.0, ears=1.0, wag=1.0):
         b.chin(fr, 0.012 * s)
         fr.add(["neck", "neck2"], yaw=0.20)
         fr.add(["ear_L"], pitch=-0.3 * bump(t, 0.4, 0.46))
-        b.tail_down(fr, 0.4, 0.5, 0.5)
+        b.tail_down(fr, 0.4, 0.5, 0.5, thick=thick)
         return fr
 
     def down(t):
@@ -466,7 +354,7 @@ def dog_clips(b, mouth=0.5, neck=0.0, tail=0.0, curl=0.0, ears=1.0, wag=1.0):
         fr.add(["neck", "neck2"], pitch=0.02 + neck * 0.5 + 0.04 * wave(t), yaw=0.22 * wave(t, 1, 0.2))
         fr.add(["head"], pitch=0.06, yaw=0.20 * wave(t, 1, 0.12), roll=0.08 * bump(t, 0.6, 0.8))
         going = 0.3 * wag * wave(t, 6) * bump(t, 0.1, 0.5)
-        b.tail_down(fr, 0.3, 0.25 + going, 0.25 + going)
+        b.tail_down(fr, 0.3, 0.25 + going, 0.25 + going, thick=thick)
         return fr
 
     def walk(t):
@@ -739,7 +627,7 @@ def dog_dobermann():
              hip=(0.055, 0.205, 0.470), stifle=(0.085, 0.155, 0.320), hock=(0.085, 0.300, 0.170), hball=(0.085, 0.265, 0.045), htip=(0.085, 0.210, 0.012),
              blade=(0.050, -0.185, 0.590), shoulder=(0.080, -0.330, 0.420), elbow=(0.085, -0.240, 0.335), carpus=(0.085, -0.270, 0.135), fball=(0.085, -0.288, 0.045), ftip=(0.085, -0.345, 0.012))
     b = Body(o, scaled(J, k), 0.013, DOG_LEG)
-    dog_clips(b, mouth=0.25, ears=0.9, wag=0.6)
+    dog_clips(b, mouth=0.25, ears=0.9, wag=0.6, thick=0.034)
     export("dog_dobermann", o, b.rig, {"eyes": "picture", "long": round(0.555 * k, 3)})
 
 

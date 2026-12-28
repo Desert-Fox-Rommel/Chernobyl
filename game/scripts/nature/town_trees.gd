@@ -30,6 +30,8 @@ const NEAR := 72.0
 ## What lies under a tree: colour of the carpet of leaves.
 const FALLEN := {"maple_red": Color(1.15, 0.62, 0.42), "maple_gold": Color(1.25, 0.98, 0.50),
 	"oak": Color(0.92, 0.72, 0.52), "birch": Color(1.20, 1.05, 0.55)}
+## The same leaves when they are soaked: brown, whatever tree they fell from.
+const SOAKED := Color(0.68, 0.79, 0.81)
 
 ## The trees of the gardens as they stand: [kind, Transform3D, name] (Wildlife looks for branches and trunks).
 static var standing: Array = []
@@ -38,6 +40,7 @@ var stats := {"garden": 0, "wild": 0}
 var _kinds := WoodKinds.new()
 var _taken: Array = []          # [kind, Transform3D]
 var _under: Array = []          # [foot, radius, colour]
+var _carpets: Array = []        # [Decal, its colour when dry]
 
 
 func takes(mi: MeshInstance3D) -> bool:
@@ -106,5 +109,13 @@ func carpets(wp: WorldPass) -> void:
 		for k in 2:
 			var a := (u[0] as Vector3).x * 1.7 + k * 2.4
 			var off := Vector3(cos(a), 0, sin(a)) * r * 0.35
-			wp.decal(PhotoTextures.GEN + "fallen_leaves_ground.png", (u[0] as Vector3) + off + Vector3(0, 0.25, 0), Vector3.DOWN,
-				r * 1.5, r * 1.5, 1.1, u[2], Vector3(cos(a * 1.9), 0, sin(a * 1.9)), 55.0)
+			# 35 cm up and down: the boards of a porch, 43 cm up, stay clean
+			_carpets.append([wp.decal(PhotoTextures.GEN + "fallen_leaves_ground.png", (u[0] as Vector3) + off, Vector3.DOWN,
+				r * 1.5, r * 1.5, 0.7, u[2], Vector3(cos(a * 1.9), 0, sin(a * 1.9)), 55.0), u[2]])
+
+
+## `dull` 0..1: soaked, or without the sun. Red carpets looked like embers in the light of the lamps.
+func weather(dull: float) -> void:
+	for c: Array in _carpets:
+		if is_instance_valid(c[0]):
+			(c[0] as Decal).modulate = (c[1] as Color).lerp(SOAKED, 0.88 * dull)

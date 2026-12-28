@@ -31,6 +31,9 @@ const STARTS := [[Vector3(-28.0, 0, 11.5), Vector3(0.97, 0, 0.12)], [Vector3(-24
 	[Vector3(-20.0, 0, 18.9), Vector3(1.0, 0, 0.0)], [Vector3(2.0, 0, 21.0), Vector3(0.1, 0, 1.0)],
 	[Vector3(5.0, 0, 24.0), Vector3(-0.08, 0, 1.0)], [Vector3(3.5, 0, 30.0), Vector3(0.05, 0, 1.0)],
 	[Vector3(1.0, 0, 36.0), Vector3(0.0, 0, 1.0)], [Vector3(-14.0, 0, 13.0), Vector3(0.95, 0, 0.2)]]
+## Sheets of floor_papers_atlas.png (of its 2048 pixels): four letters, and the yellow one the flyers are.
+const PAPERS := [Rect2(83, 39, 344, 434), Rect2(1096, 39, 368, 433), Rect2(84, 1063, 346, 433), Rect2(1090, 1576, 379, 433)]
+const FLYER := Rect2(1111, 1064, 337, 433)
 var wp: WorldPass
 var rng := RandomNumberGenerator.new()
 var _sheets: Array[Sheet] = []
@@ -72,8 +75,8 @@ static func attach(world_pass: WorldPass) -> Dictionary:
 
 func _build() -> Dictionary:
 	rng.seed = 6400
-	var paper := _paper_material(Color(0.82, 0.8, 0.72))
-	var flyer := _paper_material(Color(0.86, 0.78, 0.5))
+	var papers := PAPERS.map(func(sheet: Rect2) -> Material: return _paper_material(Color(0.88, 0.86, 0.78), false, sheet))
+	var flyer := _paper_material(Color(0.92, 0.86, 0.66), false, FLYER)
 	for i in SHEETS:
 		var s: Vector3 = STARTS[i][0]
 		var dir: Vector3 = (STARTS[i][1] as Vector3).normalized()
@@ -84,7 +87,7 @@ func _build() -> Dictionary:
 		quad.size = Vector2(rng.randf_range(0.28, 0.42), rng.randf_range(0.36, 0.55)) if i % 3 else Vector2(0.21, 0.29)
 		var mi := MeshInstance3D.new()
 		mi.mesh = quad
-		mi.material_override = paper if i % 3 else flyer
+		mi.material_override = papers[i % papers.size()] if i % 3 else flyer
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visibility_range_end = 60.0
 		add_child(mi)
@@ -127,8 +130,16 @@ func _build() -> Dictionary:
 	return stats
 
 
-func _paper_material(c: Color, thin := false) -> StandardMaterial3D:
+func _paper_material(c: Color, thin := false, sheet := Rect2()) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
+	m.resource_name = "wind_paper"           # the rain soaks it (climate.gd)
+	if sheet.has_area():
+		m.albedo_texture = PhotoTextures.tex("floor_papers_atlas.png")
+		m.uv1_offset = Vector3(sheet.position.x, sheet.position.y, 0.0) / 2048.0
+		m.uv1_scale = Vector3(sheet.size.x, sheet.size.y, 2048.0) / 2048.0
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.alpha_scissor_threshold = 0.4
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	m.albedo_color = c
 	m.roughness = 0.9
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED

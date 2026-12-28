@@ -15,11 +15,13 @@ const TYPES := {
 const REFLECTION := "res://scripts/world/shaders/road_reflection.gdshader"
 var _reflections: Dictionary[String, ShaderMaterial] = {}
 var _materials: Dictionary[String, ShaderMaterial] = {}
-var soaked := 0.0                    # 0..1: how wet the night's street is
+var soaked := 0.0                    # 0..1: how much water lies on the street
+var pools := StandingWater.new()     # where it stands, for the puddles that lie there on a dry day
 var shone := {}                      # the lamps it shows from afar: count, at, light (graphics/wet_glints.gd)
 
 
 func dress(town: Node3D) -> void:
+	var paved: Array[AABB] = []
 	for node: MeshInstance3D in town.find_children("*", "MeshInstance3D", true, false):
 		var cut := node.name == &"road_patches"
 		if not node.mesh or not (cut or node.name.begins_with("ground_")):
@@ -32,6 +34,16 @@ func dress(town: Node3D) -> void:
 			if key == "road_patch" and not cut:
 				continue
 			node.set_surface_override_material(i, surface(key))
+			paved.append(node.global_transform * node.get_aabb())
+	pools.gather(town.get_parent_node_3d(), paved)
+	for key in _materials:
+		_give_pools(_materials[key])
+
+
+func _give_pools(m: ShaderMaterial) -> void:
+	if pools.map:
+		m.set_shader_parameter("pools", pools.map)
+		m.set_shader_parameter("pools_within", Vector4(pools.area.position.x, pools.area.position.y, pools.area.size.x, pools.area.size.y))
 
 
 func surface(key: String) -> ShaderMaterial:
@@ -48,19 +60,22 @@ static func moisture(preset: LightingPreset) -> float:
 	return lerpf(damp, 1.0, Climate.current.wet) if Climate.current else damp
 
 
-## `night` 0..1: how far the street has the light of res://presets/night_look.tres, and its wet with it.
-func weather(wetness: float, detailed: bool, night := 0.0) -> void:
+## `lying` 0..1: how far the street has the water of res://presets/night_look.tres, at night and wherever it has rained.
+## `night`: how far it soaks as dark as it is told there (by day wet stone is still stone).
+func weather(wetness: float, detailed: bool, lying := 0.0, night := 0.0) -> void:
 	# Forward+ High and Ultra have native screen reflections. Skip the
 	# extra draw on dry roads or when the cheaper quality tiers are used.
 	var gl := GraphicsQuality.compatibility()
 	var rain := smoothstep(0.56, 0.93, wetness)
 	var look := NightLook.current()
 	var bank := lerpf(0.62, 0.20, look.puddles)
-	soaked = rain * night
+	soaked = rain * lying
+	var up := smoothstep(0.05, 0.45, soaked)
+	pools.put_away(up)
 	var wet := {
 		"moisture": wetness, "detailed": detailed, "soaked": soaked,
-		"still_rough": lerpf(0.16, look.puddle_roughness, night),
-		"banks": Vector2(0.29, 0.56).lerp(Vector2(bank - 0.05, bank + 0.11), night),
+		"still_rough": lerpf(0.16, look.puddle_roughness, lying),
+		"pools_up": up, "banks": Vector2(0.29, 0.56).lerp(Vector2(bank - 0.05, bank + 0.11), lying),
 		"ring_strength": look.ripples, "ring_reach": look.ripple_reach
 	}
 	for key in _materials:
@@ -80,9 +95,11 @@ func weather(wetness: float, detailed: bool, night := 0.0) -> void:
 			layer.shader = load(REFLECTION)
 			layer.render_priority = -122
 			layer.set_shader_parameter("water", base.get_shader_parameter("water"))
+			_give_pools(layer)
 			_reflections[key] = layer
 		var reflection := _reflections[key]
 		reflection.set_shader_parameter("rain", rain)
+		reflection.set_shader_parameter("pools_up", up)
 		reflection.set_shader_parameter("retention", base.get_shader_parameter("retention"))
 		if base.next_pass != reflection:
 			base.next_pass = reflection
@@ -109,4 +126,5 @@ func _make(key: String) -> ShaderMaterial:
 	surface.set_shader_parameter("gain", spec[1])
 	surface.set_shader_parameter("retention", spec[2])
 	surface.set_shader_parameter("frequency", spec[3])
+	_give_pools(surface)
 	return surface

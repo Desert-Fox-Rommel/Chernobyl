@@ -383,6 +383,8 @@ func _build() -> bool:
 	_fit_height()
 	LoadTimes.mark("    rig: fit")
 	CharacterLook.apply(model, "--flat-look" in OS.get_cmdline_user_args())
+	for part: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
+		TownShade.body(part, ["lashes", "eyes"], ["hair"])
 	_webbing = model.find_child("ShoulderSling", true, false) as MeshInstance3D
 	if _webbing:
 		_webbing.hide()
@@ -799,6 +801,9 @@ func _attach_rifle() -> void:
 	scale_here = maxf(scale_here, 0.0001)
 	rifle.transform = Transform3D(RIFLE_BASIS.scaled(Vector3.ONE / scale_here), RIFLE_OFFSET / scale_here)
 	_open_sight()
+	for part: MeshInstance3D in rifle.find_children("*", "MeshInstance3D", true, false):
+		if part.get_aabb().get_longest_axis_size() < 0.1:
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # trigger, bolt, charging handle
 	grip = LeftHandGrip.new()
 	grip.name = "LeftHandGrip"
 	skeleton.add_child(grip)

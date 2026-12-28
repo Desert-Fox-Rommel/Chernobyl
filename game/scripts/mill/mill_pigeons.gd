@@ -152,14 +152,15 @@ func _blob(st: SurfaceTool, c: Vector3, r: Vector3, col: Color) -> void:
 
 # --- What they leave -----------------------------------------------------------
 
+const SQUARE := 16.0                 # metres of floor to a mesh: how far off the mess is gets measured from the middle of one
+
+
 func _mess(perches: Array[Transform3D]) -> void:
 	var space := get_world_3d().direct_space_state
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var feathers := SurfaceTool.new()
-	feathers.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var squares := {}                # [what fell, feathers], each a SurfaceTool
 	for xf in perches:
 		var o := xf.origin
+		var st: SurfaceTool = _square(squares, o)[0]
 		# spatters on whatever is below the perch: the floor, a loom, a cart
 		for k in rng.randi_range(4, 10):
 			var p := Vector3(o.x + rng.randf_range(-0.4, 0.4), o.y - 0.1, o.z + rng.randf_range(-0.35, 0.35))
@@ -189,31 +190,41 @@ func _mess(perches: Array[Transform3D]) -> void:
 		var hit := space.intersect_ray(q)
 		if hit.is_empty() or (hit["position"] as Vector3).y > F + 0.05:
 			continue          # on a machine: leave it
-		_feather(feathers, Vector3(p.x, F + 0.006, p.z))
+		_feather(_square(squares, p)[1], Vector3(p.x, F + 0.006, p.z))
 		stats["feathers"] += 1
 	# one dead on the floor of the bay, on its back
 	var dead := Transform3D(Basis(Vector3.UP, 0.7) * Basis(Vector3.FORWARD, PI * 0.92), Vector3(3.3, F + 0.17, 140.0))
-	feathers.append_from(_pigeon_mesh(), 0, dead)
-	var mesh := ArrayMesh.new()
-	st.generate_normals()
-	st.commit(mesh)
+	(_square(squares, dead.origin)[1] as SurfaceTool).append_from(_pigeon_mesh(), 0, dead)
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	m.roughness = 0.9
-	mesh.surface_set_material(0, m)
-	feathers.generate_normals()
-	feathers.commit(mesh)
 	var fm := StandardMaterial3D.new()
 	fm.vertex_color_use_as_albedo = true
 	fm.roughness = 0.85
 	fm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mesh.surface_set_material(1, fm)
-	var node := MeshInstance3D.new()
-	node.name = "pigeon_mess"
-	node.mesh = mesh
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.visibility_range_end = 30.0
-	add_child(node)
+	for square: Vector2i in squares:
+		var mesh := ArrayMesh.new()
+		for i in 2:
+			var part: SurfaceTool = squares[square][i]
+			part.generate_normals()
+			part.commit(mesh)
+			if mesh.get_surface_count() > 0 and mesh.surface_get_material(mesh.get_surface_count() - 1) == null:
+				mesh.surface_set_material(mesh.get_surface_count() - 1, [m, fm][i])
+		var node := MeshInstance3D.new()
+		node.name = "pigeon_mess_%d_%d" % [square.x, square.y]
+		node.mesh = mesh
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.visibility_range_end = 30.0
+		add_child(node)
+
+
+func _square(squares: Dictionary, at: Vector3) -> Array:
+	var square := Vector2i(floori(at.x / SQUARE), floori(at.z / SQUARE))
+	if not squares.has(square):
+		squares[square] = [SurfaceTool.new(), SurfaceTool.new()]
+		for st: SurfaceTool in squares[square]:
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	return squares[square]
 
 
 func _splat(st: SurfaceTool, c: Vector3, r: float) -> void:

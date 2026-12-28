@@ -10,6 +10,9 @@ uniform sampler2D aggregate : source_color, filter_linear_mipmap_anisotropic, re
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D response : filter_linear_mipmap, repeat_enable;
 uniform sampler2D water : filter_linear_mipmap, repeat_enable;
+uniform sampler2D pools : hint_default_black, filter_linear_mipmap, repeat_disable;
+uniform vec4 pools_within = vec4(0.0, 0.0, 1.0, 1.0);
+uniform float pools_up = 0.0;           // how far the water has risen there, for the pictures of it
 uniform float moisture = 0.85;
 uniform float gain = 1.0;
 uniform float frequency = 1.0;
@@ -47,6 +50,9 @@ void fragment() {
 	}
 	float flat_ground = smoothstep(0.56, 0.98, facing_up);
 	float depth = film * retention * flat_ground;
+	if (pools_up > 0.0) {
+		depth += pools_up * road_pool(pools, pools_within, ground);
+	}
 	float damp = max(smoothstep(0.05, 0.53, depth), soaked) * moisture;
 	// The stones that stick out keep their heads above water at the edge of a puddle.
 	float standing = smoothstep(banks.x, banks.y, depth + 0.05 * (1.0 - dry.r)) * moisture;
@@ -61,11 +67,13 @@ void fragment() {
 	// pulled long there and breaks up here.
 	float worn = dry.g - 0.29 * damp;
 	float wet_rough = film_rough * (0.72 + 0.85 * dry.g) * (1.18 - 0.62 * smoothstep(0.10, 0.52, film));
+	// Water lies level, over a pothole too.
+	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, standing * pools_up));
 	float still = still_rough;
+	float finest = max(length(dFdx(ground)), length(dFdy(ground)));       // out here: in the branch the next pixel may have none
 	if (climate_rain * ring_strength > 0.01 && standing > 0.02) {
 		// Rings close by; further off they are finer than a pixel and only make the water rougher.
 		float away = length(VERTEX);
-		float finest = max(length(dFdx(ground)), length(dFdy(ground)));
 		float seen = (1.0 - smoothstep(ring_reach * 0.55, ring_reach, away)) * (1.0 - smoothstep(0.012, 0.045, finest));
 		vec2 tilt = vec2(0.0);
 		if (seen > 0.01) {
@@ -85,5 +93,8 @@ void fragment() {
 		vec3 up = normalize(TANGENT * lean.x + BINORMAL * lean.y + NORMAL);
 		vec3 lit = wet_glints(position_ws, (INV_VIEW_MATRIX * vec4(up, 0.0)).xyz, (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, ROUGHNESS);
 		EMISSION = min(lit, vec3(8.0)) * (soaked * damp);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		EMISSION = pow(EMISSION, vec3(1.0 / 2.2));         // light is taken for a colour there
+#endif
 	}
 }

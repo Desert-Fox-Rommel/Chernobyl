@@ -152,6 +152,7 @@ func _drop(kind: String, from: Vector3, district := false) -> void:
 	mi.mesh = _mesh(kind)
 	mi.visibility_range_end = 60.0
 	body.add_child(mi)
+	TownShade.attach([mi])
 	add_child(body)
 	var up := Basis(Vector3.UP, _rng.randf() * TAU)
 	if kind in ["can", "bottle", "plank"] and _rng.randf() < 0.6:

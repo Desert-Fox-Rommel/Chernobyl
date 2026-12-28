@@ -31,7 +31,7 @@ static func _load() -> void:
 	var bark := _material("bark", "stem.gdshader", {})
 	bark.set_shader_parameter("bark_tex", load("res://assets/town/textures/gen/bark_oak.png"))
 	bark.set_shader_parameter("tile", Vector2(1.0, 1.6))
-	bark.set_shader_parameter("tint", Vector3(0.62, 0.58, 0.54))
+	bark.set_shader_parameter("tint", Vector3(1.38, 1.29, 1.20))      # with the shade painted on it, as bright as the bark of the old trees
 	var scene := (load(FOLDER + "trees.glb") as PackedScene).instantiate()
 	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		var mesh := mi.mesh as ArrayMesh

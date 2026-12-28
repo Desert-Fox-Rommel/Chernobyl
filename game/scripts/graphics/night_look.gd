@@ -5,8 +5,9 @@ extends Resource
 ##
 ## Open that file in the inspector (or in a text editor), change a number, save.
 ## A game that was started from the editor shows the change within a second; the
-## next start of any other build has it. By day none of this is used, and dusk
-## and dawn go gradually from the one to the other (LightingPreset.night).
+## next start of any other build has it. By day none of this is used, but for the
+## water in the street when it rains; dusk and dawn go gradually from the one to
+## the other (LightingPreset.night).
 ##
 ## docs/NIGHT_LIGHT.md goes through it with pictures, and says what to try first.
 
@@ -17,9 +18,6 @@ const FILE := "res://presets/night_look.tres"
 @export var moon_color := Color(0.73, 0.81, 0.93)
 ## On a clear night. The weather takes its share off this.
 @export_range(0.0, 3.0, 0.01) var moon_energy := 0.72
-## So much of it on the Compatibility renderer, which adds a light that throws shadows to the finished picture, behind
-## the film: there it counts twice.
-@export_range(0.1, 1.0, 0.01) var moon_compatibility := 0.52
 ## What each weather lets through, 0 to 1.
 @export var moon_through: Dictionary[String, float] = {"clear": 1.0, "hazy": 0.82, "normal": 0.78, "windy": 0.62,
 	"foggy": 0.34, "drizzle": 0.38, "rain": 0.32, "storm": 0.24, "snow": 0.55}
@@ -65,6 +63,9 @@ const FILE := "res://presets/night_look.tres"
 @export var evening_shade := Vector2(1.6, 2.1)
 ## Under a closed lid there is no red in the evening: it has the night's own sky, so many times as bright.
 @export_range(1.0, 6.0, 0.01) var evening_sky := 2.6
+## And one side of that sky is the lighter one, where the sun went down or will come up: at least so many times the
+## night's moon.
+@export_range(0.0, 3.0, 0.01) var evening_side := 1.0
 ## What the wet ground sends back up, under eaves and branches.
 @export_range(0.0, 2.0, 0.01) var ground_bounce := 0.60
 ## How much of the sky comes through a leaf: what one sees of a crown from below.
@@ -92,6 +93,9 @@ const FILE := "res://presets/night_look.tres"
 ## lot: 82 throw twice the shadows of 78, from things the light does not reach.)
 @export_range(30.0, 85.0, 0.5) var lamp_cone := 78.0
 @export_range(0.1, 4.0, 0.01) var lamp_edge := 3.5
+## On a dark day the weather lights them. One sees that they burn: how much of what they shine on, 0 to 1. (The same goes
+## for headlights then. Under 0.3 they throw no shadows, which saves drawing them.)
+@export_range(0.0, 1.0, 0.01) var lamps_by_day := 0.15
 ## The short lamps along the footpaths, as a share of the others.
 @export_range(0.0, 1.0, 0.01) var foot_lamp := 0.45
 ## How sharply wet things catch them.
@@ -221,6 +225,8 @@ static func _from_command_line(look: NightLook) -> void:
 ## The times of LightingPresets that are night. Dawn (06:00) and sunset (17:00) stay as they were made.
 const NIGHTS := ["0300", "2000"]
 const SKY_COLOURS := ["sky_top_color", "sky_horizon_color", "sky_cloud_lit", "sky_cloud_shade", "outdoor_distance_fog_color"]
+const LIGHTS := ["key_color", "outdoor_key_energy", "outdoor_key_volumetric_fog_energy", "key_angular_distance", "key_elevation_deg",
+	"street_energy_scale", "outdoor_street_fog_energy", "outdoor_street_halo_low"]
 
 
 ## The looks on either side of the night, with the night and the day each of them stands between.
@@ -234,6 +240,9 @@ func dress(looks: Dictionary) -> void:
 		var p: LightingPreset = looks[key]
 		if p.resource_path != "":
 			looks[key] = p.duplicate()
+		var clear: LightingPreset = looks.get(key.get_slice("_", 0) + "_clear")
+		if clear and p.street_lights_on and not clear.street_lights_on:
+			(looks[key] as LightingPreset).lamps_show = lamps_by_day
 	for id: String in NIGHTS:
 		for kind: String in moon_through:
 			var p: LightingPreset = looks.get("%s_%s" % [id, kind])
@@ -258,8 +267,7 @@ func _dress(p: LightingPreset, kind: String, evening: bool) -> void:
 	p.night = 1.0
 	p.air_light = 1.0
 	p.key_color = moon_color
-	p.outdoor_key_energy = moon_energy * float(moon_through[kind]) * (0.85 if evening else 1.0) \
-		* (moon_compatibility if GraphicsQuality.compatibility() else 1.0)
+	p.outdoor_key_energy = moon_energy * float(moon_through[kind]) * (0.85 if evening else 1.0)
 	p.outdoor_key_volumetric_fog_energy = moon_in_air
 	p.key_angular_distance = lerpf(moon_width.x, moon_width.y, lid)
 	p.sky_cloud_lit = lighter(cloud_light, bright)
@@ -283,19 +291,48 @@ func _dress(p: LightingPreset, kind: String, evening: bool) -> void:
 	p.saturation = saturation
 	p.contrast = contrast
 	p.shade_light = sky_fill * lerpf(sky_fill_clear, 1.0, smoothstep(0.0, 0.5, lid)) / FROM_SKY * _brightness(p)
+	if GraphicsQuality.compatibility():
+		p.outdoor_key_energy = _late(p.outdoor_key_energy, p.shade_light * sky_fill_low)
 
 
 ## An evening or an early morning is never darker than the night beside it. (The looks were made for a night that was
-## black: at five in the rain one saw less than at midnight.) The sky they were made with is kept for the next time.
+## black: at five in the rain one saw less than at midnight.) What they were made with is kept for the next time.
 func _lead_over(p: LightingPreset, dark: LightingPreset, day: LightingPreset, kind: String) -> void:
-	if not p.has_meta("made"):
-		p.set_meta("made", SKY_COLOURS.map(func(what: String) -> Color: return p.get(what)))
+	if p.has_meta("made"):
+		_give_back(p, p.get_meta("made"))
+	else:
+		p.set_meta("made", (SKY_COLOURS + LIGHTS).map(func(what: String) -> Variant: return p.get(what)))
 	var closed := overcast(kind) > 0.7
-	for i in SKY_COLOURS.size():
-		p.set(SKY_COLOURS[i], lighter(dark.get(SKY_COLOURS[i]), evening_sky) if closed else p.get_meta("made")[i])
+	if closed:
+		for what: String in SKY_COLOURS:
+			p.set(what, lighter(dark.get(what), evening_sky))
+		_lighter_side(p, evening_side * dark.outdoor_key_energy / p.outdoor_exposure_high)
+		p.street_energy_scale = dark.street_energy_scale                         # the lamps have long been warm by then
+		p.outdoor_street_fog_energy = lamp_in_air
+		p.outdoor_street_halo_low = lamp_glow
 	var wanted := (evening_shade.y if closed else evening_shade.x) * dark.shade_light / p.outdoor_exposure_high
 	p.shade_light = maxf(_flat(p), minf(wanted, 0.8 * day.shade_light))      # (a foggy noon is not bright either)
 	p.air_light = 0.5 if closed else 0.0
+
+
+## The sun is all but down and the cloud is thick, but the sky on its side stays the lighter one: as wide as the
+## moon is there, from a third of the way up, with little of the red. (Without it a white fence was darker at five
+## than at three in the night.) The mist keeps the light it had.
+func _lighter_side(p: LightingPreset, at_least: float) -> void:
+	var was := p.outdoor_key_energy
+	if was >= at_least:
+		return
+	p.outdoor_key_energy = at_least
+	p.outdoor_key_volumetric_fog_energy *= was / at_least
+	p.key_color = moon_color.lerp(p.key_color, 0.35)
+	p.key_angular_distance = moon_width.y
+	p.key_elevation_deg = maxf(p.key_elevation_deg, 28.0)
+
+
+## 1 while the lamps are the light of the street: all night, and on an evening or a morning under a closed lid, when
+## they burn as at night. What is wet shows them then.
+static func lamplit(p: LightingPreset) -> float:
+	return maxf(p.night, minf(p.air_light * 2.0, 1.0))
 
 
 ## A look as it was made, before all this.
@@ -303,9 +340,15 @@ static func as_made(p: LightingPreset) -> LightingPreset:
 	if not p.has_meta("made"):
 		return p
 	var m: LightingPreset = p.duplicate()
-	for i in SKY_COLOURS.size():
-		m.set(SKY_COLOURS[i], p.get_meta("made")[i])
+	_give_back(m, p.get_meta("made"))
+	m.remove_meta("made")                      # what is mixed from it is made with something else
 	return m
+
+
+static func _give_back(p: LightingPreset, made: Array) -> void:
+	var what: Array = SKY_COLOURS + LIGHTS
+	for i in what.size():
+		p.set(what[i], made[i])
 
 
 ## So many times the flat light it was made with a look has in the shade: more than 1 for an evening that was too
@@ -364,7 +407,10 @@ static func turned(p: LightingPreset) -> float:
 ## light it should have. `bounced`: on High and Ultra. (The others have it there before the shade begins to use it.)
 static func sky_gain(p: LightingPreset, bounced: bool) -> float:
 	var gain := p.shade_light / _brightness(p)
-	return gain if bounced else lerpf(1.0, gain * current().sky_fill_low, smoothstep(0.0, 0.2, p.night))
+	if bounced:
+		return gain
+	gain *= current().sky_fill_low * (DARKER if GraphicsQuality.compatibility() else 1.0)
+	return told(lerpf(1.0, gain, smoothstep(0.0, 0.2, p.night)))
 
 
 ## How bright the whole sky is as it is drawn, roughly. Linear.
@@ -379,6 +425,48 @@ static func _brightness(p: LightingPreset) -> float:
 func from_sky(p: LightingPreset) -> Color:
 	var cloud := p.sky_cloud_shade.srgb_to_linear().lerp(p.sky_cloud_lit.srgb_to_linear(), 0.42)
 	return cloud.lerp(p.sky_horizon_color.srgb_to_linear(), 0.3) * sky_fill
+
+
+# --- The Compatibility renderer -----------------------------------------------------
+#
+# Two things are different there. Its shaders work with colours as they are shown (sRGB) where the others work with
+# light: three times as bright came out as eleven times, and a faint glow as nothing. And a light that throws shadows
+# is added to the finished picture, behind the film, where the same moon makes twice the difference.
+
+## So much light, or so many times as much, as a shader has to be told of it.
+static func told(light: float) -> float:
+	return pow(maxf(light, 0.0), 1.0 / 2.2) if GraphicsQuality.compatibility() else light
+
+
+## The same of a colour of light that a shader gives out by itself. (By day these were chosen as they are.)
+static func told_colour(light: Vector3, night: float) -> Vector3:
+	return light.lerp(Vector3(told(light.x), told(light.y), told(light.z)), night)
+
+
+## Wet boards and grass are darker there than they should be, by about so much: colours are multiplied as sRGB too.
+const DARKER := 1.45
+
+
+## The moon added late: as strong as it has to be to make the difference on something white, `shade` being the light
+## that is there already, that a moon of this `energy` would have made on the film.
+func _late(energy: float, shade: float) -> float:
+	var more := energy * moon_color.srgb_to_linear().get_luminance()
+	return energy * _from_screen(_to_screen(shade + more) - _to_screen(shade)) / more if more > 0.0001 else energy
+
+
+## The dark half of the film's curve, 0 to 1 as on the screen, and the way back. (AgX as Godot has it.)
+func _to_screen(light: float) -> float:
+	var x := pow(light, steepness)
+	return Color(x / (x + _toe()), 0.0, 0.0).linear_to_srgb().r
+
+
+func _from_screen(shown: float) -> float:
+	var y := Color(shown, 0.0, 0.0).srgb_to_linear().r
+	return pow(y * _toe() / (1.0 - y), 1.0 / steepness)
+
+
+func _toe() -> float:
+	return (1.0 / 0.1841865 - 1.0) * pow(0.1841865, steepness)
 
 
 # --- The picture --------------------------------------------------------------------

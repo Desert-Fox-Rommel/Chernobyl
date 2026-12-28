@@ -4,13 +4,14 @@ Rain at three in the morning: a grey sky one can make out the roofs against,
 warm lamps with dark street between them, wet tarmac that draws them long, and
 lit windows that throw their light out on the porch.
 
-![Ashgrove Street in the rain at 03:00, before and after](night/ashgrove.jpg)
+![Number 14 in the rain at 03:00, before and after](night/home.jpg)
 
 Everything below is the town's; the house world and the mill keep the light they
-had. So does the day, but for one thing: High and Ultra had left the sky's light
+had. So does the day, but for two things: High and Ultra had left the sky's light
 out of every shadow in the street, and a grey noon was darker down there than any
-noon is. Dusk and dawn go over from day to night by the clock
-(`LightingPreset.night`, 0 to 1), and neither is darker than the night beside it.
+noon is; and where it has rained there is real water in the street at any hour.
+Dusk and dawn go over from day to night by the clock (`LightingPreset.night`, 0 to
+1), and neither is darker than the night beside it.
 
 ## Where the numbers are
 
@@ -30,7 +31,7 @@ What to turn first:
 | --- | --- |
 | lighter or darker as a whole, and still night | `sky_fill` (the light of the clouds on roofs, ground and walls), under a clear sky `sky_fill_clear`, then `exposure` |
 | the same on Low and Medium only | `sky_fill_low`, then `exposure_low` |
-| lighter or darker at dusk and dawn | `evening_shade`, `evening_sky`: so many times the night's, at least |
+| lighter or darker at dusk and dawn | `evening_shade`, `evening_sky`, `evening_side`: so many times the night's, at least |
 | readable in the corners, without more light in the open | `shadow_fill`, `ground_bounce`, `contact_strength` |
 | lighter or darker in the crowns of the trees | `leaves` (how much of the sky one sees through a leaf) |
 | more moon | `moon_energy`, and `moon_through` for what each weather lets by |
@@ -76,7 +77,19 @@ dark, the film between the stones, and water that stands in the low places
 ([`road_water.gdshaderinc`](../game/scripts/world/shaders/road_water.gdshaderinc)).
 Only the last is a mirror. Rings run over it where drops fall. Trowelled concrete
 is finer than tarmac: in the rain its film lies smoother and it soaks darker, so a
-sidewalk shines in the lamplight and is still no mirror.
+sidewalk shines in the lamplight and is still no mirror. Leaves turn brown when they
+are soaked, whatever tree they fell from; the carpets under the maples are red in the
+sun, and lose most of that under the lamps, where they used to glow like embers.
+
+The town's puddles and potholes are photos and cards on a dry day. At night a painted
+sky is a hole in the light, so they are put away and the street's own water rises in the
+same places, by a map of its depth that is made while the game loads
+([`standing_water.gd`](../game/scripts/world/standing_water.gd)): with a shore that
+wanders between the stones, rings on it, and the lamps and the clouds in it. In the rain
+it does so by day too. Papers, wrappers and boxes in the street soak as well.
+
+Lamps that the weather lights on a dark day hardly show on the ground (`lamps_by_day`),
+and none of them throws a shadow then.
 
 The long streaks are worked out from where the lamps, windows and headlights
 really are (`wet_glints.gd` hands the nearest over, `wet_glints.gdshaderinc` draws
@@ -99,6 +112,18 @@ see under a lamp, a movement in the dark elsewhere.
 AgX with its own curve at night, white at 14, bloom only from what is brighter
 than 1.25 (the lamp glass, a filament, a headlight), shadows a little cooler and
 bright things a little warmer, half of the day's vignette.
+
+## On the Compatibility renderer
+
+The same numbers give the same street there; two things are put right for it at the
+end of `night_look.gd`. Its shaders take light for a colour as it is shown (sRGB), so
+that three times as much sky came out as eleven times and the glow of a drop as
+nothing: `told()` says it in its own terms, and whatever gives out light by itself at
+night should go through it. And a light that throws shadows is added there to the
+finished picture, behind the film, where the same moon makes twice the difference:
+`_late()` works out how much of it that takes. Fog in depth, bounced light and
+reflections on the screen are not to be had there; the glow round the lamps, the long
+streaks and the rings in the puddles are.
 
 ## What it costs
 
@@ -132,11 +157,32 @@ godot --path game --script res://tools/night_views.gd -- --world=town --no-title
 ```
 
 `--note` prints how much of each picture is black or burnt out, and its middle.
+`--view=name:near@Duchess,2.3,0.8,165:45` stands beside an animal, whoever it is.
 Without a graphics card it needs two steps; the head of the file says how.
 
-Left as it was, right as it is, in the rain at 03:00 on High:
+In the rain at 03:00 on High, before and now:
+
+| | Quite black, before | now | Draw calls with shadows, before | now |
+| --- | --- | --- | --- | --- |
+| Number 14 | 43.9 % | 0.0 % | 5280 | 4120 |
+| The junction | 21.0 % | 0.0 % | 5000 | 4500 |
+| Ashgrove Street, east | 27.3 % | 0.1 % | 3290 | 2260 |
+| Ashgrove Street, west | 16.6 % | 0.0 % | 4380 | 3800 |
+| A neighbour's porch | 63.7 % | 0.4 % | 4740 | 3840 |
+| Down the side street | 4.2 % | 0.0 % | 2740 | 1730 |
+| Along the kerb | 2.3 % | 0.0 % | 4410 | 3720 |
+| Out of the front door | 6.8 % | 1.2 % | 4560 | 3690 |
+
+The same street at five in the afternoon and at six in the morning in the rain, then
+at three in a storm, under a clear sky with frost, in fog and in snow:
+
+![Ashgrove Street in six weathers](night/weathers.jpg)
+
+Left as it was, right as it is:
 
 ![The junction](night/junction.jpg)
+
+![Ashgrove Street](night/ashgrove.jpg)
 
 ![A neighbour's porch](night/porch.jpg)
 

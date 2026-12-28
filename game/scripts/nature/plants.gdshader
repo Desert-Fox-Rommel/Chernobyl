@@ -28,6 +28,7 @@ void vertex() {
 }
 
 void fragment() {
+	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;        // up on both sides
 	vec4 t = texture(plant_tex, UV);
 	vec3 col = t.rgb * tone * mix(0.55, 1.0, smoothstep(0.0, 0.45, high));
 	col *= mix(1.0, 0.70, climate_wet);

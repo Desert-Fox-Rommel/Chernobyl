@@ -11,7 +11,8 @@ extends RefCounted
 ## - boxes, planks and litter round all of it.
 ##
 ## Everything stands on the real ground (WorldSurround.spot), turned and
-## tipped a little. Small things go out of sight at FADE metres.
+## tipped a little. A heap goes out of sight at FADE metres: each is a kit of its
+## own, because that is measured from the middle of all that is in one mesh.
 
 const FADE := 60.0
 ## Where the heaps are: near the county road's two banks, the town's ends,
@@ -23,7 +24,7 @@ const DUMP_OUT := 4.5
 
 var s: WorldSurround
 var rng := RandomNumberGenerator.new()
-var k := MillKit.new()
+var k: MillKit                       # the heap being built
 var stats := {"heaps": 0, "things": 0}
 
 
@@ -38,10 +39,10 @@ func build() -> Dictionary:
 		var c := _out(p)
 		if c == Vector2.INF:
 			continue
+		k = MillKit.new()
 		_heap(c)
 		stats["heaps"] += 1
-	if stats["heaps"] > 0:
-		SmallProps.finish(k, s, "fly_tipping", true, FADE)
+		TownShade.gather(SmallProps.finish(k, s, "fly_tipping_%d" % stats["heaps"], true, FADE, true), s)
 	stats["ms"] = Time.get_ticks_msec() - t0
 	return stats
 

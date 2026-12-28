@@ -27,7 +27,7 @@ void fragment() {
 	vec3 t = texture(bark_tex, UV * tile).rgb;
 	// the foot of an old trunk is dark
 	float foot = 1.0 - smoothstep(0.1, 1.1, hgt);
-	ALBEDO = t * tint * COLOR.rgb * mix(1.0, 0.45, foot) * mix(0.92, 0.70, climate_wet);
+	ALBEDO = t * tint * COLOR.rgb * mix(1.0, 0.62, foot) * mix(0.92, 0.70, climate_wet);
 	NORMAL_MAP = texture(bark_nrm, UV * tile).rgb;
 	ROUGHNESS = mix(0.72, 0.38, climate_wet);
 	SPECULAR = 0.35;

@@ -411,3 +411,115 @@ def step(phase, duty, stride, lift, off=0.35, fold=0.7, early=0.8):
     high = lift * math.sin(math.pi * u ** early)
     pitch = off * (1 - smooth(u * 2.6)) + fold * math.sin(math.pi * min(1.0, u * 1.12)) ** 1.5
     return (back, high, pitch, 0.0)
+
+
+# --- A body the clips fit themselves to ---------------------------------------------------------------
+
+class Body:
+    def __init__(self, o, J, voxel, leg, close=False):
+        self.J = J
+        self.rig = build(o, J, voxel, close)
+        self.rig.stand(J["htip"][1], J["ftip"][1], J["htip"][2], J["ftip"][2])
+        self.s = (J["hip"][2] - J["htip"][2]) / leg           # against the dog, or the cat, the clips were made with
+        self.q = math.sqrt(self.s)                             # short legs go faster
+        order = self.rig.order
+        at = {b: i for i, b in enumerate(order)}
+        n = len(o.data.vertices)
+        self.v = np.ones((n, 4))
+        co = np.empty(n * 3)
+        o.data.vertices.foreach_get("co", co)
+        self.v[:, :3] = co.reshape(-1, 3)
+        self.w = np.zeros((n, len(order)))
+        names = [g.name for g in o.vertex_groups]
+        for v in o.data.vertices:
+            for g in v.groups:
+                self.w[v.index, at[names[g.group]]] = g.weight
+        self.at = at
+
+    def skin(self, fr, some=slice(None)):
+        """Where the skin (or some of it) is in this frame."""
+        pose, out, v = self.rig.pose(fr), 0.0, self.v[some]
+        for b, i in self.at.items():
+            w = self.w[some, i]
+            if w.any():
+                out = out + w[:, None] * (v @ np.array(pose[b] @ self.rig.rest[b].inverted()).T)[:, :3]
+        return out
+
+    def down(self, fr, *bones, to=0.0):
+        """Let the body down (or up) until the skin of these bones touches the ground."""
+        mine = self.w[:, [self.at[b] for b in self.at if b.split("_")[0] in bones]].sum(1) > 0.5
+        fr.shift.z += to - float(np.percentile(self.skin(fr, mine)[:, 2], 0.6))
+
+    def sit(self, fr, high=0.96, ahead=0.03, most=1.0):
+        """Sit it down: the rump on the ground, the shoulders over the fore feet, the back as steep as that takes."""
+        blade = Vector(self.J["blade"])
+        low, top = 0.25, most
+        for _ in range(14):
+            lean = (low + top) / 2
+            fr.turn = (-lean, fr.turn[1], fr.turn[2])
+            fr.shift.z = 0.0
+            self.down(fr, "hips", "thigh", "shin", "hock", "toes")
+            if self.rig.where(self.rig.pose(fr), "blade_L", blade).z < blade.z * high:
+                low = lean
+            else:
+                top = lean
+        fr.shift.y += blade.y + ahead * self.s - self.rig.where(self.rig.pose(fr), "blade_L", blade).y
+        print("  sits with its back at %d degrees" % math.degrees(lean))
+        return lean
+
+    def lay(self, fr, ways):
+        """The tail, bone by bone: how steep each part goes (degrees, + up), and its turn to the left of the one before."""
+        for b, (up, yaw) in zip(self.rig.tail, ways):
+            fr.bend.pop(b, None)
+            d = self.rig.pose(fr)[b].to_3x3() @ Vector((0, 1, 0))
+            flat = max(math.hypot(d.y, d.z), 1e-4)
+            to = math.asin(max(-1.0, min(1.0, math.sin(math.radians(up)) / flat)))
+            now = math.atan2(d.z, d.y)
+            if d.y < 0 and b != self.rig.tail[0]:           # the root of it always goes back, however steep the rump
+                to = math.pi - to
+            fr.bend[b] = ((to - now + math.pi) % math.tau - math.pi, yaw, 0.0)
+
+    def paws_down(self, fr):
+        """The legs it lies on: turn the lower part of each until its foot rests on the ground."""
+        for leg, (angles, lean) in list(fr.lie.items()):
+            hind, side = leg.split("_")
+            foot = ("hock_", "toes_") if hind == "hind" else ("wrist_", "hand_")
+            mine = self.w[:, [self.at[n + side] for n in foot]].sum(1) > 0.5
+            part = 1 if hind == "hind" else 2
+            low, top = -30.0, 34.0
+            for _ in range(9):
+                more = (low + top) / 2
+                fr.lie[leg] = (tuple(a + (more if i == part else 0.0) for i, a in enumerate(angles)), lean)
+                z = float(np.percentile(self.skin(fr, mine)[:, 2], 2))
+                if (z > 0.001) == (hind != "hind"):    # the forearm points ahead and goes down with more; the shin points back
+                    low = more
+                else:
+                    top = more
+
+    def tail_down(self, fr, *turns, thick=0.012, steep=68.0):
+        """Let the tail hang to the ground and lie there, each part turned so much to the left of the one before."""
+        ways = []
+        for b, turn in zip(self.rig.tail, turns):
+            fr.bend.pop(b, None)
+            m = self.rig.pose(fr)[b]
+            long = self.rig.arm.data.bones[b].length
+            fall = max(-math.sin(math.radians(steep)), min(math.sin(math.radians(25)), (thick * self.s - m.translation.z) / long))
+            ways.append((math.degrees(math.asin(fall)), turn))
+            self.lay(fr, ways)
+
+    def chin(self, fr, height, level=0.62):
+        """Bend the neck until the chin lies on the ground, the head kept level."""
+        low, top = 0.0, 2.6
+        keep = dict(fr.bend)
+        for _ in range(16):
+            bend = (low + top) / 2
+            fr.bend = dict(keep)
+            fr.add(["neck", "neck2"], pitch=bend)
+            fr.add(["head"], pitch=-bend * level)
+            pose = self.rig.pose(fr)
+            z = min(self.rig.where(pose, "head", (0, *self.J[n])).z for n in ("chin", "nose"))
+            if z > height:
+                low = bend
+            else:
+                top = bend
+        return bend

@@ -32,6 +32,7 @@ static func run(world: Node3D) -> void:
 	player.global_position = Vector3(3.0, 0.5, -3.0)
 	_same_ground(w)
 	_everyone_here(w)
+	_room_to_sit(w)
 	_a_while(w, 13.0, 45.0)
 	_pigeons(w, player)
 	_squirrel(w, player)
@@ -99,6 +100,50 @@ static func _everyone_here(w: Wildlife) -> void:
 	for f in w.birds.flocks:
 		kinds[f.kind] = int(kinds.get(f.kind, 0)) + f.birds.size()
 	say(kinds.get("pigeon", 0) == 23 and kinds.get("sparrow", 0) >= 20 and kinds.get("crow", 0) >= 20, "birds: %s" % kinds)
+
+
+## Nothing that one sees stands where they sit and sleep. The walk map does not know the pots and planters
+## that came to the porches later: a cat once sat in the middle of one.
+static func _room_to_sit(w: Wildlife) -> void:
+	var seats := []                                     # [whose, its frame, the room it takes]
+	for a in w.animals:
+		var at: Array = (a as Cat).spots if a is Cat else ((a as PetDog).beds if a is PetDog else [])
+		var size := (Vector3(0.20, 0.26, 0.50) if a is Cat else Vector3(0.28, 0.24, 1.0)) * a.grown
+		for s: Array in at:
+			seats.append([a.name, Transform3D(Basis(Vector3.UP, s[1]), s[0]), AABB(Vector3(-size.x * 0.5, 0.045, -size.z * 0.5), size)])
+	var taken := []
+	for g: GeometryInstance3D in w.main.find_children("*", "GeometryInstance3D", true, false):
+		if not g.is_visible_in_tree() or w.is_ancestor_of(g):
+			continue
+		var mesh: Mesh = null
+		var frames: Array[Transform3D] = []
+		if g is MeshInstance3D:
+			mesh = (g as MeshInstance3D).mesh
+			frames = [g.global_transform]
+		elif g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh and DisplayServer.get_name() != "headless":   # a run without a screen forgets where they stand
+			var mm := (g as MultiMeshInstance3D).multimesh
+			mesh = mm.mesh
+			if mm.transform_format == MultiMesh.TRANSFORM_3D and mm.instance_count < 4000:
+				for i in mm.instance_count:
+					frames.append(g.global_transform * mm.get_instance_transform(i))
+		if mesh == null or mesh.get_aabb().get_longest_axis_size() > 14.0:      # whole streets of walls and ground
+			continue
+		for f in frames:
+			var box := f * mesh.get_aabb()
+			for seat: Array in seats:
+				if box.intersects((seat[1] as Transform3D) * (seat[2] as AABB)) and _inside(mesh, (seat[1] as Transform3D).affine_inverse() * f, seat[2]) > 8:
+					taken.append("%s in %s at %s" % [seat[0], g.name, (seat[1] as Transform3D).origin.snapped(Vector3.ONE * 0.01)])
+	say(seats.size() > 30 and taken.is_empty(), "nothing stands in the %d places where cats sit and dogs sleep %s" % [seats.size(), taken if taken else ""])
+
+
+## How many triangles of a mesh have a corner in the box.
+static func _inside(mesh: Mesh, frame: Transform3D, box: AABB) -> int:
+	var many := 0
+	var corners := mesh.get_faces()
+	for i in range(0, corners.size(), 3):
+		if box.has_point(frame * corners[i]) or box.has_point(frame * corners[i + 1]) or box.has_point(frame * corners[i + 2]):
+			many += 1
+	return many
 
 
 static func _set_time(w: Wildlife, hours: float) -> void:

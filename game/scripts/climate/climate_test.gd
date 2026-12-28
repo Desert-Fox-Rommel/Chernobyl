@@ -3,7 +3,9 @@ extends RefCounted
 ## `-- --world=town --climate-selftest`: the weather.
 ##
 ## Every kind has a look for every hour; the map knows the roofs; a storm wets
-## the streets and a dry spell dries them back to what they were; snow comes with
+## the streets and a dry spell dries them back to what they were; where puddles lie
+## by day there is real water in a rainy night; lamps that burn at a rainy noon
+## leave the street to the sky; snow comes with
 ## frost and melts, and feet and tyres leave their marks in it; there is smoke where
 ## somebody has a fire, and breath in the cold; on a clear still night the grass turns
 ## white, and shows where somebody has walked; what hangs between the houses swings
@@ -29,6 +31,8 @@ static func run(climate: Climate) -> void:
 	_looks(climate)
 	_map(climate)
 	_storm(climate)
+	_puddles(climate)
+	_lamps_at_noon(climate)
 	_snow(climate)
 	_tracks(climate)
 	_frost(climate)
@@ -98,6 +102,10 @@ static func _storm(c: Climate) -> void:
 	if road:
 		var m := road[0] as BaseMaterial3D
 		say(m.roughness < float(road[1]) * 0.6 and m.albedo_color.v < (road[2] as Color).v * 0.8, "the pavement is dark and shines")
+	# (a dry stain on a wet road is a pale patch)
+	var wetter := func(stain: Array) -> float: return (stain[0] as Decal).modulate.v / maxf((stain[1] as Color).v, 0.001)
+	var stains: Array = c._stains.map(wetter)
+	say(stains.size() > 100 and stains.max() < 0.7, "so are %d stains, cracks and patches on it" % stains.size())
 	# the road's own shader (world/wet_paving.gd) under a sunny sky, first with the rain still on it, then dry
 	var tar := (c.get_tree().get_first_node_in_group("outdoor_world").get("_paving") as WetPaving).surface("road")
 	c.choose("clear", true, false)
@@ -112,12 +120,69 @@ static func _storm(c: Climate) -> void:
 	if road:
 		var m := road[0] as BaseMaterial3D
 		say(is_equal_approx(m.roughness, road[1]) and m.albedo_color.is_equal_approx(road[2]), "the pavement is as it was")
+	stains = c._stains.map(wetter)
+	say(is_equal_approx(stains.min(), 1.0) and is_equal_approx(stains.max(), 1.0), "and the stains on it")
+
+
+## The puddles are pictures by day (world/standing_water.gd). A picture of the sky in the lamplight is a hole in the road.
+static func _puddles(c: Climate) -> void:
+	var was := [c.kind, c.presets.time_hours]
+	var water := (c.get_tree().get_first_node_in_group("outdoor_world").get("_paving") as WetPaving).pools
+	# how much of the pictures is there: the least of any, and the most
+	var at := func(kind: String, hour: float) -> Vector2:
+		c.kind = kind
+		c.presets.weather = kind
+		c.presets.time_hours = hour
+		c.settle()
+		c.presets._show_target()
+		c._wet_everything()
+		var there: Array = water._decals.map(func(d: Array) -> float: return d[0].modulate.a / d[1] if d[0].visible else 0.0)
+		there.append_array(water._cards.map(func(m: Array) -> float: return m[0].albedo_color.a / m[1]))
+		return Vector2(there.min(), there.max())
+	var dry: Array = RoadEdges.PUDDLES.filter(func(p: Vector3) -> bool: return water.depth_at(Vector3(p.x, 0.0, p.y)) < 0.8)
+	say(water.count > 100 and water._decals.size() > 40 and water._cards.size() > 0 and dry.is_empty(), "%d puddles of the town are on the map of its water %s" % [water.count, dry])
+	say(water.depth_at(Vector3(-16.0, 0.0, 14.2)) == 0.0 and water.depth_at(Vector3(1.8, 0.0, -3.0)) == 0.0, "none in the middle of the road or in the hall")
+	var pictures: Array = [at.call("rain", 3.0), at.call("rain", 12.0), at.call("clear", 3.0), at.call("clear", 12.0)]
+	say(pictures[0].y < 0.01 and pictures[2].y < 0.05, "at night their pictures are put away, in the rain and without (%.2f, %.2f)" % [pictures[0].y, pictures[2].y])
+	say(pictures[1].y < 0.01 and pictures[3].x > 0.99, "by day only while it rains (%.2f, %.2f)" % [pictures[1].y, pictures[3].x])
+	at.call(was[0], was[1])
+
+
+## The weather lights them on a dark day. One sees that they burn, and next to nothing of it on the road.
+static func _lamps_at_noon(c: Climate) -> void:
+	var was := [c.kind, c.presets.time_hours]
+	var town := c.get_tree().get_first_node_in_group("outdoor_world")
+	var lamps := c.main.find_children("street_sodium*", "SpotLight3D", true, false).filter(
+			func(l: SpotLight3D) -> bool: return not l.name.contains("flicker"))
+	# the strongest of them on the ground and in the wet, how many throw a shadow, how much of a headlight one sees
+	var at := func(kind: String, hour: float) -> Vector4:
+		c.kind = kind
+		c.presets.weather = kind
+		c.presets.time_hours = hour
+		c.settle()
+		c.presets._show_target()
+		town.call("_update_shadows", c.main)
+		var lit: Array = lamps.filter(func(l: SpotLight3D) -> bool: return l.visible)
+		return Vector4(lit.map(func(l: SpotLight3D) -> float: return l.light_energy).max(), lit.map(func(l: SpotLight3D) -> float: return l.light_specular).max(),
+				lit.filter(func(l: SpotLight3D) -> bool: return l.shadow_enabled).size(), c.presets.preset().lamps_show)
+	var night: Vector4 = at.call("rain", 3.0)
+	var noon: Vector4 = at.call("rain", 12.0)
+	var storm: Vector4 = at.call("storm", 12.0)
+	var look := NightLook.current()
+	var share := look.lamps_by_day
+	say(noon.x > 0.0 and noon.x < night.x * 0.2 * share and storm.x < night.x * 0.5 * share, "at noon the lamps leave the road to the sky (%.2f and %.2f, by night %.1f)" % [noon.x, storm.x, night.x])
+	say(noon.y < night.y * share * 1.05 and is_equal_approx(noon.w, share) and night.w == 1.0, "nor are they in its puddles as they are at night (%.2f, %.2f)" % [noon.y, night.y])
+	say((share >= 0.3 or noon.z + storm.z == 0) and (night.z > 0 or look.lamp_shadows.get(c.main.get("quality"), 0) == 0), "and throw no shadows (%d, %d, by night %d)" % [noon.z, storm.z, night.z])
+	at.call(was[0], was[1])
 
 
 static func _snow(c: Climate) -> void:
 	c.choose("snow", true, false)
 	_pass_time(c, 120.0)
 	say(c.snowing > 0.7 and c.snow > 0.95 and c.temperature < 1.0, "snow lies %.2f deep at %.1f degrees" % [c.snow, c.temperature])
+	var cards := Climate.ground_cards(c.get_tree().get_first_node_in_group("outdoor_world"))
+	var over := cards.filter(func(card: Array) -> bool: return (card[2] as BaseMaterial3D).render_priority >= c.falling.lying.render_priority)
+	say(cards.size() > 50 and over.is_empty(), "it covers the cracks and the tyre marks, %d meshes of them %s" % [cards.size(), over])
 	c.choose("normal", true, false)
 	_pass_time(c, 160.0)
 	say(c.snow == 0.0 and c.snowing == 0.0, "it melts")
@@ -180,6 +245,8 @@ static func _frost(c: Climate) -> void:
 	for hour: float in [13.0, 17.0, 20.0]:
 		if at.call("clear", hour) > 0.02:
 			wrong.append("clear at %d" % hour)
+	if at.call("clear", 12.0) > 0.2:                  # on the stroke of noon it was white all over
+		wrong.append("clear at noon")
 	var night: Array = [at.call("clear", 23.0), at.call("clear", 3.0), at.call("clear", 6.0), at.call("clear", 10.0)]
 	say(wrong.is_empty() and night[0] > 0.1 and night[1] > 0.9 and night[1] > night[0] and night[2] >= night[1] and night[3] < 0.8 and at.call("foggy", 3.0) < 0.8,
 		"rime on clear still nights only: %.2f at eleven, %.2f at three, %.2f at ten in the morning %s" % [night[0], night[1], night[3], wrong])
@@ -408,24 +475,27 @@ static func _dusk(c: Climate) -> void:
 	for kind: String in Climate.ORDER:
 		c.presets.weather = kind
 		for way: Array in [[13.0, 23.0], [10.0, 3.0]]:
-			var before := [INF, INF, INF]
+			var before := [INF, INF, INF, INF]
 			for i in 41:
 				var hour := lerpf(way[0], way[1], i / 40.0)
 				c.presets.time_hours = hour
-				var p: LightingPreset = c.presets._target()[0]
+				var look: Array = c.presets._target()
+				var p: LightingPreset = look[0]
+				var from: Vector3 = (look[1] as Basis).z                # where the sun or the moon is
 				var sky := NightLook._brightness(p)
 				var share := NightLook.sky_share(p)
 				var flat := TownAtmosphere.fill(p).srgb_to_linear().get_luminance() * TownAtmosphere.energy(p)
-				var now := [sky, NightLook.sky_gain(p, true) * sky * p.outdoor_exposure_high,
-					(flat * (1.0 - share) + NightLook.sky_gain(p, false) * sky * share) * p.outdoor_exposure_low]
-				for j in 3:
+				var shade := NightLook.sky_gain(p, true) * sky * p.outdoor_exposure_high
+				var now := [sky, shade, (flat * (1.0 - share) + NightLook.sky_gain(p, false) * sky * share) * p.outdoor_exposure_low,
+					0.35 * shade + Vector2(from.x, from.z).length() * p.outdoor_key_energy * p.outdoor_exposure_high]       # a fence that faces it
+				for j in 3 if hour > 6.0 and hour < 17.0 else 4:          # (by day a low sun does light a fence more than a high one)
 					if now[j] > before[j] * 1.2:
-						wrong.append("%s %.2f %s" % [kind, hour, ["sky", "high", "low"][j]])
+						wrong.append("%s %.2f %s" % [kind, hour, ["sky", "high", "low", "fence"][j]])
 					before[j] = minf(before[j], now[j])
 				c.presets._sun_shadow(key, p, true)
 				if p.sky_sun_disc + p.sky_moon_disc < 0.05 and key.light_specular > 0.01:
 					glare.append("%s %.2f" % [kind, hour])
-	say(wrong.is_empty(), "every evening gets darker and every morning lighter, sky and shade, on all qualities %s" % " ".join(wrong))
+	say(wrong.is_empty(), "every evening gets darker and every morning lighter, sky, shade and fences, on all qualities %s" % " ".join(wrong))
 	say(glare.is_empty(), "no glare in the windows from a sun or moon behind cloud %s" % " ".join(glare))
 	c.presets.weather = was[0]
 	c.presets.time_hours = was[1]

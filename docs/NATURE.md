@@ -38,6 +38,12 @@ all of it moves with the same wind and gets wet in the same rain.
 | Turnip | hound | Gus | At his heels at the allotments, at night on the porch of 2 Garden Lane. |
 | Crumb | brown hound | nobody's, Dot feeds her | Asleep by the bakery while it is open. |
 
+![Eight dogs and six cats, each where it lives](nature/dogs_and_cats.jpg)
+
+*Biscuit the stray, Bobbin, Waffles and Duchess; The Judge, Major, Turnip and Crumb;
+the black cat and the tabby on number 14's porch, the ginger one next door; Toby on the
+square, and the tuxedo cat and the kitten across the road.*
+
 Pat one and its people have something to say about it; from then on you know its
 name. In the rain and at night they lie on their beds. Nobody sees one fall
 asleep or wake: that happens when it is out of the picture.

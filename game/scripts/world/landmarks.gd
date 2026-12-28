@@ -42,7 +42,7 @@ func build() -> Dictionary:
 	mesh.surface_set_material(0, iron)
 	_add(mesh, "landmark_steel")
 	_add(tank, "landmark_water_tower")
-	_add(_light_mesh(), "landmark_lights").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_add(_light_mesh(), "landmark_lights")
 	stats["ms"] = Time.get_ticks_msec() - t0
 	return stats
 
@@ -55,6 +55,7 @@ func _add(mesh: Mesh, nm: String) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.name = nm
 	node.mesh = mesh
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF     # farther off than any shadow is drawn
 	s.add_child(node)
 	return node
 

@@ -61,8 +61,16 @@ const WETTABLE := {
 	"roof_shingle": [0.50, 0.72, 0.55], "roof_slate": [0.42, 0.70, 0.6], "roof_tin": [0.55, 0.82, 0.6],
 	"wood_weathered": [0.72, 0.72, 0.45], "porch_deck": [0.62, 0.78, 0.5], "plywood": [0.75, 0.75, 0.45],
 	"brick": [0.72, 0.80, 0.45], "siding": [0.78, 0.88, 0.45], "leaves": [0.55, 0.72, 0.5], "decal_leaves": [0.55, 0.72, 0.5],
+	"decal_litter": [0.62, 0.70, 0.5], "leaf_mound": [0.65, 0.62, 0.5],
+	"decal_crack": [0.50, 0.62, 0.6], "decal_oil": [0.35, 0.62, 0.7], "decal_tyre": [0.45, 0.42, 0.6],
+	"decal_grime": [0.60, 0.70, 0.5], "decal_moss": [0.70, 0.75, 0.5], "decal_moss_strip": [0.70, 0.75, 0.5], "decal_streaks": [0.65, 0.75, 0.5],
 	"m_ground_dirt": [0.6, 0.7, 0.5], "lawn_dead": [0.75, 0.75, 0.45], "lawn_leafy": [0.7, 0.75, 0.45], "grass_card": [0.8, 0.8, 0.45],
 	"metal_painted": [0.8, 0.95, 0.5], "metal_rust": [0.7, 0.82, 0.5],
+	# what lies about out there (small_props.gd), and the papers the wind has let go of (wind_litter.gd)
+	"sp_paper_outside": [0.55, 0.60, 0.5], "sp_cardboard_outside": [0.70, 0.62, 0.45], "sp_cloth_outside": [0.75, 0.62, 0.45],
+	"sp_rawwood_outside": [0.72, 0.72, 0.45], "sp_wood_outside": [0.70, 0.80, 0.5], "sp_plastic_outside": [0.55, 0.88, 0.55],
+	"sp_leather_outside": [0.60, 0.75, 0.5], "sp_rubber_outside": [0.50, 0.85, 0.5], "sp_brick_outside": [0.72, 0.80, 0.45],
+	"sp_rust_outside": [0.70, 0.82, 0.5], "wind_paper": [0.55, 0.62, 0.5],
 }
 
 static var current: Climate
@@ -105,6 +113,7 @@ var _bolt_in := 6.0
 var _noise := FastNoiseLite.new()
 var _rng := RandomNumberGenerator.new()
 var _wettable: Array = []              # [material, roughness, colour, specular, how it changes]
+var _stains: Array = []                # [decal on the ground, its colour when it is dry]
 var _wet_shown := -1.0
 var _given := {}                       # shader value -> last number sent
 var _flash_base := [0.0, Color.WHITE, 0.0]
@@ -336,7 +345,7 @@ func _usual_frost() -> float:
 	var coldest := hour if hour > 12.0 else minf(hour, 2.5)
 	var ground := _hour_temperature(coldest) + float(KINDS[kind]["warm"]) - chill
 	var left := 1.0
-	if hour < 12.0:
+	if hour <= 12.0:
 		left = 1.0 - (smoothstep(8.0, 13.0, hour) if _sunny() > 0.0 else smoothstep(6.5, 10.0, hour))
 	return (1.0 - smoothstep(-1.5, 2.0, ground)) * left * (1.0 - smoothstep(0.1, 0.4, wet)) * (1.0 - smoothstep(0.0, 0.3, snow))
 
@@ -393,7 +402,7 @@ func _send() -> void:
 	# what comes through the leaves of the crowns at night (foliage.gdshader)
 	var above := presets.preset()
 	var c := NightLook.current().from_sky(above) * (NightLook.current().leaves * above.night)
-	var through := Vector3(c.r, c.g, c.b)
+	var through := NightLook.told_colour(Vector3(c.r, c.g, c.b), 1.0)
 	if not through.is_equal_approx(_given.get("climate_night_sky", Vector3.INF)):
 		_given["climate_night_sky"] = through
 		RenderingServer.global_shader_parameter_set("climate_night_sky", through)
@@ -416,6 +425,7 @@ func _show(cam: Camera3D, delta: float) -> void:
 	falling.update(cam, rain, snowing, maxf(snow, frost if _quality != "low" else 0.0), light, p.night)
 	# Smoke and breath hang before the very sky that lights them, and are not much brighter than that.
 	var thin := Vector3(sky.r, sky.g, sky.b) * lerpf(1.0, NightLook.current().smoke_light, p.night) + Vector3.ONE * lightning.glow * 0.5
+	thin = NightLook.told_colour(thin, p.night)
 	hearths.update(self, delta, thin)
 	Things.mist().set_shader_parameter("sky_light", thin)
 	breaths.update(main, breath(), covered, delta)
@@ -475,6 +485,10 @@ func _flash() -> void:
 # --- Wet streets -------------------------------------------------------------------------
 
 func _find_wettable(town: Node) -> void:
+	_lay_under_snow(town)
+	for d: Decal in town.find_children("*", "Decal", true, false):
+		if d.cull_mask & 1 and d.global_basis.y.normalized().y > 0.7 and not heights.covered(d.global_position):
+			_stains.append([d, d.modulate])
 	var seen := {}
 	for mi: MeshInstance3D in town.find_children("*", "MeshInstance3D", true, false):
 		if mi.mesh:
@@ -485,6 +499,33 @@ func _find_wettable(town: Node) -> void:
 			_note(mm.material_override, seen)
 			for s in mm.multimesh.mesh.get_surface_count():
 				_note(mm.multimesh.mesh.surface_get_material(s), seen)
+
+
+## Tyre marks, cracks, oil, leaves and papers are cards a finger's breadth over the ground, and see-through things
+## come after the snow: they lay on top of it. These come before it.
+func _lay_under_snow(town: Node) -> void:
+	var own := {}
+	for card: Array in ground_cards(town):
+		var m := card[2] as BaseMaterial3D
+		if m.resource_name == "puddle":                        # (standing_water.gd has its own already)
+			m.render_priority = Precipitation.UNDER_SNOW
+			continue
+		if not own.has(m):
+			own[m] = m.duplicate()                             # on a wall or a windscreen it stays where it is
+			own[m].render_priority = Precipitation.UNDER_SNOW
+		(card[0] as MeshInstance3D).set_surface_override_material(card[1], own[m])
+
+
+## [mesh, surface, material] of all cards on the ground, in the streets and in the yards beside them.
+static func ground_cards(town: Node) -> Array:
+	var found := []
+	for named: String in ["decals*", "close_*"]:
+		for mi: MeshInstance3D in town.find_children(named, "MeshInstance3D", true, false):
+			for s in mi.mesh.get_surface_count() if mi.mesh else 0:
+				var m := mi.get_active_material(s) as BaseMaterial3D
+				if m and m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and (named == "decals*" or m.resource_name.begins_with("decal_")):
+					found.append([mi, s, m])
+	return found
 
 
 func _note(m: Material, seen: Dictionary) -> void:
@@ -507,6 +548,12 @@ func _wet_everything() -> void:
 		c.a = (w[2] as Color).a
 		b.albedo_color = c
 		b.metallic_specular = lerpf(w[3], maxf(how[2], w[3]), wet)
+	for stain: Array in _stains:
+		if is_instance_valid(stain[0]):
+			var d := stain[0] as Decal
+			var c: Color = (stain[1] as Color) * lerpf(1.0, 0.62, wet)          # as the road does; left dry they shone out of it
+			c.a = d.modulate.a                                                 # (standing_water.gd's)
+			d.modulate = c
 
 
 # --- For the others ------------------------------------------------------------------------
@@ -577,15 +624,18 @@ func _load_settings() -> void:
 	elif _still:
 		kind = presets.weather
 		auto = false
-	elif not _no_save and presets.outdoor and not BuildFlavor.is_day() and not DisplayMode.left_alone() \
-			and not config.get_value(SECTION, FIRST_NIGHT, false):
-		# Three in the morning, and it rains: what the town's nights were lit for. Once, whatever was
-		# saved before; from then on the time and the weather are the player's again.
-		kind = "rain"
-		presets.time_hours = 3.0
-		config.set_value(SECTION, FIRST_NIGHT, true)
-		config.save(BuildFlavor.settings_file())
-		presets.weather = ""
+	elif not _no_save and presets.outdoor and not BuildFlavor.is_day() and not DisplayMode.left_alone():
+		if not config.get_value(SECTION, FIRST_NIGHT, false):
+			# Three in the morning, and it rains: what the town's nights were lit for. Once, whatever was
+			# saved before; from then on the time and the weather are the player's again.
+			kind = "rain"
+			presets.time_hours = 3.0
+			config.set_value(SECTION, FIRST_NIGHT, true)
+			config.save(BuildFlavor.settings_file())
+			presets.weather = ""
+		elif not config.has_section_key(SECTION, "kind") \
+				and not str(config.get_value(LightingPresets.SECTION, "weather", "")) in LightingPresets.WEATHER_CHOICES:
+			kind = "rain"                                  # and it goes on raining until somebody asks for another weather
 	if kind != presets.weather:
 		presets.weather = kind
 		presets._show_target()

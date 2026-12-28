@@ -84,7 +84,7 @@ static func _finish(road: Node3D, k: MillKit, props: MillKit) -> void:
 	for mi in road.get_children():
 		if mi is MeshInstance3D and String(mi.name).begins_with("road_detail_"):
 			(mi as MeshInstance3D).visibility_range_end = 60.0
-	SP.finish(props, road, "road_props", true, 50.0)
+	SP.finish(props, road, "road_props", true, 50.0, true)
 
 
 # --- Looking things up -----------------------------------------------------------------

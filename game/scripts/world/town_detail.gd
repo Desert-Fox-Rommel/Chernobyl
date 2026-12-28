@@ -140,7 +140,7 @@ static func _finish(parent: Node3D) -> int:
 		var k: MillKit = _kits[c]
 		tris += k.triangle_count()
 		k.keep_indexed = k.indexed.is_empty()
-		SP.finish(k, root, "town_props_%d_%d" % [c.x, c.y], true, 55.0)
+		TownShade.gather(SP.finish(k, root, "town_props_%d_%d" % [c.x, c.y], true, 55.0, true), root)
 	return tris
 
 

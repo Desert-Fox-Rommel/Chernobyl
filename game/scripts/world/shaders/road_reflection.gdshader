@@ -9,6 +9,9 @@ render_mode unshaded, fog_disabled, shadows_disabled, depth_draw_never;
 uniform sampler2D colour : hint_screen_texture, filter_linear, repeat_disable;
 uniform sampler2D depth_buffer : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D water : filter_linear_mipmap, repeat_enable;
+uniform sampler2D pools : hint_default_black, filter_linear_mipmap, repeat_disable;
+uniform vec4 pools_within = vec4(0.0, 0.0, 1.0, 1.0);
+uniform float pools_up = 0.0;
 uniform float retention;
 uniform float rain;
 varying vec2 ground;
@@ -64,8 +67,9 @@ vec3 trace(vec4 start, vec4 ray, mat4 inv) {
 
 void fragment() {
 	vec2 cover = road_water(water, ground, true);
-	float puddle = smoothstep(0.135, 0.333, cover.x * retention);
-	puddle *= smoothstep(0.81, 0.994, facing_up);
+	float pool = pools_up * road_pool(pools, pools_within, ground);
+	float puddle = smoothstep(0.135, 0.333, cover.x * retention + pool);
+	puddle *= max(smoothstep(0.81, 0.994, facing_up), smoothstep(0.3, 0.5, pool));
 	puddle *= 1.0 - smoothstep(15.0, 24.0, -VERTEX.z);
 	if (puddle < 0.01) { discard; }
 	vec3 view = normalize(VERTEX);

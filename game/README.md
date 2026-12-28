@@ -487,7 +487,7 @@ defaults; the other two presets are unchanged.
 | --- | --- | --- | --- |
 | World | the house alone | the town | the town |
 | Player starts | inside the front door | inside the front door | inside the front door |
-| Look on first start | 03:00 Foggy | 03:00 Foggy | 10:00 Clear |
+| Look on first start | 03:00 Foggy | 03:00 in the rain | 10:00 Clear |
 | Quality on first start | High | High | Low |
 | Settings file | `user://settings.cfg` | `user://settings.cfg` | `user://settings_day.cfg` |
 

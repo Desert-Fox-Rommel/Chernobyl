@@ -232,16 +232,23 @@ func _show(eye: Vector3) -> void:
 	var light := _nothing()
 	var n := 0
 	var strength := NightLook.current().reflections
+	var by_day := _by_day()                # a street lamp's own energy knows
 	for g in _best:
 		if g.level < 0.004 or n == ROOM:
 			continue
 		if g.car and is_instance_valid(g.car):
 			_read(g)                       # it drives
-		var l := g.light * (g.level * _side(g, eye) * strength)
+		var l := g.light * (g.level * _side(g, eye) * strength * (1.0 if g.lamp else by_day))
 		at[n] = Vector4(g.at.x, g.at.y, g.at.z, g.width)
 		light[n] = Vector4(l.x, l.y, l.z, g.reach)
 		n += 1
 	_paving.shine(n, at, light)
+
+
+## A headlight on a rainy noon is a glimmer in the road, not a streak.
+func _by_day() -> float:
+	var presets := _town.get_parent().get_node_or_null("LightingPresets") as LightingPresets
+	return presets.preset().lamps_show if presets else 1.0
 
 
 ## As if one had been standing here for a while (tests, pictures).

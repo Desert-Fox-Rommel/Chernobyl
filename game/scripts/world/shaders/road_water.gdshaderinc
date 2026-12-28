@@ -18,6 +18,12 @@ vec2 road_water(sampler2D water_map, vec2 ground, bool detailed_pass) {
 	return vec2(film, patches);
 }
 
+// The puddles the town has by day as photos and cards (standing_water.gd): how deep the water stands here, as
+// road_water() counts it. `within` is the corner of the map and its size in metres.
+float road_pool(sampler2D pools, vec4 within, vec2 ground) {
+	return 0.62 * texture(pools, (ground - within.xy) / within.zw).r;
+}
+
 vec3 road_dice(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
 	q += dot(q, q.yxz + 33.33);

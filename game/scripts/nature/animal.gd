@@ -92,6 +92,7 @@ func setup(which: String, manager: Wildlife, coat := "", tint := Color.WHITE) ->
 	model = (load(DIR + which + ".glb") as PackedScene).instantiate()
 	model.name = "Model"
 	add_child(model)
+	HouseLights.keep_clean(model)
 	skeleton = model.find_children("*", "Skeleton3D", true, false)[0]
 	clips = model.find_children("*", "AnimationPlayer", true, false)[0]
 	clips.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
@@ -100,15 +101,16 @@ func setup(which: String, manager: Wildlife, coat := "", tint := Color.WHITE) ->
 	if EYES.has(which):
 		_eye = StandardMaterial3D.new()
 		_eye.albedo_color = EYES[which]
-		_eye.roughness = 0.08
-		_eye.metallic_specular = 0.7
+		_eye.roughness = 0.18
+		_eye.metallic_specular = 0.45
 		_eye.emission_enabled = true
 		_eye.emission = EYESHINE[which]
 		_eye.emission_energy_multiplier = 0.0
 	elif EYESHINE.has(family):
 		_eye = StandardMaterial3D.new()                  # its eyes are in the picture
 		_eye.albedo_texture = load(DIR + (coat if coat else which) + ".jpg")
-		_eye.roughness = 0.1
+		_eye.roughness = 0.24                            # any smoother and they are white with sky in the shade of a garage
+		_eye.metallic_specular = 0.32
 		_eye.emission_enabled = true
 		_eye.emission = EYESHINE[family]
 		_eye.emission_energy_multiplier = 0.0
@@ -123,6 +125,8 @@ func setup(which: String, manager: Wildlife, coat := "", tint := Color.WHITE) ->
 		mesh.visibility_range_end_margin = 3.0
 		var box := mesh.mesh.get_aabb()
 		mesh.custom_aabb = box.grow(box.get_longest_axis_size() * 0.35)
+		if mesh.mesh.get_surface_count() > 1:
+			TownShade.body(mesh, ["eye"])
 	_find_bones()
 
 
@@ -146,6 +150,7 @@ func can_sleep_as(scan: String, tint := Color.WHITE, size := 1.0) -> void:
 	var from: MeshInstance3D = root.find_children("*", "MeshInstance3D", true, false)[0]
 	_sleeper = MeshInstance3D.new()
 	_sleeper.name = "Sleeper"
+	_sleeper.layers = HouseLights.CLEAN_LAYER
 	_sleeper.mesh = from.mesh
 	_sleeper.transform = from.transform
 	_sleeper.scale = Vector3.ONE * size

@@ -6,6 +6,7 @@ extends Node3D
 ## calls, however hard it rains. The boxes and cylinders follow the camera;
 ## `SkyHeights` tells the shaders where the roofs are.
 
+const UNDER_SNOW := -110                 # the order in which cards on the ground are drawn (climate.gd)
 const DROPS := {"low": 2200, "medium": 3000, "high": 5200, "ultra": 7000}
 const SPLASHES := {"low": 420, "medium": 600, "high": 1100, "ultra": 1500}
 const FLAKES := {"low": 2600, "medium": 3400, "high": 6500, "ultra": 9000}
@@ -130,11 +131,12 @@ func _make_cover() -> void:
 	_cover.mesh = quad
 	var m := _material("snow_cover")
 	m.set_shader_parameter("noise_tex", load(NOISE))
-	m.render_priority = -100                       # under every other see-through thing
+	m.render_priority = UNDER_SNOW + 10            # under every other see-through thing but what lies on the ground
 	_cover.material_override = m
 	lying = m
 	_cover.extra_cull_margin = 16000.0
 	_cover.sorting_offset = -1000.0
+	_cover.layers = HouseLights.CLEAN_LAYER         # or the road's patches, cracks and stains are painted on it
 	_add(_cover, "snow_cover")
 
 
@@ -168,10 +170,10 @@ func update(cam: Camera3D, rain: float, snowing: float, lying: float, sky: Vecto
 	_drips.visible = flow > 0.01
 	_cover.visible = lying > 0.002
 	for m in _lit:
-		m.set_shader_parameter("sky_light", sky)
+		m.set_shader_parameter("sky_light", NightLook.told_colour(sky, night))
 	var look := NightLook.current()
 	for m in _water:
-		m.set_shader_parameter("sky_light", sky * lerpf(1.0, look.rain_in_dark, night))
+		m.set_shader_parameter("sky_light", NightLook.told_colour(sky * lerpf(1.0, look.rain_in_dark, night), night))
 		m.set_shader_parameter("in_light", lerpf(1.0, look.rain_in_light, night))
 		m.set_shader_parameter("glitter", night)
 	if wet:

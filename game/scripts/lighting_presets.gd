@@ -393,7 +393,7 @@ func _target() -> Array:
 			var b: LightingPreset = presets["%s_%s" % [TIME_IDS[(i + 1) % n], weather]]
 			var m := _mix(a, _basis_of(a), b, _basis_of(b), into / span)
 			if _sunlit(a) and _sunlit(b):
-				m[1] = sun_basis(time_hours)
+				m[1] = sun_basis(time_hours, minf(a.key_elevation_deg, b.key_elevation_deg))
 			return m
 	var p: LightingPreset = presets[look_id()]
 	return [p, _basis_of(p)]
@@ -589,10 +589,11 @@ static func sun_angles(hours: float) -> Vector2:
 	return Vector2(rad_to_deg(el), rad_to_deg(az))
 
 
-## The key light's turn for the sun at `hours` (as LightingPreset.key_basis).
-static func sun_basis(hours: float) -> Basis:
+## The key light's turn for the sun at `hours` (as LightingPreset.key_basis), never lower than `lowest`: behind a
+## closed lid of cloud it is the light side of the sky, and that is higher than the sun (NightLook._lighter_side).
+static func sun_basis(hours: float, lowest := -90.0) -> Basis:
 	var a := sun_angles(hours)
-	var el := deg_to_rad(a.x)
+	var el := deg_to_rad(maxf(a.x, lowest))
 	var az := deg_to_rad(a.y)
 	var from := Vector3(sin(az) * cos(el), sin(el), -cos(az) * cos(el))
 	return Basis.looking_at(-from, Vector3.UP if absf(from.y) < 0.999 else Vector3.FORWARD)
@@ -737,7 +738,7 @@ func _push_town_sky(env: Environment, p: LightingPreset) -> void:
 		var look := NightLook.current()
 		m.set_shader_parameter("night", p.night)
 		m.set_shader_parameter("arrives", NightLook.sky_gain(p, env.sdfgi_enabled and GraphicsQuality.forward_plus()))
-		m.set_shader_parameter("bounce", look.ground_bounce)
+		m.set_shader_parameter("bounce", NightLook.told(look.ground_bounce))
 		# In thick mist little is left of the shapes up there.
 		var veil := look.veil(p)
 		m.set_shader_parameter("patches", look.cloud_patches * (1.0 - veil))
@@ -832,11 +833,12 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 			scale = p.porch_energy_scale if p.porch_lights_on else 0.0
 		elif lname.begins_with("lit_window"):
 			scale = minf(p.window_glow_scale, 1.0)        # the neighbours' lamps follow their windows
-		var energy: float = _lamp_base[light] * scale
+		var energy: float = _lamp_base[light] * scale * (p.lamps_show if street else 1.0)
 		light.light_energy = energy
 		light.set_meta("preset_energy", energy)      # for scripts that flicker a light themselves
 		light.set_meta("preset_scale", scale)
 		if street:
+			light.light_specular = NightLook.current().lamp_glint * p.lamps_show
 			if outdoor:
 				light.light_volumetric_fog_energy = p.outdoor_street_fog_energy
 				light.set_meta("preset_halo", p.outdoor_street_halo_low * minf(scale, 1.0))
