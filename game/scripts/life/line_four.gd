@@ -158,7 +158,7 @@ func _build() -> void:
 func _sit(who: String, sex: String, row: int, side: int) -> void:
 	if _grey == null:
 		_grey = load("res://scripts/life/rider.gdshader")
-	var body := PersonBody.model(who)
+	var body := PersonBody.model(who, false)
 	var clips := PersonBody.clip_player(body, sex)
 	bus.add_child(body)
 	var bones := body.get_node("Skeleton3D") as Skeleton3D

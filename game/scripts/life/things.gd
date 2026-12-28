@@ -72,6 +72,10 @@ static func make(what: String, tint := Color.WHITE) -> MeshInstance3D:
 			node.set_surface_override_material(s, look(kind, tint if kind == "canopy" else Color.WHITE))
 	node.visibility_range_end = 55.0
 	node.visibility_range_end_margin = 4.0
+	if node.mesh and node.get_aabb().get_longest_axis_size() < 0.45:
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF        # a cup, a torch
+	else:
+		TownShade.attach([node])
 	return node
 
 

@@ -125,6 +125,8 @@ func setup(which: String, manager: Wildlife, coat := "", tint := Color.WHITE) ->
 		mesh.visibility_range_end_margin = 3.0
 		var box := mesh.mesh.get_aabb()
 		mesh.custom_aabb = box.grow(box.get_longest_axis_size() * 0.35)
+		if mesh.mesh.get_surface_count() > 1:
+			TownShade.body(mesh, ["eye"])
 	_find_bones()
 
 

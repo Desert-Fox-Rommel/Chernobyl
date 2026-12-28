@@ -251,7 +251,7 @@ func open_door(amount: float) -> void:
 # --- The driver -------------------------------------------------------------------
 
 func _seat(who: String, sex: String) -> void:
-	driver = PersonBody.model(who)
+	driver = PersonBody.model(who, false)
 	driver.name = "Driver"
 	_body.add_child(driver)
 	var seat := _model.find_child("at_seat", true, false) as Node3D

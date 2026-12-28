@@ -181,8 +181,8 @@ static func _material(name: String, part: String) -> StandardMaterial3D:
 	return m
 
 
-## The model of `name`: a Node3D facing +z with a Skeleton3D child, dressed.
-static func model(name: String) -> Node3D:
+## The model of `name`: a Node3D facing +z with a Skeleton3D child, dressed. Whoever sits in a car or a bus throws no shadow.
+static func model(name: String, shadow := true) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Model"
 	var scene := (load(DIR + name + ".glb") as PackedScene).instantiate()
@@ -206,6 +206,10 @@ static func model(name: String) -> Node3D:
 		mesh.visibility_range_end = DRAWN
 		mesh.visibility_range_end_margin = 4.0
 		mesh.custom_aabb = AABB(Vector3(-0.9, -0.1, -0.9), Vector3(1.8, 2.1, 1.8))
+		if shadow:
+			TownShade.body(mesh, ["opacity", "glasses"])                 # lashes and loose hair
+		else:
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return root
 
 

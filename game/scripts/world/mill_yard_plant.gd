@@ -37,7 +37,7 @@ func build(parent: Node3D) -> Dictionary:
 	_forklift(Transform3D(Basis(Vector3.UP, FORK_YAW), FORK_AT))
 	_skip(Transform3D(Basis(Vector3.UP, PI / 2.0 + 0.04), SKIP_AT))
 	k.build(parent, "mill_yard_plant", true)
-	SmallProps.finish(props, parent, "mill_yard_plant_props", true, 45.0, true)
+	TownShade.gather(SmallProps.finish(props, parent, "mill_yard_plant_props", true, 45.0, true), parent)
 	stats["triangles"] = k.triangle_count() + props.triangle_count()
 	stats["ms"] = Time.get_ticks_msec() - t0
 	return stats

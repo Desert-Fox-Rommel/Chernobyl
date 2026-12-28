@@ -51,6 +51,7 @@ func setup(manager: Autumn, which: String, with_candle: bool) -> void:
 	manager.dress(mesh)
 	if which.begins_with("jack"):
 		_carved()
+	TownShade.attach([mesh])
 	body_entered.connect(_on_touch)
 	sleeping = true
 

@@ -12,6 +12,10 @@ const WIND_LAYER := 1 << 1
 ## Whoever walks or drives there, and the snow. A decal paints whatever stands in its box: the
 ## road's patches, cracks and wet leaves would be on shoes, tyres and paws, and on top of the snow.
 const CLEAN_LAYER := 1 << 2
+## The shadow of number 14 as the street and the moon see it: all of it in one (HouseShade).
+const STREET_LAYER := 1 << 3
+## What is small in its rooms, for the sun and the moon alone.
+const SMALL_LAYER := 1 << 4
 # Layer bits 6..17 are private to the residences on lots L2..L13.
 const RESIDENCES := 0xfff << 6
 const WARM := Color(1.0, 0.665, 0.391)

@@ -150,15 +150,17 @@ func _ready() -> void:
 	_spawn_player()
 	await LoadingScreen.step("The player")
 	_load_quality()
-	HouseShade.attach(house, func(part: Node) -> bool: return part.name == "clothesline_sheet" \
-			or _doors.any(func(door: Node) -> bool: return door == part or door.is_ancestor_of(part)))
+	var moves := func(part: Node) -> bool: return part.name == "clothesline_sheet" \
+			or _doors.any(func(door: Node) -> bool: return door == part or door.is_ancestor_of(part))
+	HouseShade.attach(house, moves)
 	LightingPresets.attach(self)    # time-of-day presets and brightness (F2, F4)
 	Climate.attach(self)            # rain, storms, snow, wind (F5, scripts/climate/)
 	await LoadingScreen.step("The weather")
 	var daylight := HouseDaylight.attach(self)
 	if get_tree().has_group("town_entries"):
 		homes = TownHomes.attach(self, daylight)
-	TownShade.attach([house, world.get_node_or_null("Town"), world.get_node_or_null("WorldPass/Autumn")])      # one shadow from each thing
+	TownShade.attach([house, world.get_node_or_null("Town"), world.get_node_or_null("WorldPass"), get_node_or_null("Climate/WindThings")])      # one shadow from each thing
+	HouseShade.outdoors(house, moves, find_children("*", "Light3D", true, false), player.get("flashlight") as Light3D if player else null)
 	GameFeel.attach(self)           # title, pause menu, sound, camera feel, HUD (scripts/feel/)
 	await LoadingScreen.step("Ready")
 	if loading:
