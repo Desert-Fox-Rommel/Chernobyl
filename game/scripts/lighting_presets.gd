@@ -88,6 +88,7 @@ var free_camera: Camera3D
 var _model_key_basis := Basis.IDENTITY
 var _model_shadow := Vector2(26.0, 1.5)  # the moon's own shadow reach and blur (house_lights.gd)
 var _lamp_base := {}            # Light3D -> energy it had before any preset
+var _probes: Array[Node] = []   # of the rooms in number 14: looked for once, not among 13 000 nodes at every step of the light
 var _emissive_base := {}        # BaseMaterial3D -> emission multiplier before any preset
 var _shown: LightingPreset      # what is on screen now (a preset, or a blend of two)
 var _shown_basis := Basis.IDENTITY
@@ -849,7 +850,7 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 		if flicker_base.has(light):
 			flicker_base[light] = energy     # main.gd flickers around this level
 
-	for probe in _all_of(main, "ReflectionProbe"):
+	for probe: ReflectionProbe in _probes:
 		probe.ambient_color = p.probe_ambient_color
 		probe.ambient_color_energy = p.probe_ambient_energy
 
@@ -923,6 +924,7 @@ func _capture_base() -> void:
 		if light is DirectionalLight3D or String(light.name) == "Flashlight" or _in_mill(light):
 			continue
 		_lamp_base[light] = flicker_base.get(light, light.light_energy)
+	_probes = _all_of(main, "ReflectionProbe")
 	for mesh in _all_of(main, "MeshInstance3D"):
 		var mi := mesh as MeshInstance3D
 		if not mi.mesh or _in_mill(mi):
@@ -980,7 +982,7 @@ func _snapshot() -> Dictionary:
 	for light in _lamp_base:
 		snap["lamp.%s.energy" % light.name] = light.light_energy
 		snap["lamp.%s.visible" % light.name] = light.visible
-	for probe in _all_of(main, "ReflectionProbe"):
+	for probe: ReflectionProbe in _probes:
 		snap["probe.%s" % probe.name] = [probe.ambient_color, probe.ambient_color_energy]
 	return snap
 

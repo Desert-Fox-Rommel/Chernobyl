@@ -179,6 +179,12 @@ func _grid(hooves: bool) -> AStarGrid2D:
 	return _feet
 
 
+## Draw up the ways for hooves now, behind the loading screen: it takes a tenth of a second, and the first deer to bolt
+## would do it in the middle of the game.
+func expect_hooves() -> void:
+	_grid(true)
+
+
 ## Close the ground under something put down later: a box of `half` metres (x, z) turned like `xf`.
 ## What was there comes back, for `unblock` when the thing is taken away again.
 func block(xf: Transform3D, half: Vector2) -> Dictionary:

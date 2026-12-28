@@ -167,6 +167,7 @@ func _deer() -> void:
 		d.ready_to_go(self, herd, data[0], data[1])
 		animals.append(d)
 	herd.settle(0)
+	map.expect_hooves()
 
 
 func _squirrels() -> void:
