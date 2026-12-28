@@ -280,6 +280,35 @@ func _town() -> void:
 	_say(counts[0] > 50 and counts[1] == 0 and counts[2] == counts[0] and counts[3] == 0,
 		"from Low to High and back, far houses are one piece only on Low %s" % [counts])
 	_say(tied == PackedInt32Array([0, 0, 0, 0]), "and nothing is left hanging on a piece that is gone %s" % [tied])
+	await _window_shadows()
+
+
+## The light that falls out of the windows: behind the glass and without shadows, or before it and with.
+func _window_shadows() -> void:
+	var spill := WindowSpill.current
+	var presets := main.get_node("LightingPresets") as LightingPresets
+	var hour := presets.time_hours
+	presets.time_hours = 20.0
+	presets._show_target()
+	GraphicsQuality.stand_in = GraphicsStart.FULL
+	var found := {}
+	for level: String in ["high", "very_high", "ultra"]:
+		main.call("set_quality", level)
+		await get_tree().process_frame
+		if HomeWindows.current and HomeWindows.current.awake():
+			HomeWindows.current.settle()
+		spill.settle()
+		var lit := spill._lamps.filter(func(l: WindowSpill.Lamp) -> bool: return l.there != null)
+		var before := lit.filter(func(l: WindowSpill.Lamp) -> bool:
+			return l.there.door != null or (l.light.global_position - l.there.at).dot(l.there.out) > 0.0)
+		found[level] = [lit.size(), lit.filter(func(l: WindowSpill.Lamp) -> bool: return l.light.shadow_enabled).size(), before.size()]
+	GraphicsQuality.stand_in = ""
+	presets.time_hours = hour
+	presets._show_target()
+	var shadows := func(level: String) -> int: return mini(GraphicsQuality.TABLE["shadows"]["window_shadows"][GraphicsQuality.LEVELS.find(level)], found[level][0])
+	_say(found["high"][0] > 3 and found["ultra"][0] > found["high"][0] and found.keys().all(func(level: String) -> bool:
+			return found[level][1] == shadows.call(level) and (found[level][2] == found[level][0] or level == "high")),
+		"the light from windows throws shadows on the two highest levels, from before the glass (level: windows, with shadows, before it) %s" % [found])
 
 
 # --- The first walk -------------------------------------------------------------------

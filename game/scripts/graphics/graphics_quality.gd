@@ -68,6 +68,9 @@ const TABLE := {
 		# And how many of the headlights and torches near by.
 		"beam_shadows": [0, 0, 0, 2, 6],
 		"beam_shadows_gl": [0, 0, 0, 0, 1],
+		# Of the lit windows and front doors that throw light on what stands before them ("window_lights").
+		"window_shadows": [0, 0, 0, 4, 24],
+		"window_shadows_gl": [0, 0, 0, 0, 2],
 		# How many of the nearest lamps in rooms, and of the windows the day comes in at, throw shadows (99: all of them).
 		"room_shadows": [0, 3, 99, 99, 99],
 		"room_shadows_gl": [0, 2, 99, 99, 99],

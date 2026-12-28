@@ -56,7 +56,7 @@ func setup(feel_menu: FeelMenu) -> void:
 		_levels.append(_choice(row, GraphicsQuality.NAMES[level], level, LEVELS[level], func() -> void:
 			_main().call("choose_quality", level)))
 	_about = _line(self, 15, TEXT)
-	_about.custom_minimum_size = Vector2(660, 44)
+	_about.custom_minimum_size = Vector2(660, 48)                     # two lines: the rows below stay where they are
 	_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var grid := GridContainer.new()
 	grid.columns = 2

@@ -954,7 +954,8 @@ func _capture_base() -> void:
 	for light in _all_of(main, "Light3D"):
 		if light is DirectionalLight3D or String(light.name) == "Flashlight" or _in_mill(light):
 			continue
-		_lamp_base[light] = flicker_base.get(light, light.light_energy)
+		# A failing lamp is somewhere between bright and dark just now: its full strength is written on it.
+		_lamp_base[light] = flicker_base.get(light, light.get_meta("base_energy", light.light_energy))
 	_probes = _all_of(main, "ReflectionProbe")
 	for mesh in _all_of(main, "MeshInstance3D"):
 		var mi := mesh as MeshInstance3D

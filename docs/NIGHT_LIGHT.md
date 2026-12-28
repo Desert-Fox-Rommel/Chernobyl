@@ -63,7 +63,8 @@ What to turn first:
 4. **Windows and porches.** `window_spill.gd` puts a lamp in front of the nearest
    lit windows and takes it away when the light behind them goes out; the glass of
    the telly flickers on the lawn as well. The lanterns beside the neighbours' front
-   doors light their own porches the same way.
+   doors light their own porches the same way. On Very High the nearest four of them
+   throw shadows, on Ultra all of them.
 5. **An edge** (`rim`): whoever stands before a lamp or the moon has a thin line of
    its light along shoulders and head; trunks, crowns and animals have it too. There
    is none by day or under a roof.

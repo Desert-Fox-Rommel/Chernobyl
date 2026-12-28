@@ -376,6 +376,7 @@ func _burn(lamp: SpotLight3D) -> void:
 	var foot := n.begins_with("street_sodium_foot")
 	lamp.light_color = look.lamp_colour(n)
 	lamp.light_energy = look.lamp_energy * look.lamp_strength(n) * (look.foot_lamp if foot else 1.0)
+	lamp.set_meta("base_energy", lamp.light_energy)
 	lamp.light_specular = look.lamp_glint
 	lamp.light_size = look.lamp_width
 	lamp.light_volumetric_fog_energy = look.lamp_in_air
@@ -1033,6 +1034,15 @@ func _failing_lamp_checks() -> void:
 			print("TEST   %s: its glass glows %s" % [lamp.name, panes])
 	print("TEST failing street lamps: the glass of %d of %d goes out with the light: %s" % [
 		out, failing, "PASS" if failing > 1 and out == failing else "FAIL"])
+	# They flicker from the first frame on, and LightingPresets looks at them later: what it took for a lamp's full
+	# strength was whatever the lamp gave just then, for as long as the game ran.
+	var weak := PackedStringArray()
+	var presets := get_parent().get_node("LightingPresets") as LightingPresets
+	var all := find_children("street_*_flicker", "Light3D", true, false)
+	for lamp: Light3D in all:
+		if presets._lamp_base.get(lamp) != lamp.get_meta("base_energy", 0.0):
+			weak.append("%s %.2f" % [lamp.name, presets._lamp_base.get(lamp, 0.0)])
+	print("TEST and %d of them burn round their full strength %s: %s" % [all.size(), weak, "PASS" if all.size() > 3 and weak.is_empty() else "FAIL"])
 
 
 ## The fallen tree at the east end (scripts/world/fallen_tree.gd): walking

@@ -443,6 +443,7 @@ func mill_lights() -> void:
 		spot.light_bake_mode = Light3D.BAKE_DISABLED
 		add_child(spot)
 		if i == 1:
+			spot.set_meta("base_energy", spot.light_energy)
 			_failing = spot
 			_failing_lens = l
 	# a weak fill so the dock wall itself is not black between the pools
