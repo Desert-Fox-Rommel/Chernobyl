@@ -382,7 +382,7 @@ func _process(delta: float) -> void:
 		return
 	_frame += 1
 	_late += delta
-	if _frame % PersonBody.steps(to_eye):              # from afar it moves in fewer steps
+	if _frame % PersonBody.steps(to_eye, to_eye < 5.0 or wild.in_view(position + Vector3(0, long * 0.5, 0))):      # from afar it moves in fewer steps
 		return
 	_animate(_late)
 	_late = 0.0

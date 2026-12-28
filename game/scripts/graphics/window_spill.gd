@@ -184,7 +184,7 @@ func _process(delta: float) -> void:
 	_tick -= delta
 	if _tick <= 0.0:
 		_tick = 0.25
-		_look_round()
+		look_round()
 	for l in _lamps:
 		_live(l, delta)
 
@@ -206,7 +206,7 @@ func _glow(o: Opening) -> Color:
 
 
 ## Which windows are worth a lamp.
-func _look_round() -> void:
+func look_round() -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
@@ -288,6 +288,6 @@ func settle() -> void:
 	if not _ready_to_go:
 		_ready_to_go = _find()
 	for round in 2:
-		_look_round()
+		look_round()
 		for l in _lamps:
 			_live(l, 10.0)

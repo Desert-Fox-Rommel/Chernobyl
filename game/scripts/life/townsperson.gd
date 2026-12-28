@@ -1086,7 +1086,7 @@ func _process(delta: float) -> void:
 		_work_sound(delta)
 	body.free = not state in ["run", "duck"]
 	body.dozing = state == "duck"
-	body.advance(delta, gap)
+	body.advance(delta, gap, folk.seen(position))
 
 
 ## The broom and the rake, stroke by stroke; a page that is turned.

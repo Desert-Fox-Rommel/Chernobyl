@@ -554,6 +554,7 @@ static func _night(w: Wildlife, _main: Node) -> void:
 	var by_night := owls.all(func(a: Animal) -> bool: return a.visible)
 	say(not by_day and by_night, "%d owls, out at night only" % owls.size())
 	var f: Birds.Flock = w.birds.flocks[0]
+	_live(w, 40.0, func() -> bool: return f.asleep)          # something may just have put them up
 	var up := f.birds.all(func(b: Birds.Bird) -> bool: return b.at.y > 2.5)
 	say(f.asleep and up, "the pigeons sleep on the roofs, %.1f m up" % f.birds[0].at.y)
 	w.frighten(Vector3(0, 0, 10))

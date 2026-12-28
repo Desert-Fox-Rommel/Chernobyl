@@ -122,10 +122,13 @@ func _ready() -> void:
 	if "--worker-selftest" in OS.get_cmdline_user_args():
 		WorkerTest.start(self)
 		return
+	_read_quality()
+	if GraphicsStart.begin(get_tree()):
+		return                      # it starts once more, with the renderer that goes with the graphics level
 	DisplayMode.apply_saved()       # fullscreen, or the window the player chose (scripts/display_mode.gd)
 	_setup_input()
 	add_child(DisplayMode.Keys.new())   # F11 / Alt+Enter, also over the pause menu
-	_read_quality()
+	await GraphicsStart.size_rooms(get_tree().root)
 	var started := Time.get_ticks_msec()
 	LoadTimes.mark("engine up, main scene entered")
 	var loading: LoadingScreen = await LoadingScreen.open(self)
@@ -171,7 +174,10 @@ func _ready() -> void:
 	while plain.busy():
 		await get_tree().process_frame
 	if loading:
+		await FirstWalk.go(self, loading)               # the first time, with OpenGL: once round the town for the driver's shaders
+		await GraphicsStart.try_out(self, loading)      # and is the level right for this PC?
 		loading.close()
+	GraphicsStart.came_up(get_tree())
 	print("house ready in %d ms: %d collision bodies, %d doors, %d lights" % [
 		Time.get_ticks_msec() - started, stats, _doors.size(), _lamp_lights.size() + 2])
 
@@ -180,6 +186,8 @@ func _ready() -> void:
 		await _take_screenshots(args)
 	elif "--door-selftest" in args:
 		DoorTest.run(self)          # swing every door through the player (scripts/door_test.gd)
+	elif "--levels-selftest" in args:
+		LevelsTest.run(self)        # the graphics levels (scripts/graphics/levels_test.gd)
 	elif "--selftest" in args:
 		await _self_test()
 	else:
@@ -267,8 +275,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("toggle_fps"):
 		_fps.visible = not _fps.visible
 	elif event.is_action_pressed("toggle_quality"):
-		set_quality(GraphicsQuality.after(quality))
-		_save_quality()
+		choose_quality(GraphicsQuality.after(quality))
 
 
 # --- Collision ---------------------------------------------------------------
@@ -549,6 +556,14 @@ func set_quality(wanted: String) -> void:
 	apply_quality()
 
 
+## The player wants this level, with everything as it has it, and next time as well.
+func choose_quality(wanted: String) -> void:
+	GraphicsQuality.forget_own()
+	set_quality(wanted)
+	GraphicsStart.chosen()
+	GraphicsStart.save()
+
+
 ## The same after a single part has been changed (Settings > Graphics).
 func apply_quality() -> void:
 	var env := world_env.environment
@@ -601,8 +616,9 @@ func apply_quality() -> void:
 		(get_node("LightingPresets") as LightingPresets).apply()
 
 
-## The window has another size (F11, or dragged): the picture in it is drawn as large as the level says.
-func _window_resized() -> void:
+## The window has another size (F11, or dragged), or the level another number of lines: the picture in it is drawn as large
+## as the level says.
+func fit_window() -> void:
 	var lines := get_tree().root.size.y
 	if world_env and lines > 0 and not is_equal_approx(get_viewport().scaling_3d_scale, GraphicsQuality.render_scale(lines)):
 		GraphicsQuality.configure_view(get_viewport(), edges)
@@ -620,12 +636,17 @@ static func _quality_name(level: Variant) -> String:
 ## Before anything is loaded: the world's pictures are read as large as the level has them.
 func _read_quality() -> void:
 	var config := ConfigFile.new()
-	var level := BuildFlavor.default_quality()
+	var level := ""
 	if config.load(BuildFlavor.settings_file()) == OK:
-		level = str(config.get_value("graphics", "quality", level))
+		level = str(config.get_value("graphics", "quality", ""))
 		edges = str(config.get_value("graphics", "edges", edges)).strip_edges().to_lower()
 		if not DisplayMode.left_alone():
 			GraphicsQuality.load_own(config)
+			GraphicsStart.read(config)
+	if DisplayMode.left_alone():
+		level = level if level else BuildFlavor.default_quality()
+	elif GraphicsStart.unknown(level):
+		level = GraphicsStart.first_level()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--quality="):
 			level = arg.get_slice("=", 1)
@@ -639,18 +660,8 @@ func _read_quality() -> void:
 ## And when the world stands.
 func _load_quality() -> void:
 	set_quality(quality)
-	get_tree().root.size_changed.connect(_window_resized)
+	get_tree().root.size_changed.connect(fit_window)
 	TextureDiet.follow(self)
-
-
-func _save_quality() -> void:
-	if DisplayMode.left_alone():
-		return
-	var config := ConfigFile.new()
-	config.load(BuildFlavor.settings_file())      # keep the other sections (lighting presets)
-	config.set_value("graphics", "quality", quality)
-	GraphicsQuality.save_own(config)
-	config.save(BuildFlavor.settings_file())
 
 
 # --- Player and HUD ----------------------------------------------------------

@@ -463,17 +463,19 @@ static func drawn() -> float:
 	return GraphicsQuality.value("people")
 
 
-## Who is that far off moves only in every so-many-th frame ("every_frame" in graphics_quality.gd is where that begins).
-static func steps(gap: float) -> int:
+## Who is that far off moves only in every so-many-th frame ("every_frame" in graphics_quality.gd is where that begins),
+## and on a weak PC also who is not in the picture ("unseen_frame").
+static func steps(gap: float, in_picture := true) -> int:
 	var near: float = GraphicsQuality.value("every_frame")
-	return 1 if gap < near else (2 if gap < near * 1.6 else 3)
+	var n := 1 if gap < near else (2 if gap < near * 1.6 else 3)
+	return n if in_picture else maxi(n, GraphicsQuality.value("unseen_frame"))
 
 
 ## `gap` is how far the eye is: from afar a body moves in fewer steps, and has no face.
-func advance(delta: float, gap := 0.0) -> void:
+func advance(delta: float, gap := 0.0, in_picture := true) -> void:
 	_frame += 1
 	_late += delta
-	if _frame % steps(gap):
+	if _frame % steps(gap, in_picture):
 		return
 	delta = _late
 	_late = 0.0

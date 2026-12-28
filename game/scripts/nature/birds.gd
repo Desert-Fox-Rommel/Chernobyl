@@ -231,6 +231,8 @@ func _process(delta: float) -> void:
 			_in_the_air(f, delta)
 		elif far < _seen(f.kind) + f.radius:
 			_on_the_ground(f, delta, far)
+		else:
+			continue
 		_show(f, counts)
 	for k: String in KINDS:
 		(_sit[k] as MultiMesh).visible_instance_count = counts[k + "s"]

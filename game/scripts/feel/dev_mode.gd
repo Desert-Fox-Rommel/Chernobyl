@@ -3,7 +3,7 @@ extends VBoxContainer
 ## Dev Mode: the pause menu's tool page (Esc > Dev Mode, or F10 at any time).
 ##
 ## Time of day (slider and the six set times), weather, freeze the clock,
-## brightness, graphics Low / High, game speed, free camera, put the player
+## brightness, graphics level, game speed, free camera, put the player
 ## where the free camera is, teleport to fixed places, infinite stamina, FPS
 ## counter, hide the HUD, and debug views (unshaded, lighting, overdraw).
 ## Changes to time and weather apply at once, even while paused.
@@ -107,8 +107,7 @@ func setup(feel_menu: FeelMenu) -> void:
 	row = _row(grid, "Graphics")
 	for level in GraphicsQuality.LEVELS:
 		var b := _small(GraphicsQuality.NAMES[level], func() -> void:
-			feel.main.call("set_quality", level)
-			feel.main.call("_save_quality")
+			feel.main.call("choose_quality", level)
 			sync())
 		b.set_meta("level", level)
 		b.toggle_mode = true

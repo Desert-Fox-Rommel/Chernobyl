@@ -1273,8 +1273,7 @@ func _build_ui() -> void:
 	row = _row(box, "Graphics")
 	for level in GraphicsQuality.LEVELS:
 		_quality_buttons.append(_toggle_button(row, GraphicsQuality.NAMES[level], func() -> void:
-			main.set_quality(level)
-			main._save_quality()
+			main.choose_quality(level)
 			_sync_ui()))
 
 	var hint := Label.new()

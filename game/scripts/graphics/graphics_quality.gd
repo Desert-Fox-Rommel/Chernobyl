@@ -8,7 +8,8 @@ extends RefCounted
 ## GraphicsQuality.value("lamp_shadows"): a level is changed here and nowhere else.
 ##
 ## A player can also set each of the PARTS by itself (Settings > Graphics, scripts/feel/graphics_page.gd). It then has the
-## values of another level. docs/GRAPHICS_LEVELS.md goes through all of them.
+## values of another level. docs/GRAPHICS_LEVELS.md goes through all of them. With which level a PC starts is up to
+## scripts/graphics/graphics_start.gd.
 
 const LEVELS: Array[String] = ["low", "medium", "high", "very_high", "ultra"]
 const NAMES: Dictionary[String, String] = {"low": "Low", "medium": "Medium", "high": "High", "very_high": "Very High", "ultra": "Ultra"}
@@ -21,6 +22,9 @@ const PARTS: Dictionary[String, String] = {
 ## (the Compatibility renderer), where it differs. Lengths are in metres.
 const TABLE := {
 	"picture": {
+		# Drawn by the simpler one of the engine's two renderers (OpenGL, "Compatibility"), which old and built-in graphics are
+		# better at. From the next start on.
+		"simple": [true, false, false, false, false],
 		# The town is drawn with so many lines at most and then enlarged to the window. 0: as many as the window has.
 		"lines": [540, 720, 0, 0, 0],
 		# In a way that keeps it sharp (FSR, Forward+). It takes longer than to blur it a little.
@@ -142,6 +146,8 @@ const TABLE := {
 		"people": [45.0, 55.0, 70.0, 110.0, 170.0],
 		# People and animals further off than this move in every second frame, and a little further in every third.
 		"every_frame": [12.0, 20.0, 28.0, 60.0, 100000.0],
+		# And who is not in the picture at all, in every so-many-th.
+		"unseen_frame": [5, 3, 1, 1, 1],
 	},
 	"nature": {
 		# Blades of grass, close by and further round: a share of those there are.
@@ -175,12 +181,16 @@ const TABLE := {
 	},
 }
 const AT_LEAST := 0.25               # the smallest share of the window's lines that is still a picture
+const MOST := 2.0                    # and the largest there is any use in
 
 ## The level that is on, and the parts the player has set by itself: part -> level.
 static var level := "high"
 static var own: Dictionary[String, String] = {}
 ## How large the picture is drawn, chosen by the player: a share of the window, 0 for what the level says.
 static var own_scale := 0.0
+## How many of the level's lines suit this PC, as a share: fewer on a slow one, more on a quick one (graphics/graphics_start.gd
+## finds it out).
+static var fit := 1.0
 ## Goes up with every change. Who depends on the level keeps the number they last saw.
 static var revision := 0
 
@@ -261,6 +271,14 @@ static func part_level(part: String) -> String:
 	return own.get(part, level)
 
 
+## Everything as the level has it.
+static func forget_own() -> void:
+	own.clear()
+	own_scale = 0.0
+	fit = 1.0
+	revision += 1
+
+
 ## "High", or "High, with changes" when some part has been set by itself.
 static func spoken(brief := false) -> String:
 	var changed := not own.is_empty() or own_scale > 0.0
@@ -292,29 +310,34 @@ static func load_own(config: ConfigFile) -> void:
 		var wanted := str(config.get_value("graphics", KEPT + part, "")).strip_edges().to_lower()
 		if wanted in LEVELS:
 			own[part] = wanted
-	own_scale = clampf(BuildFlavor.finite_setting(config.get_value("graphics", "scale", 0.0), 0.0), 0.0, 2.0)
+	own_scale = clampf(BuildFlavor.finite_setting(config.get_value("graphics", "scale", 0.0), 0.0), 0.0, MOST)
+	fit = clampf(BuildFlavor.finite_setting(config.get_value("graphics", "fit", 1.0), 1.0), 0.5, MOST)
 	revision += 1
 
 
 static func save_own(config: ConfigFile) -> void:
 	for part in PARTS:
-		if own.has(part):
-			config.set_value("graphics", KEPT + part, own[part])
-		elif config.has_section_key("graphics", KEPT + part):
-			config.erase_section_key("graphics", KEPT + part)
-	if own_scale > 0.0:
-		config.set_value("graphics", "scale", own_scale)
-	elif config.has_section_key("graphics", "scale"):
-		config.erase_section_key("graphics", "scale")
+		keep(config, KEPT + part, own.get(part, ""), "")
+	keep(config, "scale", own_scale, 0.0)
+	keep(config, "fit", fit, 1.0)
+
+
+## Only what is not as ever stands in the settings.
+static func keep(config: ConfigFile, key: String, now: Variant, ever: Variant) -> void:
+	if now != ever:
+		config.set_value("graphics", key, now)
+	elif config.has_section_key("graphics", key):
+		config.erase_section_key("graphics", key)
 
 
 # --- The engine's own settings -----------------------------------------------------
 
-## The size of the picture is set once for a level and a window. (Changing it again and again hangs older Intel drivers.)
+## The size of the picture is set once for a level and a window. (Changing it every half second hung an Intel driver after a
+## few dozen times.)
 static func render_scale(window_lines: int) -> float:
 	if own_scale > 0.0:
 		return own_scale
-	var lines: int = value("lines")
+	var lines := roundi(float(value("lines")) * fit)
 	return 1.0 if lines <= 0 or window_lines <= lines else maxf(float(lines) / window_lines, AT_LEAST)
 
 
