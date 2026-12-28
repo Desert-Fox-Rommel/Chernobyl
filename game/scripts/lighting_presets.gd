@@ -63,6 +63,8 @@ const SKY_WIND := Vector2(0.00046, 0.00012)
 const LATITUDE := 42.0
 const DECLINATION := -12.0
 const SOLAR_NOON := 12.25
+## The tops of the town's trees, in metres. (For what a low sun's shadows need: _room_before().)
+const TREE_TOPS := 14.0
 
 ## Fixed views for --preset-shots, in Godot axes (Blender x, z, -y).
 const SHOT_VIEWS := {
@@ -203,7 +205,7 @@ func _look_selftest() -> void:
 				window_light = window_light and front.light_energy > 0.0 and rear.visible
 			var want: LightingPreset = presets[id]
 			var key: DirectionalLight3D = main.moon
-			var energy := want.outdoor_key_energy if outdoor else want.key_energy
+			var energy := want.outdoor_key_energy * NightLook.sun_gain(want) if outdoor else want.key_energy
 			var good := _shown == want and is_equal_approx(key.light_energy, energy) and mid_fade
 			ok = ok and good
 			print("TEST look %s: reached %s, faded %s, key %.2f, street lights %s, lamps x%.1f" % [
@@ -796,7 +798,7 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 	env.volumetric_fog_density = p.outdoor_volumetric_fog_density if outdoor else p.volumetric_fog_density
 	env.volumetric_fog_albedo = p.volumetric_fog_albedo
 	env.volumetric_fog_length = p.volumetric_fog_length
-	env.volumetric_fog_gi_inject = p.volumetric_fog_gi_inject
+	env.volumetric_fog_gi_inject = p.volumetric_fog_gi_inject / (NightLook.shade_gain(p, true) if outdoor else 1.0)
 	env.fog_sky_affect = p.outdoor_sky_fog if outdoor else p.distance_fog_sky_affect
 	if outdoor:
 		TownAtmosphere.light(env, p)
@@ -829,12 +831,15 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 		if outdoor:
 			var moonlight := 0.39 * TownAtmosphere.darkness(p) * (1.0 - p.night)
 			key.light_color = p.key_color.lerp(Color(0.65, 0.78, 1.0), moonlight)
-		key.light_energy = p.outdoor_key_energy if outdoor else p.key_energy
-		key.light_angular_distance = p.key_angular_distance
+		var gain := NightLook.sun_gain(p) if outdoor else 1.0
+		key.light_energy = p.outdoor_key_energy * gain if outdoor else p.key_energy
+		key.light_angular_distance = p.key_angular_distance if GraphicsQuality.value("wide_sun") else 0.0
+		key.directional_shadow_pancake_size = _room_before(key_basis) if outdoor and key.light_angular_distance > 0.0 else 20.0
 		# On Low the moon throws no shadows: they were a quarter of a frame's work, and faint.
 		key.shadow_enabled = p.key_shadows and (p.night <= 0.5 or float(GraphicsQuality.value("moon_reach")) > 0.0)
 		_sun_shadow(key, p, high)
-		key.light_volumetric_fog_energy = p.outdoor_key_volumetric_fog_energy if outdoor else p.key_volumetric_fog_energy
+		# (The air keeps the light it was made with: it has none of that difference.)
+		key.light_volumetric_fog_energy = p.outdoor_key_volumetric_fog_energy / gain if outdoor else p.key_volumetric_fog_energy
 		key.global_basis = key_basis
 
 	var flicker_base: Dictionary = main.get("_flicker_base") if main.get("_flicker_base") != null else {}
@@ -888,6 +893,14 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 	var hud: Label = main.get("_hud")
 	if hud and not hud.text.contains("F2"):
 		hud.text += "   F2 time   F4 world   F6 free cam"
+
+
+## How far the picture of the shadows reaches towards the light. What stands further off lies flat on its near side,
+## and that is enough for a sharp shadow. The width of a soft one is worked out from how far off the thing is that
+## throws it: from there it came out without end, and at five in the evening the houses across the street threw none.
+static func _room_before(key_basis: Basis) -> float:
+	var up := clampf(key_basis.z.y, 0.05, 1.0)
+	return clampf(TREE_TOPS * sqrt(1.0 - up * up) / up, 20.0, 160.0)
 
 
 ## Preserve close shadows in bad weather by using less of the map on

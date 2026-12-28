@@ -7,9 +7,9 @@ lit windows that throw their light out on the porch.
 ![Number 14 in the rain at 03:00, before and after](night/home.jpg)
 
 Everything below is the town's; the house world and the mill keep the light they
-had. So does the day, but for two things: High and Ultra had left the sky's light
-out of every shadow in the street, and a grey noon was darker down there than any
-noon is; and where it has rained there is real water in the street at any hour.
+had. The day has a few numbers of its own in the same file, for Forward+
+([Time of day and weather](TIME_WEATHER.md#the-day-in-forward)), and from Medium on
+real water in the street at any hour.
 Dusk and dawn go over from day to night by the clock (`LightingPreset.night`, 0 to
 1), and neither is darker than the night beside it.
 
@@ -53,7 +53,7 @@ What to turn first:
    that picture is a lamp: roofs and ground get more of it than walls, porches
    hardly any. Its strength is set where the engine takes its light from the sky
    (`AT_CUBEMAP_PASS` in `sky.gdshader`), so the sky one sees and the light it
-   gives can be set apart. High and Ultra carry it on by bounced light (SDFGI).
+   gives can be set apart. From High on bounced light (SDFGI) carries it further.
 2. **The moon** behind it: grey with a little blue, from the south-west, with
    shadows that are hard under a clear sky and wide and soft under cloud. Behind a
    closed lid it is a lighter side to things, not a shadow.
@@ -82,12 +82,15 @@ sidewalk shines in the lamplight and is still no mirror. Leaves turn brown when 
 are soaked, whatever tree they fell from; the carpets under the maples are red in the
 sun, and lose most of that under the lamps, where they used to glow like embers.
 
-The town's puddles and potholes are photos and cards on a dry day. At night a painted
-sky is a hole in the light, so they are put away and the street's own water rises in the
-same places, by a map of its depth that is made while the game loads
+The town's puddles and potholes are photos and cards. At night a painted sky is a hole
+in the light, so they are put away and the street's own water rises in the same places,
+by a map of its depth that is made while the game loads
 ([`standing_water.gd`](../game/scripts/world/standing_water.gd)): with a shore that
-wanders between the stones, rings on it, and the lamps and the clouds in it. In the rain
-it does so by day too. Papers, wrappers and boxes in the street soak as well.
+wanders between the stones, rings on it, and the lamps and the clouds in it. In Forward+
+it is there by day too, whatever the weather: up to three pictures lay over one another
+at such a place, and all of them together were a black blot on a sunny road. On OpenGL,
+where only one of them is drawn, they stay until it rains. Papers, wrappers and boxes in
+the street soak as well.
 
 Lamps that the weather lights on a dark day hardly show on the ground (`lamps_by_day`),
 and none of them throws a shadow then.
@@ -102,8 +105,8 @@ on it under the lamps.
 
 ## Air
 
-Fog takes its colour from the light in it: on High and Ultra it is worked out in
-depth, thicker round every lamp (`lamp_air.gd`); on the other qualities the same
+Fog takes its colour from the light in it: from High on it is worked out in
+depth, thicker round every lamp (`lamp_air.gd`); on Low and Medium the same
 is drawn as a glow. The glow goes over roofs and sky alike. Left to itself the engine puts
 all of the lit air before a house and a third of it before the sky, and a roof behind a
 lamp stood lighter than the sky over it; at night the sky gets all of it, and
@@ -138,13 +141,15 @@ streaks and the rings in the puddles are.
 
 ## What it costs
 
-| | Low | Medium | High | Ultra |
-| --- | --- | --- | --- | --- |
-| Lamps with shadows | 0 | 1 | 4 | 6 |
-| Windows that throw light | 2 | 4 | 8 | 12 |
-| Moon shadows, clear and under cloud | 32 / 21 m | 32 / 21 m | 58 / 38 m | 58 / 38 m |
-| Fog | by distance, glow round lamps | the same | in depth | in depth |
-| Bounced light, reflections on the screen | – | – | yes | yes |
+| | Low | Medium | High | Very High | Ultra |
+| --- | --- | --- | --- | --- | --- |
+| Lamps with shadows | 0 | 1 | 4 | 6 | 16 |
+| Windows that throw light | 1 | 4 | 8 | 12 | 24 |
+| Moon shadows, clear and under cloud | – | 32 / 21 m | 58 / 38 m | 78 / 51 m | 116 / 75 m |
+| Fog | by distance, glow round lamps | the same | in depth | in depth | in depth |
+| Bounced light, reflections on the screen | – | – | yes | yes | yes |
+
+These are rows of the table of all levels ([GRAPHICS_LEVELS.md](GRAPHICS_LEVELS.md)).
 
 Nothing here adds a pass over the picture. The lamps' cones reach less far than
 the balls of light they replace, so fewer things are lit by each. And shadows cost
@@ -154,7 +159,7 @@ car, each pole and pumpkin, everybody and every animal throws one shadow from on
 mesh ([`town_shade.gd`](../game/scripts/world/town_shade.gd)), and so do number 14 with
 all that is in it ([`house_shade.gd`](../game/scripts/world/house_shade.gd)) and the
 litter of a whole square of the town. Under cloud the moon gets by with two pictures of
-its shadows instead of four (High and Ultra).
+its shadows instead of four.
 
 There was no graphics card to time it on. Drawn by the processor alone, the shadows of
 the lamps and those of the moon were about a fifth of a frame each before they were
@@ -164,8 +169,8 @@ the night and the pets). While the light moves on with the clock or the weather 
 is 3.4 ms, and was 11: `lighting_presets.gd` used to look through the whole town for the
 reflection probes at every step.
 
-If a machine is short of breath at night, turn these first: `lamp_shadows`,
-`moon_shadows`, `lamp_cone` (beyond 78 degrees every degree brings in a great many
+If a machine is short of breath at night, turn these first: `lamp_shadows` (in
+`graphics_quality.gd`), `moon_shadows`, `lamp_cone` (beyond 78 degrees every degree brings in a great many
 things that throw shadows and get no light), then `haze_reach`.
 
 ## Pictures from the same places

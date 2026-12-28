@@ -70,11 +70,12 @@ func weather(wetness: float, detailed: bool, lying := 0.0, night := 0.0) -> void
 	var look := NightLook.current()
 	var bank := lerpf(0.62, 0.20, look.puddles)
 	soaked = rain * lying
-	var up := smoothstep(0.05, 0.45, soaked)
+	# On Forward+ a puddle is water at any hour, with the sky in it, and from High on the houses and the trees.
+	var up := 1.0 if GraphicsQuality.forward_plus() else smoothstep(0.05, 0.45, soaked)
 	pools.put_away(up)
 	var wet := {
 		"moisture": wetness, "detailed": detailed, "soaked": soaked,
-		"still_rough": lerpf(0.16, look.puddle_roughness, lying),
+		"still_rough": lerpf(0.16, look.puddle_roughness, maxf(lying, up)),
 		"pools_up": up, "banks": Vector2(0.29, 0.56).lerp(Vector2(bank - 0.05, bank + 0.11), lying),
 		"ring_strength": look.ripples, "ring_reach": look.ripple_reach
 	}

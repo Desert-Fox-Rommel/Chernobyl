@@ -6,8 +6,8 @@ extends Resource
 ## Open that file in the inspector (or in a text editor), change a number, save.
 ## A game that was started from the editor shows the change within a second; the
 ## next start of any other build has it. By day none of this is used, but for the
-## water in the street when it rains; dusk and dawn go gradually from the one to
-## the other (LightingPreset.night).
+## water in the street and the group "By day on Forward+"; dusk and dawn go gradually
+## from the one to the other (LightingPreset.night).
 ##
 ## docs/NIGHT_LIGHT.md goes through it with pictures, and says what to try first.
 
@@ -183,6 +183,23 @@ const FILE := "res://presets/night_look.tres"
 @export_range(0.0, 1.0, 0.01) var vignette := 0.10
 @export_range(0.0, 0.1, 0.001) var grain := 0.010
 
+## The days were made on the simpler one of the engine's two renderers (OpenGL). That one adds the sun to the finished
+## picture, behind the film, where it comes out about twice as strong as the same sun does on Forward+: from Medium on
+## the town lay in a dull light at noon. There the sun, and what is left of it behind cloud, is so many times as strong
+## as the look says ...
+@export_group("By day on Forward+")
+@export_range(0.5, 4.0, 0.01) var day_sun := 2.2
+## ... the light in the shade from High on, where it comes from the sky and houses and trees stand in its way. Under a
+## closed lid of cloud it is all the light there is, and a wall gets half of what the road gets ...
+@export var day_shade: Dictionary[String, float] = {"clear": 1.35, "hazy": 1.6, "normal": 1.9, "windy": 1.8,
+	"foggy": 1.5, "drizzle": 2.6, "rain": 2.7, "storm": 2.7, "snow": 1.5}
+## ... in the evening, when the sun is low and most of the street has none of it, at least so much ...
+@export_range(0.5, 4.0, 0.01) var day_shade_low_sun := 2.4
+## ... and on Medium, where it is one colour from everywhere.
+@export_range(0.5, 4.0, 0.01) var day_shade_medium := 1.0
+## And where the sun shines the film is steeper: bright things brighter, dark ones darker. (Under a closed lid it stays as it was.)
+@export_range(0.5, 2.0, 0.01) var day_steepness := 1.4
+
 static var _shown: NightLook
 static var _stamp := 0
 
@@ -257,6 +274,8 @@ func dress(looks: Dictionary) -> void:
 			var day: LightingPreset = looks.get("%s_%s" % [BESIDE[id][1], kind])
 			if p and dark and day:
 				_lead_over(p, dark, day, kind)
+	for key: String in looks:
+		_as_bright(looks[key], key.get_slice("_", 1))
 
 
 func _dress(p: LightingPreset, kind: String, evening: bool) -> void:
@@ -293,6 +312,18 @@ func _dress(p: LightingPreset, kind: String, evening: bool) -> void:
 	p.shade_light = sky_fill * lerpf(sky_fill_clear, 1.0, smoothstep(0.0, 0.5, lid)) / FROM_SKY * _brightness(p)
 	if GraphicsQuality.compatibility():
 		p.outdoor_key_energy = _late(p.outdoor_key_energy, p.shade_light * sky_fill_low)
+
+
+## A day as bright on Forward+ as it was made on the other renderer. An evening under a closed lid has its light from the
+## night beside it, which was made on this one; and an hour before sunrise there is no sun yet, only a glow in the east
+## that throws no shadows, and that is as strong on both.
+func _as_bright(p: LightingPreset, kind: String) -> void:
+	var before_the_sun := not p.key_shadows and p.key_elevation_deg < 10.0
+	var by_day := 0.0 if before_the_sun else 1.0 - lamplit(p)
+	p.sun_gain = lerpf(1.0, day_sun, by_day)
+	var shade := float(day_shade.get(kind, 1.5))
+	shade = lerpf(maxf(shade, day_shade_low_sun), shade, smoothstep(8.0, 24.0, p.key_elevation_deg))
+	p.shade_gain = lerpf(1.0, shade, by_day)
 
 
 ## An evening or an early morning is never darker than the night beside it. (The looks were made for a night that was
@@ -408,9 +439,21 @@ static func turned(p: LightingPreset) -> float:
 static func sky_gain(p: LightingPreset, bounced: bool) -> float:
 	var gain := p.shade_light / _brightness(p)
 	if bounced:
-		return gain
+		return gain * shade_gain(p, true)
 	gain *= current().sky_fill_low * (DARKER if GraphicsQuality.compatibility() else 1.0)
 	return told(lerpf(1.0, gain, smoothstep(0.0, 0.2, p.night)))
+
+
+## So many times as strong as the look says is the sun ...
+static func sun_gain(p: LightingPreset) -> float:
+	return p.sun_gain if GraphicsQuality.forward_plus() else 1.0
+
+
+## ... and the light in the shade: from High on (`bounced`), and on Medium.
+static func shade_gain(p: LightingPreset, bounced: bool) -> float:
+	if not GraphicsQuality.forward_plus():
+		return 1.0
+	return p.shade_gain if bounced else lerpf(current().day_shade_medium, 1.0, lamplit(p))
 
 
 ## The colour of the whole sky as it is drawn, roughly, and how bright that is. Linear.
@@ -475,7 +518,7 @@ func _toe() -> float:
 
 # --- The picture --------------------------------------------------------------------
 
-## What Godot has these at, and the day keeps.
+## What Godot has these at, and the day keeps. (On Forward+ its curve is day_steepness.)
 const DAY_WHITE := 16.29
 const DAY_STEEPNESS := 1.25
 const DAY_BLOOM_FROM := 1.0
@@ -484,7 +527,8 @@ const DAY_GRADE := {"shadow_tint": Color(0.957, 1.0, 1.046), "light_tint": Color
 
 func develop(env: Environment, p: LightingPreset) -> void:
 	env.tonemap_agx_white = lerpf(DAY_WHITE, white, p.night)
-	env.tonemap_agx_contrast = lerpf(DAY_STEEPNESS, steepness, p.night)
+	var day := lerpf(DAY_STEEPNESS, day_steepness, p.sky_sun_disc) if GraphicsQuality.forward_plus() else DAY_STEEPNESS
+	env.tonemap_agx_contrast = lerpf(day, steepness, p.night)
 	env.glow_hdr_threshold = lerpf(DAY_BLOOM_FROM, bloom_from, p.night)
 	env.volumetric_fog_ambient_inject = sky_in_air * p.air_light
 

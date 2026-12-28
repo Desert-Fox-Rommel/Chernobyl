@@ -51,10 +51,13 @@ const TABLE := {
 		"sun_splits_gl": [1, 1, 1, 1, 4],
 		"sun_atlas": [1024, 2048, 4096, 8192, 8192],
 		"sun_fine": [false, false, false, false, true],
+		# The sun is a disc, not a point: its shadows are sharp at the foot of a thing and soft further off. With the few samples
+		# of the two lower levels they came out as black and white dots.
+		"wide_sun": [false, false, true, true, true],
 		# All lamps together. In the mill's east wing alone there are forty.
 		"lamp_atlas": [2048, 2048, 4096, 8192, 8192],
 		"lamp_fine": [false, false, false, false, true],
-		"softness": [RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_HIGH,
+		"softness": [RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_HIGH,
 			RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_ULTRA],
 		# On OpenGL another filter is another version of every shader, and the game stands still while those are made.
 		"softness_gl": [RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW,

@@ -26,9 +26,9 @@ static func fill(p: LightingPreset) -> Color:
 	return c.lerp(NightLook.current().shadow_fill_color, NightLook.turned(p)) if p.night > 0.0 else c
 
 
-static func energy(p: LightingPreset) -> float:
+static func energy(p: LightingPreset, bounced := GraphicsQuality.deep()) -> float:
 	# Keep a little more skylight in the pools between sodium lamps.
-	var e := p.outdoor_ambient_energy * lerpf(0.79, 0.95, darkness(p)) * NightLook.lift(p)
+	var e := p.outdoor_ambient_energy * lerpf(0.79, 0.95, darkness(p)) * NightLook.lift(p) * NightLook.shade_gain(p, bounced)
 	return lerpf(e, NightLook.current().shadow_fill / (1.0 - NightLook.FROM_SKY), NightLook.turned(p)) if p.night > 0.0 else e
 
 

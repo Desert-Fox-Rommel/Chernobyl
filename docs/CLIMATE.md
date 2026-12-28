@@ -148,8 +148,8 @@ for the night `climate_night_sky` (what a leaf lets through of it) and `climate_
   models, so that it can move.
 - **Whoever ought to mind thunder** joins the group `Climate.MINDS_THUNDER` and has
   a `thunder(metres, from)`.
-- The number of drops and flakes goes by the graphics quality (`DROPS`, `FLAKES` in
-  `precipitation.gd`).
+- The number of drops and flakes goes by the graphics level (`drops`, `flakes` in
+  `graphics_quality.gd`).
 - The other self-tests and the picture tools get still, dry air, so that they show
   the same thing every time.
 

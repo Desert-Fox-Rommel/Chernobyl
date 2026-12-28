@@ -46,6 +46,8 @@ func _run() -> void:
 	_cards()
 	await _slow_pcs()
 	_renderer()
+	_days()
+	_frames()
 	await _page()
 	await _town()
 	await _walk()
@@ -193,6 +195,45 @@ func _renderer() -> void:
 	GraphicsStart.renderer = ""
 	good = good and str(ProjectSettings.get_setting("application/config/project_settings_override")) == BuildFlavor.renderer_file()
 	_say(good, "Low is for OpenGL and the others for Forward+, unless the player wants it otherwise")
+
+
+# --- The light by day, and the corners of a face -----------------------------------------
+
+## The days were made on OpenGL, the nights on Forward+ (graphics/night_look.gd).
+func _days() -> void:
+	var looks: Dictionary = (main.get_node("LightingPresets") as LightingPresets).presets
+	var file := NightLook.current()
+	var gains := func(id: String) -> Vector2: return Vector2(NightLook.sun_gain(looks[id]), NightLook.shade_gain(looks[id], true))
+	GraphicsQuality.stand_in = GraphicsStart.SIMPLE
+	var good: bool = gains.call("1300_clear") == Vector2.ONE and gains.call("1700_rain") == Vector2.ONE
+	GraphicsQuality.stand_in = GraphicsStart.FULL
+	good = good and gains.call("1300_clear").is_equal_approx(Vector2(file.day_sun, file.day_shade["clear"]))
+	good = good and gains.call("1300_rain").is_equal_approx(Vector2(file.day_sun, file.day_shade["rain"])) and gains.call("1700_clear").y >= file.day_shade_low_sun
+	for night: String in ["0300_clear", "2000_rain", "1700_rain"]:                 # (at five in the rain the lamps burn)
+		good = good and gains.call(night).is_equal_approx(Vector2.ONE)
+	GraphicsQuality.stand_in = ""
+	_say(good, "by day the sun and the shade are as bright on Forward+ as the days were made, and the nights are left alone")
+
+
+## A tangent that lies along its normal leaves a black spot with a white haze round it (graphics/tangents.gd).
+func _frames() -> void:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.RIGHT, Vector3.UP, Vector3.BACK, Vector3(0.6, 0.0, 0.8)])
+	arrays[Mesh.ARRAY_TANGENT] = PackedFloat32Array([1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, -1.0, -1.0, 0.0, 1.0, 0.0, 1.0])
+	var good := Tangents.mend(arrays) == 2 and Tangents.broken(arrays).is_empty() and (arrays[Mesh.ARRAY_TANGENT] as PackedFloat32Array).slice(4, 8) == PackedFloat32Array([1.0, 0.0, 0.0, 1.0])
+	_say(good, "a face without a frame for its bumps gets one, the others keep theirs")
+	var faces := 0
+	var wrong := PackedStringArray()
+	for thing: MeshInstance3D in main.find_children("roof_detail*", "MeshInstance3D", true, false) + main.find_children("*wire*", "MeshInstance3D", true, false):
+		for s in thing.mesh.get_surface_count() if thing.mesh else 0:
+			var paint := thing.get_active_material(s) as BaseMaterial3D
+			if paint and paint.normal_enabled:
+				var made := thing.mesh.surface_get_arrays(s)
+				faces += 1
+				if made[Mesh.ARRAY_TANGENT] == null or not Tangents.broken(made).is_empty():
+					wrong.append("%s/%d" % [thing.name, s])
+	_say(wrong.is_empty(), "and so have the roofs' dishes and the wires, %d surfaces with bumps %s" % [faces, wrong])
 
 
 # --- The page in the settings, and the town --------------------------------------------

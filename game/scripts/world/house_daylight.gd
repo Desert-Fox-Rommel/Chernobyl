@@ -8,7 +8,7 @@ extends Node
 ## it is the street's (a sky blue at 1.35): the rooms came out milky, grey and
 ## shadowless, as if lit from everywhere at once.
 ##
-## Two changes follow the camera and the clock.
+## Three changes follow the camera and the clock.
 ##
 ## - **Window light.** A soft spot just inside every window, aimed into the
 ##   room and a little down, in the colour of the sky. The light now comes from
@@ -21,6 +21,11 @@ extends Node
 ##   little, as an eye does coming in from the street. Outside, the preset's
 ##   own values stand. At night hold a little detail in the shadows by
 ##   easing the contrast around the lamps.
+## - **Light from the floor.** From High on in Forward+ light bounces, and the
+##   ambient does not count any more. But walls as thin as a house's keep most
+##   of it out, and by day every ceiling was black. What a window throws on the
+##   floor comes back from there as a small light without shadows, and in the
+##   rooms the bounced light is stronger.
 ##
 ## Attached by main.gd after LightingPresets; runs after it and after town.gd
 ## (process_priority), so a preset push never undoes it for a frame.
@@ -43,6 +48,15 @@ const WINDOW_ANGLE := 79.0
 ## up to 35 cm in and shadowed it), and how far it is aimed down.
 const WINDOW_INSET := 0.48
 const WINDOW_DIP := 0.405
+## What comes back from the floor before a window: a share of its light, the colour boards and carpets give it, how far
+## from the window the light stands, how high over the floor, and how far it reaches.
+const FLOOR_SHARE := 0.18
+const FLOOR_TINT := Color(1.0, 0.86, 0.70)
+const FLOOR_IN := 1.1
+const FLOOR_OVER := 0.5
+const FLOOR_RANGE := 5.0
+## Bounced light in the rooms by day, against outside.
+const INDOOR_BOUNCE := 1.8
 ## Seconds to ease between the street and the rooms.
 const EASE := 0.6
 
@@ -50,6 +64,9 @@ var main: Node
 var presets: LightingPresets
 var windows: Array[SpotLight3D] = []
 var _area := {}                      # SpotLight3D -> its window's glass area
+var _floor := {}                     # SpotLight3D -> the light that comes back from the floor before it
+var _to_place: Array[SpotLight3D] = []      # whose floor has not been looked for yet
+var _level := -1
 var _indoors := 0.0
 var _daylight := -1.0
 var _last_look: LightingPreset
@@ -114,6 +131,21 @@ func add_window(parent: Node, label: String, c: Vector3, inward: Vector3,
 	spot.global_transform = Transform3D(beam, at)
 	windows.append(spot)
 	_area[spot] = area
+	var back := OmniLight3D.new()
+	back.name = "from_floor_" + label
+	back.omni_range = FLOOR_RANGE
+	back.omni_attenuation = 1.0
+	back.light_specular = 0.0
+	back.light_volumetric_fog_energy = 0.0
+	back.light_bake_mode = Light3D.BAKE_DISABLED
+	back.light_cull_mask = spot.light_cull_mask
+	back.visible = false
+	HouseLights.fade(back, 9.0)
+	parent.add_child(back)
+	back.global_position = at + inward * FLOOR_IN - Vector3.UP * 0.9
+	_floor[spot] = back
+	_to_place.append(spot)
+	set_physics_process(true)
 	spot.tree_exiting.connect(_forget.bind(spot), CONNECT_ONE_SHOT)
 	_daylight = -1.0
 	return spot
@@ -121,7 +153,24 @@ func add_window(parent: Node, label: String, c: Vector3, inward: Vector3,
 
 func _forget(spot: SpotLight3D) -> void:
 	_area.erase(spot)
+	_floor.erase(spot)
+	_to_place.erase(spot)
 	windows.erase(spot)
+
+
+## Once walls and floors are there to be hit: a stair window's floor is a storey further down.
+func _physics_process(_delta: float) -> void:
+	if Engine.get_physics_frames() < 4:
+		return
+	for spot in _to_place:
+		var back: OmniLight3D = _floor[spot]
+		var over := Vector3(back.global_position.x, spot.global_position.y, back.global_position.z)
+		var ray := PhysicsRayQueryParameters3D.create(over, over + Vector3.DOWN * 5.0, 1)
+		var hit := spot.get_world_3d().direct_space_state.intersect_ray(ray)
+		if hit and over.y - hit.position.y > FLOOR_OVER:
+			back.global_position.y = hit.position.y + FLOOR_OVER
+	_to_place.clear()
+	set_physics_process(false)
 
 
 func _process(delta: float) -> void:
@@ -137,6 +186,8 @@ func _light_windows(p: LightingPreset, day: float) -> void:
 	_last_look = p
 	_brightness = presets.brightness
 	_daylight = day
+	_level = GraphicsQuality.revision
+	var deep := GraphicsQuality.deep()
 	var sun := clampf(p.sky_sun_disc, 0.0, 1.0)
 	var sky := p.sky_horizon_color.lerp(Color(0.925, 0.973, 1.0), 0.64)
 	var power := WINDOW_ENERGY * day * _brightness * lerpf(0.71, 1.0, sun)
@@ -153,6 +204,10 @@ func _light_windows(p: LightingPreset, day: float) -> void:
 		spot.light_energy = energy
 		spot.light_color = sky.lerp(p.key_color, direct * sun)
 		spot.visible = energy > 0.01
+		var back: OmniLight3D = _floor[spot]
+		back.visible = spot.visible and deep
+		back.light_energy = energy * FLOOR_SHARE
+		back.light_color = spot.light_color * FLOOR_TINT
 
 
 func _update(delta: float, force: bool) -> void:
@@ -160,7 +215,7 @@ func _update(delta: float, force: bool) -> void:
 		return
 	var p := presets.preset()
 	var day := daylight()
-	if force or p != _last_look or day != _daylight or presets.brightness != _brightness:
+	if force or p != _last_look or day != _daylight or presets.brightness != _brightness or _level != GraphicsQuality.revision:
 		_light_windows(p, day)
 	# indoors: the ambient down and warmer, the exposure up, by as much as it is day
 	var camera := get_viewport().get_camera_3d()
@@ -184,6 +239,7 @@ func _update(delta: float, force: bool) -> void:
 	env.adjustment_contrast = lerpf(p.contrast, minf(p.contrast, 1.018), weight * (1.0 - day))
 	env.ambient_light_energy = ambient * lerpf(1.0, INDOOR_AMBIENT, f)
 	env.ambient_light_color = fill.lerp(INDOOR_TINT, INDOOR_TINT_MIX * f)
+	env.sdfgi_energy = p.sdfgi_energy * lerpf(1.0, INDOOR_BOUNCE, f)
 	if outdoor and p.night > 0.0:
 		TownAtmosphere.shade_indoors(env, p, weight)       # and on the last frame outside: the sky's share is back
 		NightLook.before_the_sky(env, p)

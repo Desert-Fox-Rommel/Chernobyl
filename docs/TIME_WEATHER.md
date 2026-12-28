@@ -51,11 +51,12 @@ below the horizon, so the key light stands in for the glow of the sky: low
 in the east (10° up), weak, very soft, no shadows.
 
 The house keeps its 26 m shadow range and 03:00 moon angle from the model.
-Out on the street the shadow map covers 110 m on a clear day on Forward+
-High or Ultra, with blended cascades. The other settings cover 60 m.
+Out on the street the shadow map covers 110 m on a clear day on High in
+Forward+, with blended cascades, and 32 to 220 m on the other levels
+([The five graphics levels](GRAPHICS_LEVELS.md)).
 [Weather](GRAPHICS.md#exterior-light) shortens the distance to leave more
-resolution for the foreground. At night the reach is a setting: 58 m on High
-and Ultra, 32 m below them, two thirds of it under a closed lid of cloud
+resolution for the foreground. At night the reach is a setting: 58 m on High,
+up to twice that above it, two thirds of it under a closed lid of cloud
 ([The town at night](NIGHT_LIGHT.md)).
 
 ## The twelve looks in the files (Sunny and Foggy)
@@ -173,7 +174,11 @@ cooler sky. Changing weather at a fixed hour updates both immediately
 as the sky blends.
 
 In daylight the camera eases to a lower, warmer ambient and increases
-exposure slightly indoors. At night the windows switch off and local
+exposure slightly indoors. In Forward+, from High on, that ambient does not
+count, because light bounces there; but walls as thin as a house's keep most of
+it out, and by day every ceiling was black. So what a window throws on the
+floor comes back from there as a small light without shadows, and in the rooms
+bounced light is 1.8 times as strong. At night the windows switch off and local
 contrast eases to retain detail between pools of lamplight. On leaving,
 the camera restores the street's current light. On the standalone
 porch the night fog boost tapers away in daylight.
@@ -209,13 +214,54 @@ in a single pass. The reflection cubemap uses coarser mip levels, omits
 the discs and stars, and updates incrementally. `tools/sky_views.gd`
 renders each look from three places in the street.
 
+## The day in Forward+
+
+The looks were made on Low, which means OpenGL. That renderer adds a light with
+shadows to the finished picture, behind the film, and there the sun comes out
+about twice as strong as the same number does in Forward+. From High on, besides,
+the light in the shade comes from the sky itself, past houses and trees, and only
+some of it gets down to a wall. So on the better levels the town lay in a dull
+light at noon. [`night_look.tres`](../game/presets/night_look.tres) has a group
+that makes up for it, **By day on Forward+**:
+
+| Value | What it does |
+| --- | --- |
+| `day_sun` 2.2 | so many times as strong as the look says is the sun, or what is left of it behind cloud |
+| `day_shade` | the same for the light in the shade from High on, for each weather: from 1.35 on a sunny day to 2.7 in the rain, where it is all the light there is |
+| `day_shade_low_sun` 2.4 | at least so much while the sun stands low and most of the street has none of it |
+| `day_shade_medium` 1.0 | the shade on Medium, where it is one colour from everywhere |
+| `day_steepness` 1.4 | the film curve where the sun shines; under cloud, and on OpenGL, it stays at 1.25 |
+
+The nights were made in Forward+ and need none of it, nor do evenings under a closed
+lid of cloud, which take their light from the night beside them, nor the hour before
+sunrise, when nothing throws a shadow yet. Ashgrove Street at 13:00 Sunny, from 0
+(black) to 255:
+
+| | Low | High before | High now |
+| --- | --- | --- | --- |
+| Road close by, and further on | 83, 100 | 66, 71 | 89, 99 |
+| Roof in the sun | 112 | 79 | 111 |
+| White boards in the sun | 184 | 140 | 177 |
+| Fence in the sun | 153 | 108 | 132 |
+| Sidewalk | 125 | 91 | 121 |
+| Wall in the shade | 61 | 44 | 53 |
+
+**A low sun** throws long shadows. From High on the sun is a disc: a shadow is sharp
+at the foot of a thing and softer further off, and the engine takes that from how
+far off the thing stands. What stood more than 20 m before the piece of the street
+the shadow map was for counted as endlessly far, and at five in the evening the
+houses across the street threw no shadow at all. The map now reaches as far towards
+the sun as the treetops need it to, 145 m at that hour (`_room_before()` in
+`lighting_presets.gd`). On Low and Medium the sun is a point (`wide_sun` in
+`graphics_quality.gd`): with their few samples the soft edge was a pattern of dots.
+
 ## Lightmaps
 
 The same dynamic light (`BAKE_DYNAMIC`) serves as sun and moon. The angle
 and shadows change live. A bake holds one moment of indirect light. For
 example, a house baked at 03:00 Foggy retains that bounce at 10:00 Clear.
 The ambient colour, room probes and window lights follow the clock. The
-standalone house also uses SDFGI on Forward+ High and Ultra. There are no
+standalone house also uses SDFGI in Forward+, from High on. There are no
 separate lightmaps to load when changing the time or weather.
 
 ## Frame rate
