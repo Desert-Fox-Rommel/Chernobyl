@@ -47,7 +47,6 @@ func _sow(town: Node3D, heights: SkyHeights) -> void:
 		m.set_shader_parameter("growth", growth)
 		m.set_shader_parameter("ground", load("res://assets/town/textures/withered_grass_diff_2k.jpg"))
 		m.set_shader_parameter("tall", 1.0)
-		m.set_shader_parameter("inner", 0.0 if i == 0 else float(FIELDS[i - 1]["side"]))
 		heights.give_to(m)
 		materials.append(m)
 		var node := MultiMeshInstance3D.new()
@@ -64,14 +63,16 @@ func _sow(town: Node3D, heights: SkyHeights) -> void:
 func _grow() -> void:
 	var dense: float = GraphicsQuality.value("grass_dense")
 	var share: Array[float] = [GraphicsQuality.value("grass_near"), GraphicsQuality.value("grass_far"), 1.0]
+	var inner := 0.0
 	for i in _nodes.size():
 		var d: Dictionary = FIELDS[i].duplicate()
 		d["tufts"] *= dense
-		if i == 2:
-			d["side"] = GraphicsQuality.value("grass_beyond")
+		d["side"] = GraphicsQuality.value("grass_beyond") if i == 2 else d["side"] * GraphicsQuality.value("grass_wide")
 		_nodes[i].visible = share[i] > 0.0 and d["side"] > 0.0
 		if not _nodes[i].visible:
 			continue
+		materials[i].set_shader_parameter("inner", inner)
+		inner = d["side"]
 		if _sown[i] != Vector2(d["side"], d["tufts"]):
 			_sown[i] = Vector2(d["side"], d["tufts"])
 			_nodes[i].multimesh = _tufts(d, materials[i], i)

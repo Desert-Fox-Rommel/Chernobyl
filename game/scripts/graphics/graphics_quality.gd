@@ -110,7 +110,8 @@ const TABLE := {
 		"lamps_seen": [50.0, 70.0, 90.0, 130.0, 200.0],
 		"lamps_seen_gl": [30.0, 45.0, 55.0, 75.0, 110.0],
 		"small_lights": [0.4, 0.75, 1.0, 1.5, 2.5],
-		# How many lit windows and front doors throw light on what stands before them. (On OpenGL a thing is lit by eight spots at most.)
+		# How many lit windows and front doors throw light on what stands before them. (On OpenGL a road works out every lamp in
+		# the picture for each of its pixels, however far off that lamp is.)
 		"window_lights": [2, 4, 8, 12, 24],
 		"window_lights_gl": [1, 3, 5, 5, 8],
 		# How many lamps the wet street shows from afar. (Its shader has room for 16.)
@@ -156,8 +157,10 @@ const TABLE := {
 		# Blades of grass, close by and further round: a share of those there are.
 		"grass_near": [0.15, 0.5, 1.0, 1.0, 1.0],
 		"grass_far": [0.0, 0.35, 1.0, 1.0, 1.0],
-		# How much closer they stand along each side, and a third, coarser field round the other two, so many metres across.
-		"grass_dense": [1.0, 1.0, 1.0, 1.15, 1.4],
+		# How much closer they stand along each side, how much wider the two fields are, and a third, coarser one round them,
+		# so many metres across.
+		"grass_dense": [1.0, 1.0, 1.0, 1.15, 1.5],
+		"grass_wide": [1.0, 1.0, 1.0, 1.25, 1.6],
 		"grass_beyond": [0.0, 0.0, 0.0, 46.0, 76.0],
 		"leaves": [90, 190, 420, 600, 900],
 		"drops": [1100, 3000, 5200, 7000, 12000],
