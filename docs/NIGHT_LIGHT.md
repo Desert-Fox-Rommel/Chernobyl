@@ -40,7 +40,8 @@ What to turn first:
 | larger or smaller pools of light | `lamp_energy`, `lamp_cone`, `lamp_falloff` |
 | more light from windows and porches | `window_energy`, `window_reach`, `porch_energy` |
 | wetter, or less of a mirror | `puddles`, `film_roughness`, `reflections` |
-| more mist round the lamps | `lamp_mist`, `lamp_in_air`; `haze` for the distance |
+| more mist round the lamps | `lamp_mist`, `lamp_in_air` |
+| thicker or thinner air in the distance | `haze` for each weather; how light it is: `sky_in_air` |
 | more or less rain in the light | `rain_in_light`, `rain_in_dark` |
 | paler or darker smoke over the chimneys | `smoke_light` |
 | clouds one can or cannot make out in fog | `cloud_veil` |
@@ -103,7 +104,11 @@ on it under the lamps.
 
 Fog takes its colour from the light in it: on High and Ultra it is worked out in
 depth, thicker round every lamp (`lamp_air.gd`); on the other qualities the same
-is drawn as a glow. Rain is lit by the lamp it falls past
+is drawn as a glow. The glow goes over roofs and sky alike. Left to itself the engine puts
+all of the lit air before a house and a third of it before the sky, and a roof behind a
+lamp stood lighter than the sky over it; at night the sky gets all of it, and
+`NightLook.before_the_sky()` has the sky take off beforehand what the air adds without the
+lamps. Rain is lit by the lamp it falls past
 ([`lit_drop.gdshaderinc`](../game/scripts/climate/lit_drop.gdshaderinc)): plain to
 see under a lamp, a movement in the dark elsewhere.
 
@@ -180,14 +185,14 @@ In the rain at 03:00 on High, before and now:
 
 | | Quite black, before | now | Draw calls with shadows, before | now |
 | --- | --- | --- | --- | --- |
-| Number 14 | 43.9 % | 0.0 % | 5280 | 4120 |
-| The junction | 21.0 % | 0.0 % | 5000 | 4500 |
-| Ashgrove Street, east | 27.3 % | 0.1 % | 3290 | 2260 |
-| Ashgrove Street, west | 16.6 % | 0.0 % | 4380 | 3800 |
-| A neighbour's porch | 63.7 % | 0.4 % | 4740 | 3840 |
-| Down the side street | 4.2 % | 0.0 % | 2740 | 1730 |
-| Along the kerb | 2.3 % | 0.0 % | 4410 | 3720 |
-| Out of the front door | 6.8 % | 1.2 % | 4560 | 3690 |
+| Number 14 | 43.9 % | 0.0 % | 5280 | 3160 |
+| The junction | 21.0 % | 0.0 % | 5000 | 3490 |
+| Ashgrove Street, east | 27.3 % | 0.0 % | 3290 | 1790 |
+| Ashgrove Street, west | 16.6 % | 0.0 % | 4380 | 2900 |
+| A neighbour's porch | 63.7 % | 0.5 % | 4740 | 2950 |
+| Down the side street | 4.2 % | 0.0 % | 2740 | 1400 |
+| Along the kerb | 2.3 % | 0.0 % | 4410 | 2970 |
+| Out of the front door | 6.8 % | 1.2 % | 4560 | 2930 |
 
 The same street at five in the afternoon and at six in the morning in the rain, then
 at three in a storm, under a clear sky with frost, in fog and in snow:

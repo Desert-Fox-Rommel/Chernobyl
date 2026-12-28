@@ -142,8 +142,7 @@ var _street_lights: Array[SpotLight3D] = []
 var _air: LampAir                   # scripts/graphics/lamp_air.gd: the wet air round them
 var _mill_shape: StandardMaterial3D
 var _flicker: Array[Light3D] = []
-var _flicker_material: StandardMaterial3D
-var _flicker_emission := 1.0
+var _flicker_glass := {}             # Light3D -> [the material of its pane, how strongly it glows]
 var _noise := FastNoiseLite.new()
 var _time := 0.0
 var _horizon: Array[MultiMeshInstance3D] = []
@@ -286,6 +285,7 @@ func _open_front_doors() -> void:
 func _setup_lights(town: Node) -> void:
 	_street_lights.clear()
 	_flicker.clear()
+	_flicker_glass.clear()
 	for child in town.get_children():
 		if child is Light3D:
 			child.light_cull_mask &= ~HouseLights.RESIDENCES
@@ -430,6 +430,14 @@ func _update_fills() -> void:
 		(l as Light3D).light_energy = _fills[l] * level * float((l as Node).get_meta("preset_scale", 1.0))
 
 
+## A failing lamp burns so far (0 to 1) just now, and the glass in its head with it.
+func _light_failing(lamp: Light3D, level: float) -> void:
+	lamp.light_energy = lamp.get_meta("preset_energy", lamp.get_meta("base_energy", 9.0)) * level
+	if _flicker_glass.has(lamp):
+		var glass: Array = _flicker_glass[lamp]
+		(glass[0] as StandardMaterial3D).emission_energy_multiplier = glass[1] * level * lamp.get_meta("preset_scale", 1.0)
+
+
 func _process(delta: float) -> void:
 	if Engine.is_editor_hint():
 		return
@@ -438,7 +446,6 @@ func _process(delta: float) -> void:
 	for i in _flicker.size():
 		# A failing lamp: long steady stretches, buzzing dips, the odd blackout.
 		var lamp := _flicker[i]
-		var base: float = lamp.get_meta("preset_energy", lamp.get_meta("base_energy", 9.0))
 		var slow := _noise.get_noise_2d(_time * 0.9, 300.0 + i * 17.0)
 		var fast := _noise.get_noise_2d(_time * 26.0, 500.0 + i * 31.0)
 		var level := 1.0 - 0.15 * absf(fast)
@@ -446,9 +453,7 @@ func _process(delta: float) -> void:
 			level *= 0.2 + 0.8 * absf(fast)
 		if fast > 0.38 and slow > 0.0:
 			level = 0.03
-		lamp.light_energy = base * level
-		if _flicker_material and String(lamp.name).contains("sodium"):
-			_flicker_material.emission_energy_multiplier = _flicker_emission * level * lamp.get_meta("preset_scale", 1.0)
+		_light_failing(lamp, level)
 	# Follow main.gd's quality setting, and keep shadows on the nearest street lights only.
 	var main := get_parent()
 	if main and "quality" in main:
@@ -629,11 +634,11 @@ func _starts(n: String, prefixes: Array) -> bool:
 func _setup_town(town: Node3D) -> Dictionary:
 	var stats := {"bodies": 0, "meshes": 0, "instanced": 0, "multimeshes": 0}
 	var groups := {}                     # Mesh -> Array of MeshInstance3D
-	var flicker_heads: Array[String] = []          # "street_sodium_P5_flicker" -> "streetlamp_P5"
+	var flicker_heads := {}              # "streetlamp_P5" -> the light "street_sodium_P5_flicker"
 	for lamp in _flicker:
 		var parts := String(lamp.name).split("_")
 		if parts.size() > 2 and String(lamp.name).contains("sodium"):
-			flicker_heads.append("streetlamp_" + parts[2])
+			flicker_heads["streetlamp_" + parts[2]] = lamp
 	for child in town.get_children():
 		if String(child.name) in TOWN_DROP:
 			town.remove_child(child)
@@ -709,7 +714,7 @@ func _setup_town(town: Node3D) -> Dictionary:
 				mi.visibility_range_end_margin = 6.0
 				mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		if n in flicker_heads:
-			_make_flicker_lamp(mi)       # its own material, so only this lamp head flickers
+			_make_flicker_lamp(mi, flicker_heads[n])       # its own material, so only this lamp head flickers
 		elif _leafy.takes(mi):
 			continue                     # a pine, an oak or a birch now (scripts/nature/town_trees.gd)
 		elif _starts(n, INSTANCED_PREFIXES):
@@ -831,14 +836,14 @@ func _cylinder_body(town: Node3D, body_name: String, at: Vector3, radius: float,
 	town.add_child(body)
 
 
-func _make_flicker_lamp(mi: MeshInstance3D) -> void:
+func _make_flicker_lamp(mi: MeshInstance3D, lamp: Light3D) -> void:
 	for s in mi.mesh.get_surface_count():
 		var mat := mi.mesh.surface_get_material(s) as StandardMaterial3D
 		if mat and mat.resource_name.contains("sodium_on"):
-			_flicker_material = mat.duplicate()
-			_flicker_material.resource_name = "street_flicker_glow"   # not a preset-managed name
-			_flicker_emission = _flicker_material.emission_energy_multiplier
-			mi.set_surface_override_material(s, _flicker_material)
+			var pane := mat.duplicate() as StandardMaterial3D
+			pane.resource_name = "street_flicker_glow"   # not a preset-managed name
+			_flicker_glass[lamp] = [pane, pane.emission_energy_multiplier]
+			mi.set_surface_override_material(s, pane)
 
 
 func _add_view_cameras() -> void:
@@ -914,6 +919,7 @@ func _self_test() -> void:
 	var player: CharacterBody3D = main.player
 	print("TEST house pieces removed: ", not has_node("House/yard_ground") and not has_node("House/light_street_sodium"),
 		"  house porch kept: ", has_node("House/porch_deck"))
+	_failing_lamp_checks()
 	_open_front_doors()
 	for i in 30:
 		await get_tree().physics_frame
@@ -1006,6 +1012,31 @@ func _self_test() -> void:
 	await _fallen_tree_checks(player)
 	await _camera_checks(player)
 	await ErrorCatcher.quit_quietly(get_tree())     # no footstep left playing at exit
+
+
+## The glass in the head of a failing street lamp goes out with its light, and only that one's.
+func _failing_lamp_checks() -> void:
+	var failing := 0
+	var out := 0
+	for lamp in _flicker:
+		var parts := String(lamp.name).split("_")
+		if parts.size() < 3 or not String(lamp.name).contains("sodium"):
+			continue
+		failing += 1
+		var head := find_child("streetlamp_" + parts[2], true, false) as MeshInstance3D
+		var panes := []
+		for level: float in [1.0, 0.0]:
+			_light_failing(lamp, level)
+			for s in head.mesh.get_surface_count() if head else 0:
+				var glass := head.get_active_material(s) as StandardMaterial3D
+				if glass and glass.resource_name.contains("glow"):
+					panes.append(glass.emission_energy_multiplier)
+		if panes.size() == 2 and panes[0] > 1.0 and panes[1] == 0.0:
+			out += 1
+		else:
+			print("TEST   %s: its glass glows %s" % [lamp.name, panes])
+	print("TEST failing street lamps: the glass of %d of %d goes out with the light: %s" % [
+		out, failing, "PASS" if failing > 1 and out == failing else "FAIL"])
 
 
 ## The fallen tree at the east end (scripts/world/fallen_tree.gd): walking

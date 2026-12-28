@@ -44,6 +44,8 @@ const COPIED := ["MeshInstance3D", "MultiMeshInstance3D", "OmniLight3D", "SpotLi
 	"ReflectionProbe", "WorldEnvironment", "Decal", "Label3D", "Sprite3D", "CanvasLayer", "ColorRect"]
 
 var main: Node
+var _town: Node
+var _failing: Array[Light3D] = []            # the street lamps that flicker
 var cam: Camera3D
 var out := "user://night"
 var frames := 24
@@ -159,6 +161,9 @@ func _open_town() -> void:
 		toast.self_modulate.a = 0.0
 	for i in 10:
 		await process_frame
+	_town = main.find_child("World", true, false)
+	_failing = _town._flicker.duplicate()
+	_town._flicker.clear()
 	print("NIGHT town open after %d ms" % (Time.get_ticks_msec() - started))
 
 
@@ -192,6 +197,8 @@ func _look_from(v: Array) -> void:
 	for n in main.find_children("*", "", true, false):          # in the rooms the eye has got used to it
 		if n is HouseDaylight:
 			n._update(10.0, true)
+	for lamp in _failing:                                       # caught as they are most of the time
+		_town._light_failing(lamp, 0.95)
 	if WindowSpill.current:
 		WindowSpill.current.settle()
 	if WetGlints.current:
