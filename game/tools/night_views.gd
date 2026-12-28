@@ -392,6 +392,8 @@ func _all_arrays(arrays: Array, m: Material) -> Array:
 			along[i * 4 + 2] = t.z
 			along[i * 4 + 3] = 1.0
 		arrays[Mesh.ARRAY_TANGENT] = along
+	else:
+		Tangents.mend(arrays)                 # these copies have bumps on everything
 	var plain := m is BaseMaterial3D and not (m as BaseMaterial3D).vertex_color_use_as_albedo
 	if arrays[Mesh.ARRAY_COLOR] == null or plain:
 		var white := PackedColorArray()
@@ -497,7 +499,7 @@ static func give_glints(piece: Node3D, view: Array) -> void:
 						m.set_shader_parameter(k, shone[k])
 
 
-## The rain is where the camera is, as in Precipitation.update().
+## The rain is where the camera is, as in Precipitation.update(), and so is the grass.
 static func bring_rain(piece: Node3D, eye: Transform3D) -> void:
 	var ahead := Vector3(-eye.basis.z.x, 0.0, -eye.basis.z.z).normalized()
 	var before := {"rain_drops": Precipitation.BOX.x * 0.30, "rain_splashes": 5.5, "snow_flakes": Precipitation.FLAKE_BOX.x * 0.30}
@@ -510,6 +512,8 @@ static func bring_rain(piece: Node3D, eye: Transform3D) -> void:
 					m.set_shader_parameter("eye", eye.origin + ahead * float(before[label]))
 		elif label.begins_with("sheet_"):
 			(n as Node3D).position = eye.origin
+		elif label.begins_with("grass_") and n is MultiMeshInstance3D:
+			((n as MultiMeshInstance3D).multimesh.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("eye", eye.origin)
 
 
 ## The lamps and the shade as they are from this place.

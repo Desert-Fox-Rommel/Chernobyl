@@ -19,6 +19,7 @@ static func filter_span(line: MeshInstance3D) -> void:
 		var cable := material != null and material.resource_name == "wire"
 		if cable:
 			_smooth(arrays)
+		Tangents.mend(arrays)
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		# The mill bundle also includes a wooden pole.
 		if not cable:

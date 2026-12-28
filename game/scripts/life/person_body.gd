@@ -273,6 +273,7 @@ static func wraps(of: String) -> Dictionary:
 		var all := {}
 		var scene := (load(DIR + "winter_%s.glb" % of) as PackedScene).instantiate()
 		for m: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+			Tangents.mend_mesh(m.mesh as ArrayMesh)
 			all[String(m.name)] = [m.mesh, m.skin]
 		scene.free()
 		_wraps[of] = all

@@ -14,6 +14,7 @@ extends RefCounted
 
 const USER := "res://assets/town/textures/user/"
 const PUDDLE := "puddle_concrete.png"
+const TYRES := "tyre_marks_straight.png"
 
 ## old texture file name -> the user's photo that replaces it
 const REPLACE := {
@@ -26,7 +27,7 @@ const REPLACE := {
 	"wood_varnished.png": "desk_wood_worn.png",
 	"room_wall_diff.png": "wall_peeling_paint.png",
 	"puddle.png": "puddle_concrete.png",
-	"tyre_marks.png": "tyre_marks_straight.png",
+	"tyre_marks.png": TYRES,
 	"mud_ground.png": "lawn_dead.png",
 	"steel_door.png": "door_wood_weathered.png",
 	"fallen_leaves_ground.png": "leaf_litter.png",
@@ -75,6 +76,8 @@ static func _make_small(file: String) -> Image:
 		img.decompress()
 	if img.has_mipmaps():
 		img.clear_mipmaps()
+	if file == TYRES:
+		return _skid(img)
 	if img.get_width() > 512:
 		img.resize(512, 512 * img.get_height() / img.get_width(), Image.INTERPOLATE_BILINEAR)
 	if file == PUDDLE:
@@ -108,6 +111,34 @@ static func _water(img: Image) -> Image:
 		img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8, bytes
 	)
 	result.fix_alpha_edges()
+	return result
+
+
+## This photo lies on its side, its two tracks close together and pale with dust. The town's cards have the skid
+## running up the picture, 1.7 m across: the photo came out crosswise on them, as white smears over the road. Here it
+## stands up, its tracks are as far apart as the wheels of a car, and they are what stays on a road: rubber.
+static func _skid(photographed: Image) -> Image:
+	const SIZE := Vector2i(256, 768)
+	const TRACK := 32
+	photographed.convert(Image.FORMAT_RGBA8)
+	var tall := photographed.get_height()
+	var out := Image.create_empty(SIZE.x, SIZE.y, false, Image.FORMAT_RGBA8)
+	for k in 2:
+		var rows: Vector2 = [Vector2(0.392, 0.482), Vector2(0.546, 0.632)][k]        # where the track is in the photo
+		var track := photographed.get_region(Rect2i(0, int(rows.x * tall), photographed.get_width(), int((rows.y - rows.x) * tall)))
+		track.rotate_90(CLOCKWISE)
+		track.resize(TRACK, SIZE.y, Image.INTERPOLATE_LANCZOS)
+		out.blit_rect(track, Rect2i(0, 0, TRACK, SIZE.y), Vector2i(4 if k == 0 else SIZE.x - 4 - TRACK, 0))
+	var bytes := out.get_data()
+	for i in range(0, bytes.size(), 4):
+		var light := (bytes[i] + 2.0 * bytes[i + 1] + bytes[i + 2]) / 1020.0
+		var rubber := roundi(22.0 + 26.0 * light)
+		bytes[i] = rubber
+		bytes[i + 1] = rubber
+		bytes[i + 2] = rubber
+		bytes[i + 3] = roundi(bytes[i + 3] * 0.8)
+	var result := Image.create_from_data(SIZE.x, SIZE.y, false, Image.FORMAT_RGBA8, bytes)
+	result.generate_mipmaps()
 	return result
 
 
@@ -235,7 +266,7 @@ static func _swap(m: BaseMaterial3D) -> bool:
 	var name := _for(m.albedo_texture)
 	if name == "" and BY_MATERIAL.has(m.resource_name):
 		name = BY_MATERIAL[m.resource_name]
-	var p := small(name) if name == PUDDLE else (photo(name) if name != "" else null)
+	var p := small(name) if name in [PUDDLE, TYRES] else (photo(name) if name != "" else null)
 	if p == null:
 		return false
 	m.albedo_texture = p

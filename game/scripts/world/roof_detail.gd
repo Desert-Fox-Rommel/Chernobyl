@@ -288,7 +288,14 @@ func _commit(st: SurfaceTool, mesh: ArrayMesh, mat: Material) -> void:
 	if st == _dish and stats["dishes"] == 0:
 		return
 	st.generate_normals()
-	st.commit(mesh)
+	var arrays := st.commit_to_arrays()
+	if arrays[Mesh.ARRAY_VERTEX] == null or (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+		return                                    # nothing of this kind on these roofs
+	if mat is BaseMaterial3D and (mat as BaseMaterial3D).normal_enabled:
+		st.generate_tangents()
+		arrays = st.commit_to_arrays()
+		Tangents.mend(arrays)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
 
 
