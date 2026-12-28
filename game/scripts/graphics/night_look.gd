@@ -132,6 +132,8 @@ const FILE := "res://presets/night_look.tres"
 @export_group("Air")
 ## What far things fade into.
 @export var haze_color := Color(0.176, 0.194, 0.222)
+## The drops it is made of (High and Ultra): white throws every light back as it came, a lamp's warm and the sky's cool.
+@export var haze_drops := Color(0.86, 0.86, 0.86)
 ## How thick the air is in each weather, per metre.
 @export var haze: Dictionary[String, float] = {"clear": 0.0040, "hazy": 0.0115, "normal": 0.0080, "windy": 0.0050,
 	"foggy": 0.034, "drizzle": 0.0095, "rain": 0.0100, "storm": 0.0130, "snow": 0.0115}
@@ -143,7 +145,7 @@ const FILE := "res://presets/night_look.tres"
 ## How much the lamps, the moon and the sky light the air there.
 @export_range(0.0, 8.0, 0.01) var lamp_in_air := 1.15
 @export_range(0.0, 8.0, 0.01) var moon_in_air := 0.5
-@export_range(0.0, 4.0, 0.01) var sky_in_air := 0.7
+@export_range(0.0, 4.0, 0.01) var sky_in_air := 0.55
 ## The mist that hangs round every lamp: how thick, and how wide (metres).
 @export_range(0.0, 0.5, 0.001) var lamp_mist := 0.055
 @export_range(1.0, 16.0, 0.1) var lamp_mist_width := 5.2
@@ -284,6 +286,7 @@ func _dress(p: LightingPreset, kind: String, evening: bool) -> void:
 	p.outdoor_street_halo_low = lamp_glow
 	p.volumetric_fog_length = haze_reach
 	p.volumetric_fog_gi_inject = sky_in_air
+	p.volumetric_fog_albedo = haze_drops
 	p.outdoor_exposure_high = exposure
 	p.outdoor_exposure_low = exposure_low
 	p.glow_intensity = bloom
@@ -413,11 +416,15 @@ static func sky_gain(p: LightingPreset, bounced: bool) -> float:
 	return told(lerpf(1.0, gain, smoothstep(0.0, 0.2, p.night)))
 
 
-## How bright the whole sky is as it is drawn, roughly. Linear.
-static func _brightness(p: LightingPreset) -> float:
+## The colour of the whole sky as it is drawn, roughly, and how bright that is. Linear.
+static func _whole_sky(p: LightingPreset) -> Color:
 	var cloud := p.sky_cloud_shade.srgb_to_linear().lerp(p.sky_cloud_lit.srgb_to_linear(), 0.42)
 	var open := p.sky_horizon_color.srgb_to_linear().lerp(p.sky_top_color.srgb_to_linear(), 0.5)
-	return maxf(open.lerp(cloud, smoothstep(0.2, 0.9, p.sky_clouds)).get_luminance(), 0.001)
+	return open.lerp(cloud, smoothstep(0.2, 0.9, p.sky_clouds))
+
+
+static func _brightness(p: LightingPreset) -> float:
+	return maxf(_whole_sky(p).get_luminance(), 0.001)
 
 
 ## The light of the whole sky on something that floats in it, for what the engine does not
@@ -483,6 +490,38 @@ func develop(env: Environment, p: LightingPreset) -> void:
 	env.tonemap_agx_contrast = lerpf(DAY_STEEPNESS, steepness, p.night)
 	env.glow_hdr_threshold = lerpf(DAY_BLOOM_FROM, bloom_from, p.night)
 	env.volumetric_fog_ambient_inject = sky_in_air * p.air_light
+
+
+## The air before the sky, where the engine works it out in depth (High and Ultra): by day the share of it the look was
+## made for, at night all of it, so that the glow of a lamp goes over roofs and sky alike. The shader of the sky takes off
+## beforehand what the air adds without the lamps, and is told here how much that is: the engine's own sum. To be called
+## whenever the light in the air changes.
+static func before_the_sky(env: Environment, p: LightingPreset) -> void:
+	var sky := env.sky.sky_material as ShaderMaterial
+	var night := p.night if env.volumetric_fog_enabled else 0.0
+	env.volumetric_fog_sky_affect = lerpf(p.outdoor_sky_fog, 1.0, night)
+	sky.set_shader_parameter("air_drawn", p.outdoor_sky_fog)
+	sky.set_shader_parameter("air_there", env.volumetric_fog_sky_affect)
+	if night <= 0.0:
+		return
+	var white := env.volumetric_fog_albedo.srgb_to_linear()
+	var ambient := env.volumetric_fog_ambient_inject * env.ambient_light_energy
+	var shade := env.ambient_light_color.srgb_to_linear() * ambient * (1.0 - env.ambient_light_sky_contribution)
+	if env.sdfgi_enabled:
+		var around := _whole_sky(p).lerp(TownAtmosphere.horizon(p).srgb_to_linear(), 0.5)
+		shade += around * sky_gain(p, true) * env.volumetric_fog_gi_inject * BOUNCED_IN_AIR
+	var moon := p.outdoor_key_volumetric_fog_energy * PI * MOON_IN_AIR
+	sky.set_shader_parameter("air_through", exp(-env.volumetric_fog_density * env.volumetric_fog_length))
+	sky.set_shader_parameter("air_white", Vector3(white.r, white.g, white.b) * ambient * env.ambient_light_sky_contribution)
+	sky.set_shader_parameter("air_shade", Vector3(white.r * shade.r, white.g * shade.g, white.b * shade.b))
+	sky.set_shader_parameter("air_moon", Vector3(white.r, white.g, white.b) * moon)
+	sky.set_shader_parameter("air_forward", env.volumetric_fog_anisotropy)
+
+
+## Measured in a street under seven skies: how much of the light of the whole sky the bounced light has in the air,
+## and how much of the air the moon gets to between the houses.
+const BOUNCED_IN_AIR := 0.43
+const MOON_IN_AIR := 0.75
 
 
 ## The last pass over the picture (post_fx.gdshader): its tint, its corners, its grain.

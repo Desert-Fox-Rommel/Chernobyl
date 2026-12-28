@@ -535,6 +535,9 @@ func _draw_piece(file: String) -> void:
 		root.msaa_3d = Viewport.MSAA_DISABLED            # multisampled, it leaves the bounced light out
 	GraphicsQuality.configure_shadows(root, quality)
 	GraphicsQuality.configure_effects(root, quality)
+	# Few frames are drawn. The bounced light takes some forty of them to arrive; told to hurry, it is there in ten.
+	RenderingServer.environment_set_sdfgi_frames_to_converge(RenderingServer.ENV_SDFGI_CONVERGE_IN_5_FRAMES)
+	RenderingServer.environment_set_sdfgi_ray_count(RenderingServer.ENV_SDFGI_RAY_COUNT_64)
 	give_fog(piece)
 	var world: WorldEnvironment = null
 	var key: DirectionalLight3D = null

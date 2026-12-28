@@ -32,6 +32,19 @@ uniform float bounce = 0.45;           // the lower half of that: what the wet g
 uniform float patches = 0.0;           // how uneven the light in the cloud is
 uniform float sky_time = 0.0;          // seconds, for the stars' twinkle
 
+// The air in front of the sky on High and Ultra, where the engine works it out in depth. By itself it puts only a part
+// of that air before the sky and all of it before a house: a roof stood in the glow of the lamp in front of it and the
+// sky behind the roof did not, like something cut out of paper. At night the sky gets all of the air, and what has
+// nothing to do with the lamps is taken off here beforehand: the sky comes out as it is drawn, and the glow goes over
+// roofs and sky alike. (NightLook.before_the_sky() sets these; by day the two shares are the same.)
+uniform float air_drawn = 0.0;         // the share of the air this sky was drawn for
+uniform float air_there = 0.0;         // the share the engine puts there
+uniform float air_through = 1.0;       // what all of it lets through
+uniform vec3 air_white = vec3(0.0);    // what it throws back, of the light of the sky,
+uniform vec3 air_shade = vec3(0.0);    // of the light that is there besides,
+uniform vec3 air_moon = vec3(0.0);     // and of the moon's
+uniform float air_forward = 0.0;       // which goes on ahead rather than back
+
 float hash13(vec3 p) {
 	p = fract(p * 0.1031);
 	p += dot(p, p.zyx + 31.32);
@@ -57,6 +70,12 @@ vec3 plate(sampler2D tex, float u, float v, float lod) {
 		a = mix(a, b, smoothstep(1.0 - overlap, 1.0, x));
 	}
 	return a;
+}
+
+// How much of the light coming from ahead goes on towards the eye. (Henyey and Greenstein, as the engine has it.)
+float ahead(float facing) {
+	float g = air_forward;
+	return (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * facing, 1.5));
 }
 
 vec4 base_sky(vec3 d, vec3 l, vec3 light, float energy, vec2 sphere, float lod) {
@@ -190,6 +209,16 @@ void sky() {
 				col += tint * s * mag * twinkle * stars * low * near_moon * clear * clear;
 			}
 		}
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
+		if (air_there > air_drawn) {
+			vec3 above = textureLod(RADIANCE, vec3(0.0, 1.0, 0.0), 2.0).rgb;
+			vec3 before = textureLod(RADIANCE, d, 2.0).rgb;
+			vec3 light = mix(above, before, air_forward) * air_white + air_shade + l_col * l_energy * ahead(cos_a) * air_moon;
+			// mix(col, col * through + light, share) is what the engine does; what comes out here may well be less than nothing
+			col = (col * mix(1.0, air_through, air_drawn) + light * (1.0 - air_through) * (air_drawn - air_there))
+					/ mix(1.0, air_through, air_there);
+		}
+#endif
 		COLOR = col;
 	}
 }

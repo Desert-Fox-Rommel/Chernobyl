@@ -113,6 +113,12 @@ AgX with its own curve at night, white at 14, bloom only from what is brighter
 than 1.25 (the lamp glass, a filament, a headlight), shadows a little cooler and
 bright things a little warmer, half of the day's vignette.
 
+What is thinner than a dot of the picture is not lost in the distance: limbs of trees
+(`limb_swell` in `detail.gdshaderinc`) and power lines (`wire_solid.gdshader`) are drawn
+some two thirds of a dot thick at least. A bare tree is one silhouette against the clouds,
+where its sprays of twigs hung in the air, and a line from pole to pole is a line and not
+a row of beads.
+
 ## On the Compatibility renderer
 
 The same numbers give the same street there; two things are put right for it at the
@@ -139,9 +145,19 @@ Nothing here adds a pass over the picture. The lamps' cones reach less far than
 the balls of light they replace, so fewer things are lit by each. And shadows cost
 less than they did: every lamp and every stretch of moonlight draws what throws them
 once more, a house with twenty-five materials twenty-five times. Now each house, each
-parked car, each pole and each pumpkin throws its shadow from one plain mesh
-([`town_shade.gd`](../game/scripts/world/town_shade.gd)). Under cloud the moon gets by
-with two pictures of its shadows instead of four (High and Ultra).
+car, each pole and pumpkin, everybody and every animal throws one shadow from one plain
+mesh ([`town_shade.gd`](../game/scripts/world/town_shade.gd)), and so do number 14 with
+all that is in it ([`house_shade.gd`](../game/scripts/world/house_shade.gd)) and the
+litter of a whole square of the town. Under cloud the moon gets by with two pictures of
+its shadows instead of four (High and Ultra).
+
+There was no graphics card to time it on. Drawn by the processor alone, the shadows of
+the lamps and those of the moon were about a fifth of a frame each before they were
+thinned out, and the water, the streaks, the rings and the rain could not be told from
+the noise. The game's own work besides the drawing is 2.7 ms a frame there (2.3 before
+the night and the pets). While the light moves on with the clock or the weather turns it
+is 3.4 ms, and was 11: `lighting_presets.gd` used to look through the whole town for the
+reflection probes at every step.
 
 If a machine is short of breath at night, turn these first: `lamp_shadows`,
 `moon_shadows`, `lamp_cone` (beyond 78 degrees every degree brings in a great many

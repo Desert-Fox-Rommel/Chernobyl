@@ -248,10 +248,24 @@ func _look_selftest() -> void:
 	fog_ok = fog_ok and is_equal_approx(probe.fog_density, outdoor_density)
 	fog_ok = fog_ok and probe.fog_light_color.is_equal_approx(TownAtmosphere.horizon(thick))
 	print("TEST town fog follows weather and doorway: ", "PASS" if fog_ok else "FAIL")
+	# Where the air is worked out in depth, a lamp's glow goes over the night sky as it does over a roof. By day, and
+	# where there is no such air, the sky has the share its look was made for.
+	probe.sky = Sky.new()
+	probe.sky.sky_material = _town_sky_material.duplicate()
+	var glow_ok := true
+	for deep: bool in [true, false]:
+		probe.volumetric_fog_enabled = deep
+		for look: LightingPreset in [thick, presets["0300_foggy"]]:
+			NightLook.before_the_sky(probe, look)
+			var wanted := 1.0 if deep and look.night == 1.0 else look.outdoor_sky_fog
+			glow_ok = glow_ok and is_equal_approx(probe.volumetric_fog_sky_affect, wanted)
+			glow_ok = glow_ok and is_equal_approx(probe.sky.sky_material.get_shader_parameter("air_there"), wanted)
+			glow_ok = glow_ok and is_equal_approx(probe.sky.sky_material.get_shader_parameter("air_drawn"), look.outdoor_sky_fog)
+	print("TEST the glow of the lamps goes over the night sky too: ", "PASS" if glow_ok else "FAIL")
 	var meadow := _town_sky_material.get_shader_parameter("meadow") as Texture2D
 	var sky_ok := (meadow == null) == outdoor
 	print("TEST meadow loaded only for the standalone house: ", "PASS" if sky_ok else "FAIL")
-	ok = ok and fog_ok and sky_ok
+	ok = ok and fog_ok and glow_ok and sky_ok
 	# the sun: due south at 12:15, up at about 07:00 and down at about 17:35
 	var noon := sun_angles(SOLAR_NOON)
 	var rise := 0.0
@@ -784,7 +798,6 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 	env.volumetric_fog_gi_inject = p.volumetric_fog_gi_inject
 	env.fog_sky_affect = p.outdoor_sky_fog if outdoor else p.distance_fog_sky_affect
 	if outdoor:
-		env.volumetric_fog_sky_affect = p.outdoor_sky_fog
 		TownAtmosphere.light(env, p)
 	else:
 		env.ambient_light_color = p.ambient_color
@@ -806,6 +819,7 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 	if outdoor:
 		NightLook.current().develop(env, p)
 		NightLook.current().corners(env, high, p.night)
+		NightLook.before_the_sky(env, p)
 
 	# The key light is the sun by day and the moon at night: always dynamic.
 	var key: DirectionalLight3D = main.moon
