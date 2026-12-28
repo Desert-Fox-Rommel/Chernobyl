@@ -186,12 +186,12 @@ In the rain at 03:00 on High, before and now:
 | | Quite black, before | now | Draw calls with shadows, before | now |
 | --- | --- | --- | --- | --- |
 | Number 14 | 43.9 % | 0.0 % | 5280 | 3160 |
-| The junction | 21.0 % | 0.0 % | 5000 | 3490 |
-| Ashgrove Street, east | 27.3 % | 0.0 % | 3290 | 1790 |
+| The junction | 21.0 % | 0.0 % | 5000 | 3480 |
+| Ashgrove Street, east | 27.3 % | 0.0 % | 3290 | 1780 |
 | Ashgrove Street, west | 16.6 % | 0.0 % | 4380 | 2900 |
-| A neighbour's porch | 63.7 % | 0.5 % | 4740 | 2950 |
+| A neighbour's porch | 63.7 % | 0.6 % | 4740 | 2950 |
 | Down the side street | 4.2 % | 0.0 % | 2740 | 1400 |
-| Along the kerb | 2.3 % | 0.0 % | 4410 | 2970 |
+| Along the kerb | 2.3 % | 0.0 % | 4410 | 3080 |
 | Out of the front door | 6.8 % | 1.2 % | 4560 | 2930 |
 
 The same street at five in the afternoon and at six in the morning in the rain, then
