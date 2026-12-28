@@ -8,20 +8,17 @@ extends GPUParticles3D
 ## Climate gives them the map of the ground and the roofs (know()), so none
 ## falls through a ceiling. The leaves are the photo ones that hang on the trees
 ## (textures/gen/dead_leaves_atlas.png, 4 x 4).
-## Fewer on Low (set_quality).
+## How many there are is up to the graphics level (set_quality).
 
 const LIFETIME := 16.0
 const AREA := 34.0                 # width of the square they start in, metres
-
-var _count_high := 420
-var _count_low := 190
 
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	lifetime = LIFETIME
 	preprocess = LIFETIME              # the air is already full of them on the first frame
-	amount = _count_high
+	amount = GraphicsQuality.value("leaves")
 	randomness = 1.0
 	local_coords = false
 	fixed_fps = 0
@@ -50,8 +47,10 @@ func know(heights: SkyHeights) -> void:
 	restart()
 
 
-func set_quality(high: bool) -> void:
-	amount = _count_high if high else _count_low
+func set_quality() -> void:
+	var wanted: int = GraphicsQuality.value("leaves")
+	if amount != wanted:                 # setting it starts the whole fall again
+		amount = wanted
 
 
 func _process(_delta: float) -> void:

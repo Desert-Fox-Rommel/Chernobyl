@@ -128,6 +128,7 @@ func _lamp(node: Node3D) -> void:
 	l.distance_fade_enabled = true
 	l.distance_fade_begin = 48.0
 	l.distance_fade_length = 10.0
+	HouseLights.outside(l, false)
 	l.position = Vector3(0, 1.42, 0.12)
 	l.rotation_degrees = Vector3(-14.0, 180.0, 0.0)
 	node.add_child(l)

@@ -16,6 +16,12 @@ const CLEAN_LAYER := 1 << 2
 const STREET_LAYER := 1 << 3
 ## What is small in its rooms, for the sun and the moon alone.
 const SMALL_LAYER := 1 << 4
+## Its outer walls, as the lamps in the street see them.
+const SHELL_LAYER := 1 << 20
+## The rooms of number 14, and what is stuck to the inside of its outer walls. All of that is on HOME_LAYER alone: a
+## lamp outside that throws no shadow can leave it out (outside(), porch()).
+const ROOMS := AABB(Vector3(-0.06, -0.16, -8.06), Vector3(7.42, 6.0, 8.12))
+const OUTER: Array[String] = ["wall_ext_west", "wall_ext_east", "wall_ext_north"]        # the boards outside are meshes of their own
 # Layer bits 6..17 are private to the residences on lots L2..L13.
 const RESIDENCES := 0xfff << 6
 const WARM := Color(1.0, 0.665, 0.391)
@@ -42,8 +48,12 @@ static func apply(root: Node) -> Dictionary:
 			stack.append(child)
 		if node is MeshInstance3D:
 			var mesh := node as MeshInstance3D
-			mesh.layers |= HOME_LAYER
 			var mesh_name := String(mesh.name)
+			mesh.layers |= HOME_LAYER
+			if mesh_name in OUTER:
+				mesh.layers = mesh.layers & ~1 | SHELL_LAYER
+			elif indoors(mesh) and not mesh_name.begins_with("door_front"):
+				mesh.layers &= ~1
 			# What the lightmap bake should leave alone. Doors move, so they take
 			# their light from the probes; decals, glass and haze get no lightmap.
 			if (mesh_name.begins_with("door_") or mesh_name.ends_with("_door")) and not mesh_name.begins_with("frame_"):
@@ -119,11 +129,30 @@ static func apply(root: Node) -> Dictionary:
 	return result
 
 
+static func indoors(mesh: MeshInstance3D) -> bool:
+	return mesh.mesh != null and ROOMS.encloses(mesh.global_transform * mesh.get_aabb())
+
+
+## A lamp out of doors. Without its shadow it would light the rooms behind the walls.
+static func outside(lamp: Light3D, shadow: bool) -> void:
+	lamp.shadow_enabled = shadow
+	lamp.light_cull_mask = (lamp.light_cull_mask | HOME_LAYER if shadow else lamp.light_cull_mask & ~HOME_LAYER) & ~RESIDENCES
+
+
+## The porch lamp stands so near that it would reach the insides of the outer walls as well.
+static func porch(lamp: Light3D, shadow: bool) -> void:
+	lamp.shadow_enabled = shadow
+	var home := HOME_LAYER | SHELL_LAYER
+	lamp.light_cull_mask = lamp.light_cull_mask | home if shadow else lamp.light_cull_mask & ~home
+
+
 ## Keep a room's light and shadow map local. Outdoors this avoids rendering
 ## a shadow pass for every lamp on a far side of the street.
 static func confine(lamp: Light3D, layer: int, distance := 14.0) -> void:
 	lamp.light_cull_mask = layer | ACTOR_LAYER
 	lamp.shadow_caster_mask = layer | ACTOR_LAYER
+	if not lamp.is_in_group(&"night_fill"):
+		lamp.add_to_group(LampShadows.ROOMS)
 	fade(lamp, distance)
 
 
@@ -135,6 +164,15 @@ static func fade(lamp: Light3D, distance: float, length := 4.0) -> void:
 	lamp.distance_fade_begin = distance
 	lamp.distance_fade_shadow = distance + length
 	lamp.distance_fade_length = length
+
+
+## A room's lamp is still seen through the windows from much further off than its shadow is drawn. Out there it needs none:
+## it lights what is in the house alone (confine), and the walls turn their backs to it.
+static func shine(lamp: Light3D, shadowed: float, seen: float) -> void:
+	fade(lamp, shadowed)
+	if seen > shadowed:
+		lamp.distance_fade_begin = seen
+		lamp.distance_fade_shadow = shadowed
 
 
 ## Fog for the Low quality preset, blended by how far outdoors the camera is

@@ -28,7 +28,7 @@ const TEST_ARGS := [
 	"--wing-selftest", "--mill-shots", "--feel-selftest", "--feel-shots", "--no-title",
 	"--gfx-selftest", "--gfx-shots", "--physics-selftest", "--stability-selftest",
 	"--switch-selftest", "--door-selftest", "--prop-selftest", "--camera-selftest",
-	"--jump-selftest",
+	"--jump-selftest", "--levels-selftest",
 ]
 const FEEL_RANGES := {
 	"sensitivity": Vector2(0.3, 2.5),

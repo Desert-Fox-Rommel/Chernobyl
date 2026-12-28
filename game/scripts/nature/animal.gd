@@ -32,7 +32,7 @@ var collar := Color(0.30, 0.035, 0.03)
 var asleep := false
 var skeleton: Skeleton3D
 var clips: AnimationPlayer
-var drawn := 60.0                    # metres: past this it is neither drawn nor moved
+var drawn := 60.0                    # metres: past this it is neither drawn nor moved (on High: see `seen`)
 var long := 0.6                      # metres between its fore feet and its hind feet
 var hooves := false                  # goes over what is low
 
@@ -183,7 +183,7 @@ func sleep(on: bool) -> void:
 
 ## Nobody would see it if it were gone in a moment.
 func unwatched(least := 11.0) -> bool:
-	return wild.eye.distance_to(position) > drawn or (not wild.in_view(position + Vector3.UP * 0.2) and wild.eye.distance_to(position) > least)
+	return wild.eye.distance_to(position) > seen() or (not wild.in_view(position + Vector3.UP * 0.2) and wild.eye.distance_to(position) > least)
 
 
 static func fur(picture: String, part := "coat", tint := Color.WHITE) -> Material:
@@ -378,9 +378,22 @@ func _process(delta: float) -> void:
 		_act -= delta
 	if not held:
 		_move(delta)
-	if to_eye > drawn + 4.0 or asleep:
+	if to_eye > seen() + 4.0 or asleep:
 		return
-	_animate(delta)
+	_frame += 1
+	_late += delta
+	if _frame % PersonBody.steps(to_eye, to_eye < 5.0 or wild.in_view(position + Vector3(0, long * 0.5, 0))):      # from afar it moves in fewer steps
+		return
+	_animate(_late)
+	_late = 0.0
+
+var _frame := randi() % 6
+var _late := 0.0
+
+
+## Metres: how far off it is drawn on this graphics level.
+func seen() -> float:
+	return drawn * float(GraphicsQuality.value("distance"))
 
 
 ## What stands under a roof sees half of the sky.

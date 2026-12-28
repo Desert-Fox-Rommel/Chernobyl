@@ -425,7 +425,7 @@ static func _round_a_car(folk: Townsfolk, traffic: StreetTraffic) -> void:
 	var turning := far.state
 	for i in 4:
 		far.step(TICK)
-	say(turning == "turn" and far.state != "turn" and folk.eye.distance_to(far.position) > PersonBody.DRAWN, "somebody %.0f m away does not stop in a turn" % folk.eye.distance_to(far.position))
+	say(turning == "turn" and far.state != "turn" and folk.eye.distance_to(far.position) > PersonBody.drawn(), "somebody %.0f m away does not stop in a turn" % folk.eye.distance_to(far.position))
 	folk._hours(true)
 	p.look_at_clock(13.0, true)
 	far.look_at_clock(13.0, true)
@@ -743,6 +743,9 @@ static func _windows(folk: Townsfolk, player: CharacterBody3D, main: Node) -> vo
 			if each.is_valid():
 				each.call()
 	w.rng.seed = 5
+	w._tick = 0.0                              # every run of this begins in the same moment
+	w._ghost_in = 300.0
+	w._talking.stop()
 	folk.eye = Vector3(17.0, 1.6, 9.0)
 	at.call(13.0)
 	say(w.houses.size() == 6 and w.houses.all(func(h: HomeWindows.House) -> bool: return w.lit(h) == 0), "by day no lamp burns in the %d houses" % w.houses.size())
@@ -785,6 +788,27 @@ static func _windows(folk: Townsfolk, player: CharacterBody3D, main: Node) -> vo
 			together["steps"] += 1
 		together["last"] = now)
 	say(before > 3 and w.lit(beth) == 3 and together["most"] == 1, "at bedtime one lamp after the other goes out, %d of them; the two that burn all night do" % together["steps"])
+	var evenings := {"nights": 0, "lamps": 0, "at once": 0, "closest": 99.0}
+	for night in 80:                           # whichever lamps they are, and whenever they go
+		w.rng.seed = 100 + night
+		presets.time_hours = 23.0
+		w.settle()
+		w.hour = 23.3
+		beth.restless = 999.0
+		var burning := beth.rooms.filter(func(r: HomeWindows.Room) -> bool: return r.on).size()
+		var last_out := -99.0
+		evenings["nights"] += 1
+		for i in 320:
+			w._think(beth, 0.25)
+			var left := beth.rooms.filter(func(r: HomeWindows.Room) -> bool: return r.on).size()
+			if left < burning:
+				evenings["lamps"] += burning - left
+				evenings["at once"] += 1 if burning - left > 1 else 0
+				evenings["closest"] = minf(evenings["closest"], i * 0.25 - last_out)
+				last_out = i * 0.25
+			burning = left
+	say(evenings["lamps"] >= evenings["nights"] and evenings["at once"] == 0 and evenings["closest"] >= 1.0, "and never two in the same moment %s" % evenings)
+	w.rng.seed = 5
 	at.call(2.0)
 	beth.restless = 999.0
 	var gus := w.house("house_L11")

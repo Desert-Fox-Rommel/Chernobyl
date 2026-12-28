@@ -20,7 +20,9 @@ void vertex() {
 	vec3 base = MODEL_MATRIX[3].xyz;
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	hgt = w.y - base.y;
-	VERTEX += inverse(mat3(MODEL_MATRIX)) * tree_wind(w - base, base, TIME, wind);
+	vec3 moved = tree_wind(w - base, base, TIME, wind);
+	moved += normalize(mat3(MODEL_MATRIX) * NORMAL) * limb_swell((VIEW_MATRIX * vec4(w, 1.0)).xyz, PROJECTION_MATRIX, VIEWPORT_SIZE);
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * moved;
 }
 
 void fragment() {

@@ -343,7 +343,7 @@ func _wall_maps(shell: HomeShell) -> bool:
 			var key := mat.resource_name.trim_prefix("dwelling_")
 			if key not in ["mint", "peeling", "stain"]:
 				continue
-			if not mat.normal_enabled or not mat.normal_texture is CompressedTexture2D:
+			if not mat.normal_enabled or mat.normal_texture == null or not mat.normal_texture.resource_path.begins_with("res://assets/"):
 				return false
 			if key == "peeling" and not _on_paint(node.mesh.surface_get_arrays(index)):
 				return _issue("flaking paint on tile, panelling or trim")

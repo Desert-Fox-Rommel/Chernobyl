@@ -59,6 +59,10 @@ var flocks: Array[Flock] = []
 var rng := RandomNumberGenerator.new()
 var _sit := {}
 var _fly := {}
+var _sit_far := {}                   # the same, in a simpler shape
+var _fly_far := {}
+var _whole := {}
+var _level := -1
 var _geese: MultiMesh
 var _geese_node: MultiMeshInstance3D
 var _geese_in := 45.0
@@ -91,12 +95,15 @@ func _build() -> void:
 	for k: String in KINDS:
 		_sit[k] = _many(meshes[k + "_sit"], 72, k)
 		_fly[k] = _many(meshes[k + "_fly"], 72, k)
+		_sit_far[k] = _many(meshes[k + "_sit"], 72, k, "_far")
+		_fly_far[k] = _many(meshes[k + "_fly"], 72, k, "_far")
+		_whole[k] = [meshes[k + "_sit"], meshes[k + "_fly"]]
 	_geese = _many(meshes["goose_fly"], GEESE, "goose")
 	_geese_node = get_node("goose") as MultiMeshInstance3D
 	_geese_node.visible = false
 
 
-func _many(mesh: Mesh, most: int, kind: String) -> MultiMesh:
+func _many(mesh: Mesh, most: int, kind: String, which := "") -> MultiMesh:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://scripts/nature/bird.gdshader")
 	m.set_shader_parameter("coat", load(DIR + "birds.jpg"))
@@ -108,7 +115,7 @@ func _many(mesh: Mesh, most: int, kind: String) -> MultiMesh:
 	mm.instance_count = most
 	mm.visible_instance_count = 0
 	var node := MultiMeshInstance3D.new()
-	node.name = kind
+	node.name = kind + which
 	node.multimesh = mm
 	node.material_override = m
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -116,6 +123,40 @@ func _many(mesh: Mesh, most: int, kind: String) -> MultiMesh:
 	node.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 200, 800))
 	add_child(node)
 	return mm
+
+
+## A flock is spread over half the town, so the engine, which measures to the nearest corner of all of them together, would
+## draw every bird as finely as one at one's feet. What is further off than NEAR has a shape of its own, as coarse as the
+## graphics level allows there.
+const NEAR := 10.0
+
+func _simplify() -> void:
+	var lines: int = GraphicsQuality.value("lines")
+	var wrong := float(GraphicsQuality.value("simpler")) * 1.45 * NEAR / (lines if lines > 0 else 1080)
+	for k: String in KINDS:
+		(_sit_far[k] as MultiMesh).mesh = _coarse(_whole[k][0], wrong)
+		(_fly_far[k] as MultiMesh).mesh = _coarse(_whole[k][1], wrong)
+
+
+## The coarsest shape of a mesh that is off by no more than so many metres.
+static func _coarse(mesh: Mesh, wrong: float) -> Mesh:
+	var data := RenderingServer.mesh_get_surface(mesh.get_rid(), 0)
+	var bytes := PackedByteArray()
+	for lod: Dictionary in data.get("lods", []):
+		if float(lod["edge_length"]) <= wrong:
+			bytes = lod["index_data"]
+	if bytes.is_empty() or mesh.get_surface_count() != 1:
+		return mesh
+	var wide: int = (data["index_data"] as PackedByteArray).size() / maxi(data["index_count"], 1)
+	var corners := PackedInt32Array()
+	corners.resize(bytes.size() / wide)
+	for i in corners.size():
+		corners[i] = bytes.decode_u16(i * 2) if wide == 2 else bytes.decode_u32(i * 4)
+	var arrays := mesh.surface_get_arrays(0)
+	arrays[Mesh.ARRAY_INDEX] = corners
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return out
 
 
 ## A flock that lives on the ground around `at`.
@@ -177,45 +218,60 @@ func roosts(places: Array) -> void:
 # --- Every frame ----------------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	if _level != GraphicsQuality.revision:
+		_level = GraphicsQuality.revision
+		_simplify()
 	var counts := {}
 	for k: String in KINDS:
-		counts[k + "s"] = 0
-		counts[k + "f"] = 0
+		for way: String in ["s", "f", "S", "F"]:             # sitting, flying; the big letters: further off
+			counts[k + way] = 0
 	for f in flocks:
 		var far := Vector2(wild.eye.x - f.home.x, wild.eye.z - f.home.z).length()
 		if f.up:
 			_in_the_air(f, delta)
-		elif far < float(KINDS[f.kind]["seen"]) + f.radius:
+		elif far < _seen(f.kind) + f.radius:
 			_on_the_ground(f, delta, far)
+		else:
+			continue
 		_show(f, counts)
 	for k: String in KINDS:
 		(_sit[k] as MultiMesh).visible_instance_count = counts[k + "s"]
 		(_fly[k] as MultiMesh).visible_instance_count = counts[k + "f"]
+		(_sit_far[k] as MultiMesh).visible_instance_count = counts[k + "S"]
+		(_fly_far[k] as MultiMesh).visible_instance_count = counts[k + "F"]
 	_fly_geese(delta)
 
 
+## How far off a bird on the ground or a roof is drawn, in metres.
+static func _seen(kind: String) -> float:
+	return float(KINDS[kind]["seen"]) * float(GraphicsQuality.value("distance"))
+
+
 func _show(f: Flock, counts: Dictionary) -> void:
-	var seen: float = KINDS[f.kind]["seen"]
+	var seen := _seen(f.kind)
 	for b in f.birds:
+		var off := b.at.distance_to(wild.eye)
 		if b.mood == DOWN:
-			var n: int = counts[f.kind + "s"]
-			if n >= 72 or b.at.distance_to(wild.eye) > seen:
+			var way := f.kind + ("s" if off < NEAR else "S")
+			var n: int = counts[way]
+			if n >= 72 or off > seen:
 				continue
-			var mm: MultiMesh = _sit[f.kind]
+			var mm: MultiMesh = _sit[f.kind] if off < NEAR else _sit_far[f.kind]
 			var turn := Basis(Vector3.UP, b.yaw) * Basis(Vector3.RIGHT, b.pick * 0.85)
 			mm.set_instance_transform(n, Transform3D(turn.scaled(Vector3.ONE * b.size), b.at))
 			mm.set_instance_custom_data(n, Color(0, 0, 0, b.tone))
-			counts[f.kind + "s"] = n + 1
+			counts[way] = n + 1
 		else:
-			var n: int = counts[f.kind + "f"]
+			var way := f.kind + ("f" if off < NEAR else "F")
+			var n: int = counts[way]
 			if n >= 72:
 				continue
-			var mm: MultiMesh = _fly[f.kind]
+			var mm: MultiMesh = _fly[f.kind] if off < NEAR else _fly_far[f.kind]
 			var flat := Vector2(b.vel.x, b.vel.z).length()
 			var turn := Basis(Vector3.UP, b.yaw) * Basis(Vector3.RIGHT, -atan2(b.vel.y, maxf(flat, 1.0)) * 0.8) * Basis(Vector3.BACK, b.bank)
 			mm.set_instance_transform(n, Transform3D(turn.scaled(Vector3.ONE * b.size), b.at))
 			mm.set_instance_custom_data(n, Color(b.phase, b.flap, 0.12 + 0.25 * (1.0 - b.flap), b.tone))
-			counts[f.kind + "f"] = n + 1
+			counts[way] = n + 1
 
 
 func _on_the_ground(f: Flock, delta: float, far: float) -> void:

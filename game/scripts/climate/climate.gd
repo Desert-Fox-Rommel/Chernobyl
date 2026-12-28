@@ -118,7 +118,7 @@ var _wet_shown := -1.0
 var _given := {}                       # shader value -> last number sent
 var _flash_base := [0.0, Color.WHITE, 0.0]
 var _flash_shown := [INF, INF]
-var _quality := ""
+var _level := -1
 var _buttons: Array[Button] = []
 var _auto_box: CheckBox
 var _status: Label
@@ -414,15 +414,15 @@ func _send() -> void:
 
 
 func _show(cam: Camera3D, delta: float) -> void:
-	if main.quality != _quality:
-		_quality = main.quality
-		falling.set_quality(_quality)
+	if _level != GraphicsQuality.revision:
+		_level = GraphicsQuality.revision
+		falling.set_quality()
 	var p := presets.preset()
 	var sky := TownAtmosphere.skylight(p)
 	var light := Vector3(sky.r, sky.g, sky.b) + Vector3.ONE * lightning.glow * 0.5
 	var at := cam.global_position
 	var covered := maxf(heights.shelter(at), 1.0 if cabin > 0.0 else 0.0)
-	falling.update(cam, rain, snowing, maxf(snow, frost if _quality != "low" else 0.0), light, p.night)
+	falling.update(cam, rain, snowing, maxf(snow, frost if GraphicsQuality.value("frost") else 0.0), light, p.night)
 	# Smoke and breath hang before the very sky that lights them, and are not much brighter than that.
 	var thin := Vector3(sky.r, sky.g, sky.b) * lerpf(1.0, NightLook.current().smoke_light, p.night) + Vector3.ONE * lightning.glow * 0.5
 	thin = NightLook.told_colour(thin, p.night)
@@ -539,7 +539,7 @@ func _note(m: Material, seen: Dictionary) -> void:
 
 func _wet_everything() -> void:
 	# the roads, lawns, leaves, trees and parked cars have shaders that know how damp they are (WetPaving.moisture)
-	get_tree().call_group("weather_surfaces", "update_paving", presets.preset(), GraphicsQuality.detailed(main.quality))
+	get_tree().call_group("weather_surfaces", "update_paving", presets.preset(), GraphicsQuality.value("fine_grain"))
 	for w: Array in _wettable:
 		var b := w[0] as BaseMaterial3D
 		var how: Array = w[4]

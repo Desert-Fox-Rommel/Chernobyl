@@ -33,6 +33,7 @@ func _ready() -> void:
 	light.omni_range = 9.5
 	light.omni_attenuation = 1.3
 	light.position.y = 1.35
+	HouseLights.outside(light, false)
 	light.distance_fade_enabled = true
 	light.distance_fade_begin = 55.0
 	light.distance_fade_length = 15.0

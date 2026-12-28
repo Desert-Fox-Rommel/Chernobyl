@@ -11,7 +11,6 @@ extends Node
 ## How strong: "Wet ground", reflections, in res://presets/night_look.tres.
 
 const ROOM := 16                       # as many as the shader has places for
-const MANY := {"low": 4, "medium": 8, "high": 12, "ultra": 14}
 const SEEN := 140.0                    # metres
 ## Strengths: the light at one metre, as a share of the lamp's own energy where there is one.
 const STREET := 4.5
@@ -128,7 +127,7 @@ func _choose(camera: Camera3D) -> void:
 		if g.score > 0.001:
 			in_reach.append(g)
 	in_reach.sort_custom(func(a: Glint, b: Glint) -> bool: return a.score > b.score)
-	var most: int = MANY.get(_town.get_parent().get("quality"), 8)
+	var most := mini(GraphicsQuality.value("glints"), ROOM)
 	var cut := in_reach[most].score if in_reach.size() > most else 0.0
 	for g in _best:
 		g.wanted = 0.0

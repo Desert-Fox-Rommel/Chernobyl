@@ -6,7 +6,8 @@ extends RefCounted
 ## puddle and of a pothole's dry gravel (user_photos.gd), the dark rings and gutters of road_edges.gd. At night those
 ## were holes in the light, for the sky painted in them has no lamps in it, and in the rain no drop falls in them. So
 ## the paving's own water (a mirror, with the rings of the drops on it and the lamps in it) rises in the same places
-## as they are put away, and goes down again when they come back.
+## as they are put away, and goes down again when they come back. On Forward+ it stands there by day too: the pictures
+## lay three deep there (OpenGL draws the cards alone), and made black blots in the sun.
 
 const METRES := 0.125                    # of ground in a pixel of the map
 const SHORE := 0.34                      # how far the edge wanders in and out, of the puddle's own size

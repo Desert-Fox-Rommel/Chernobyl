@@ -58,7 +58,7 @@ void vertex() {
 	lean += climate_wet * vec2(cos(a), sin(a)) * 0.35;                       // beaten down by the rain
 	rime = 0.0;
 	if (climate_frost > 0.001 && here > 0.0) {
-		float print = smoothstep(0.08, 0.5, trodden(foot, side > 12.0 ? 3.0 : 2.0));
+		float print = smoothstep(0.08, 0.5, trodden(foot, side > 20.0 ? 3.0 : 2.0));
 		rime = climate_frost * unthawed(vec3(foot.x, top.r, foot.y)) * (1.0 - print) * mix(0.55, 1.0, d2);
 		lean = lean * (1.0 - 0.55 * rime) + vec2(cos(a), sin(a)) * print * 1.1;       // stiff, and trodden down
 	}

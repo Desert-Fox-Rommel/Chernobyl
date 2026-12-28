@@ -116,9 +116,13 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var night := 0.0
 ## All the light in the shade out in the street, linear. (Worked out by night_look.gd as well, from the ambient above.)
 @export_range(0.0, 4.0, 0.001) var shade_light := 0.0
-## How far the haze is lit by the whole sky (High and Ultra; from night_look.gd too): 1 at night, 0 by day, where
+## How far the haze is lit by the whole sky (from High on; from night_look.gd too): 1 at night, 0 by day, where
 ## its own glow stands for that.
 @export_range(0.0, 1.0, 0.01) var air_light := 0.0
+## So many times as strong as it says above are the sun, or what is left of it behind cloud, and the light in the shade
+## on Forward+: the days were made on the other renderer. (From night_look.gd too. 1 at night, which was made on this one.)
+@export_range(0.5, 4.0, 0.01) var sun_gain := 1.0
+@export_range(0.5, 6.0, 0.01) var shade_gain := 1.0
 
 @export_group("Practical lights")
 ## Multiplier on the indoor lamps (table lamps, porch light, flicker bulb, TV).

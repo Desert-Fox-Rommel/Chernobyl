@@ -9,7 +9,8 @@ extends CanvasLayer
 ## **Pause** (Esc, or Start on a gamepad): the game stops behind a darkened,
 ## blurred screen. Resume, Settings, Controls, Quit. Settings: mouse
 ## sensitivity, invert Y, field of view, head bob, volume, music, brightness
-## and graphics quality; kept in the settings file.
+## and the graphics level, with a page of its own for all that belongs to it
+## (graphics_page.gd); kept in the settings file.
 
 const TITLE := "CHERNOBYL"
 const TAGLINE := "The mill bus never came back."
@@ -25,9 +26,11 @@ var _pause_box: Control
 var _settings_box: Control
 var _controls_box: Control
 var dev: DevMode
+var graphics: GraphicsPage
 var _quality_row: HBoxContainer
+var _level_note: Label               # on the title: with which graphics the game runs
 var _display_row: HBoxContainer     # Windowed / Fullscreen / Exclusive (DisplayMode)
-var _state := "none"                 # none, title, pause, settings, controls
+var _state := "none"                 # none, title, pause, settings, graphics, controls, dev
 var _back_to := "pause"
 var _title_cam: Camera3D
 var _title_t := 0.0
@@ -56,7 +59,7 @@ func is_open() -> bool:
 
 
 func set_music_volume(v: float) -> void:
-	_music_target = -60.0 if _state != "title" and _state != "settings" or v <= 0.01 else linear_to_db(v) - 6.0
+	_music_target = -60.0 if not _state in ["title", "settings", "graphics"] or v <= 0.01 else linear_to_db(v) - 6.0
 
 
 ## Esc or Start: open the pause menu, step back from a sub-menu, or resume.
@@ -77,6 +80,9 @@ func handle_pause() -> bool:
 		"settings", "controls":
 			_show(_back_to)
 			return true
+		"graphics":
+			graphics_back()
+			return true
 		"dev":
 			dev_back()
 			return true
@@ -88,22 +94,27 @@ func handle_pause() -> bool:
 # --- Title ---------------------------------------------------------------------------------
 
 func show_title() -> void:
-	var town := not get_tree().get_nodes_in_group("outdoor_world").is_empty()
-	var path: Array = TITLE_TOWN if town else TITLE_HOUSE
-	_title_cam = Camera3D.new()
-	_title_cam.fov = 60.0
-	_title_cam.near = 0.05
-	feel.main.add_child(_title_cam)
-	_title_cam.look_at_from_position(path[0], path[2], Vector3.UP)
-	_title_cam.make_current()
+	_title_cam = _street_eye()
 	_title_t = 0.0
-	_title_cam.set_meta("path", path)
 	_freeze_player(true)
 	_show("title")
 	feel.hud.fade.modulate.a = 1.0
 	feel.hud.fade_to(0.0, 2.5)
 	_music.play()
 	_music_target = linear_to_db(maxf(float(feel.settings["music"]), 0.001)) - 6.0
+
+
+## A camera where the title begins, looking down the street (or along the hall).
+func _street_eye() -> Camera3D:
+	var path: Array = TITLE_TOWN if get_tree().has_group("outdoor_world") else TITLE_HOUSE
+	var eye := Camera3D.new()
+	eye.fov = 60.0
+	eye.near = 0.05
+	feel.main.add_child(eye)
+	eye.look_at_from_position(path[0], path[2], Vector3.UP)
+	eye.set_meta("path", path)
+	eye.make_current()
+	return eye
 
 
 func _begin() -> void:
@@ -160,6 +171,31 @@ func dev_back() -> void:
 	_show("pause")
 
 
+func graphics_back() -> void:
+	_show("settings")
+
+
+## Settings > Graphics > Find the best for this PC: from what its graphics card promises downwards, looking down the street.
+func find_level() -> void:
+	var loading := await LoadingScreen.open(feel.main)
+	if loading == null:
+		return
+	var before := get_viewport().get_camera_3d()
+	var eye := _street_eye()
+	_freeze_player(true)
+	GraphicsQuality.forget_own()
+	GraphicsStart.chosen()
+	feel.main.call("set_quality", GraphicsStart.first_level())
+	await GraphicsStart.try_out(feel.main, loading)
+	eye.queue_free()
+	if is_instance_valid(before):
+		before.make_current()
+	loading.close()
+	_freeze_player(_back_to == "title")
+	get_tree().paused = _back_to == "pause"
+	graphics.sync()
+
+
 func resume() -> void:
 	_show("none")
 	get_tree().paused = false
@@ -174,6 +210,7 @@ func _show(state: String) -> void:
 	_pause_box.visible = state == "pause"
 	_settings_box.visible = state == "settings"
 	_controls_box.visible = state == "controls"
+	graphics.visible = state == "graphics"
 	dev.visible = state == "dev"
 	_dim.visible = state in ["pause", "settings", "controls", "dev"]
 	if state == "settings" and _back_to == "title":
@@ -182,10 +219,10 @@ func _show(state: String) -> void:
 	if prompt:
 		prompt.visible = state == "none"           # no "E open door" over a menu
 	if state == "settings" and _quality_row:
-		# F1 may have changed the quality since the page was made
-		for b in _quality_row.get_children():
-			(b as Button).set_pressed_no_signal((b as Button).text.to_lower() == feel.main.get("quality"))
-	var first := _first_button(_root)
+		_sync_quality()              # F1 may have changed it since the page was made
+	if state == "title":
+		_level_note.text = "Graphics: %s%s" % [GraphicsQuality.spoken(), "" if GraphicsStart.found == "" else ", found for this PC"]
+	var first := graphics.first() if state == "graphics" else _first_button(_root)
 	if first and state != "none":
 		first.grab_focus.call_deferred()
 	set_music_volume(float(feel.settings["music"]))
@@ -304,6 +341,10 @@ func _build() -> void:
 		_back_to = "title"
 		_show("settings"))
 	_button(_title_box, "Quit", func() -> void: get_tree().quit())
+	_level_note = Label.new()
+	_level_note.add_theme_font_size_override("font_size", 14)
+	_level_note.add_theme_color_override("font_color", Color(0.9, 0.87, 0.8, 0.45))
+	_title_box.add_child(_level_note)
 	# pause
 	_pause_box = VBoxContainer.new()
 	_pause_box.position = Vector2(110, 260)
@@ -327,6 +368,10 @@ func _build() -> void:
 		open_dev())
 	_button(_pause_box, "Quit", func() -> void: get_tree().quit())
 	_build_settings()
+	graphics = GraphicsPage.new()
+	graphics.visible = false
+	_root.add_child(graphics)
+	graphics.setup(self)
 	dev = DevMode.new()
 	dev.visible = false
 	_root.add_child(dev)
@@ -409,16 +454,21 @@ func _build_settings() -> void:
 	_quality_row = q
 	for level in GraphicsQuality.LEVELS:
 		var b := Button.new()
-		b.text = level.capitalize()
+		b.text = GraphicsQuality.NAMES[level]
+		b.set_meta("level", level)
 		b.toggle_mode = true
-		b.button_pressed = feel.main.get("quality") == level
 		b.pressed.connect(func() -> void:
-			feel.main.call("set_quality", level)
-			feel.main.call("_save_quality")
-			for other in q.get_children():
-				(other as Button).set_pressed_no_signal((other as Button).text.to_lower() == level))
+			feel.main.call("choose_quality", level)
+			_sync_quality())
 		q.add_child(b)
+	var more := Button.new()
+	more.text = "More…"
+	more.pressed.connect(func() -> void:
+		_click()
+		_show("graphics"))
+	q.add_child(more)
 	grid.add_child(q)
+	_sync_quality()
 	# Display: a window, borderless fullscreen, or exclusive fullscreen (F11 / Alt+Enter swap the first two)
 	var dl := Label.new()
 	dl.text = "Display"
@@ -448,6 +498,12 @@ func _build_settings() -> void:
 	credit.add_theme_font_size_override("font_size", 14)
 	credit.add_theme_color_override("font_color", Color(0.9, 0.87, 0.8, 0.45))
 	_settings_box.add_child(credit)
+
+
+func _sync_quality() -> void:
+	for b in _quality_row.get_children():
+		if b.has_meta("level"):
+			(b as Button).set_pressed_no_signal(b.get_meta("level") == feel.main.get("quality"))
 
 
 ## Light the Display button for this mode (the window manager may take a

@@ -25,6 +25,12 @@ static func settings_file() -> String:
 	return "user://settings_day.cfg" if is_day() else "user://settings.cfg"
 
 
+## Where the engine finds the renderer to start with, if it is not the usual one (scripts/graphics/graphics_start.gd).
+## project.godot names the same two files.
+static func renderer_file() -> String:
+	return "user://renderer_day.cfg" if OS.has_feature("dayroam") else "user://renderer.cfg"
+
+
 ## ConfigFile accepts any Variant. Retain the default when a saved scalar is invalid.
 static func finite_setting(value: Variant, fallback: float) -> float:
 	if value is int or value is float or (value is String and value.is_valid_float()):

@@ -28,10 +28,15 @@ The red car at the gate is yours. **E** gets in, WASD drives, **V** changes
 the view. **F5** changes the weather. The first time it opens at three in the
 morning, in the rain; after that the hour and the weather are yours.
 
+Old laptop or monster PC, it runs. The built game looks at your graphics
+card at the first start and picks one of five levels, from Low to Ultra.
+Settings > Graphics has them all, and every part of them by itself.
+
 [Walking map](docs/bigger-world/walk.svg) · [Controls](game/README.md) ·
 [Bigger World changes and screenshots](docs/CHANGELOG_BIGGER_WORLD.md) ·
 [Visual remaster and performance](docs/CHANGELOG_VISUAL_REMASTER.md) ·
-[The town at night](docs/NIGHT_LIGHT.md)
+[The town at night](docs/NIGHT_LIGHT.md) ·
+[The five graphics levels](docs/GRAPHICS_LEVELS.md)
 
 ## update it
 

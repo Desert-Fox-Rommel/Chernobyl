@@ -14,7 +14,7 @@ extends RefCounted
 ## like the wood, and drawn to the wood's near range.
 
 const REACH := 110.0
-const RANGE := {"high": 95.0, "low": 60.0}
+const RANGE := 95.0
 
 var s: WorldSurround
 var rng := RandomNumberGenerator.new()
@@ -215,5 +215,6 @@ func _commit() -> void:
 			node.name = "wood_ruin_%d_%d" % [c.x, c.y]
 			node.mesh = mesh
 			node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+			node.visibility_range_end = RANGE
 			s.add_child(node)
-			s.ranged.append([node, RANGE, true])
+			s.casters.append(node)

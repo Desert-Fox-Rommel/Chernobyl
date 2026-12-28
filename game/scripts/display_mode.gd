@@ -18,6 +18,12 @@ const DEFAULT := "windowed"
 const WINDOW_SIZE := Vector2i(1600, 900)
 const SECTION := "graphics"
 const KEY := "display"
+## How many pictures a second there are at most: as many as the screen shows, fewer (30 are more even than 30 to 45, and
+## a laptop stays cooler), or as many as the graphics card can do.
+const FRAMES: Dictionary[String, String] = {"": "Screen", "60": "60", "30": "30", "all": "No limit"}
+const FRAMES_KEY := "frames"
+
+static var frames := ""
 
 ## The mode the window is in now.
 static func current() -> String:
@@ -48,6 +54,7 @@ static func apply_saved() -> void:
 	var mode := DEFAULT
 	if config.load(BuildFlavor.settings_file()) == OK:
 		mode = str(config.get_value(SECTION, KEY, DEFAULT))
+		limit(str(config.get_value(SECTION, FRAMES_KEY, "")))
 	apply(mode if mode in MODES else DEFAULT)
 
 
@@ -60,6 +67,22 @@ static func set_mode(mode: String) -> void:
 		var config := ConfigFile.new()
 		config.load(BuildFlavor.settings_file())      # keep the other sections
 		config.set_value(SECTION, KEY, mode)
+		config.save(BuildFlavor.settings_file())
+
+
+## So many pictures a second and no more, one of FRAMES.
+static func limit(wanted: String) -> void:
+	frames = wanted if FRAMES.has(wanted) else ""
+	Engine.max_fps = frames.to_int()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED if frames == "all" else DisplayServer.VSYNC_ENABLED)
+
+
+static func set_frames(wanted: String) -> void:
+	limit(wanted)
+	if not left_alone():
+		var config := ConfigFile.new()
+		config.load(BuildFlavor.settings_file())
+		GraphicsQuality.keep(config, FRAMES_KEY, frames, "")
 		config.save(BuildFlavor.settings_file())
 
 

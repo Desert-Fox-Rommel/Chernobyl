@@ -16,6 +16,7 @@ varying float age;
 varying float ring;
 varying float strength;
 varying float dice;
+varying flat vec2 to_eye;              // along the ground
 
 void vertex() {
 	vec4 s = INSTANCE_CUSTOM;
@@ -30,6 +31,7 @@ void vertex() {
 	vec2 top = surface_at(p);
 	vec3 at = vec3(p.x, top.r, p.y);
 	float away = distance(at, CAMERA_POSITION_WORLD);
+	to_eye = normalize(CAMERA_POSITION_WORLD.xz - p + vec2(0.0001, 0.0));
 	float pixel = 2.0 * away / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1]));
 	vec3 world;
 	if (ring > 0.5) {
@@ -54,11 +56,15 @@ void vertex() {
 
 void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
+	float r = length(q);
+	float dot_size = max(fwidth(r), 0.001);
 	float a = 0.0;
 	if (ring > 0.5) {
-		float r = length(q);
-		float soft = max(fwidth(r), 0.08);
-		a = smoothstep(0.92, 0.92 - soft * 1.5, r) * smoothstep(0.92 - soft * 4.0, 0.92 - soft * 1.5, r) * (1.0 - age) * 0.75;
+		// A swell as thin as a wire: it catches the light on the side that leans to the eye and on the one across
+		// from that. Far off it is thinner than a dot of the picture, and fades instead of filling up.
+		float facing = dot(vec2(q.x, -q.y) / max(r, 0.01), to_eye);
+		a = (1.0 - smoothstep(0.0, max(dot_size * 1.2, 0.07), abs(r - 0.82))) * min(0.10 / dot_size, 1.0);
+		a *= (0.18 + 0.82 * facing * facing) * (1.0 - age) * 0.85;
 	} else {
 		// five beads on their arcs
 		q.y = 1.0 - UV.y;

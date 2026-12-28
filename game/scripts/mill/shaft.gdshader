@@ -3,7 +3,7 @@ shader_type spatial;
 // fog). Drawn on a cylinder or a slab stretched along the light: additive,
 // brightest where its surface faces the camera (the middle of the beam),
 // fading at its silhouette and at both ends, with dust drifting through it.
-// Forward+ High and Ultra use real volumetric fog instead.
+// From High on Forward+ uses real volumetric fog instead.
 render_mode blend_add, unshaded, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
 
 uniform vec4 colour : source_color = vec4(0.45, 0.55, 0.75, 1.0);

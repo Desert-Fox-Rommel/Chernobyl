@@ -143,7 +143,8 @@ func _check_street() -> void:
 	for lamp: Light3D in town.find_children("*", "Light3D", true, false):
 		if lamp.shadow_enabled and lamp.distance_fade_enabled:
 			lamps += 1
-			guarded = guarded and lamp.distance_fade_shadow >= lamp.distance_fade_begin
+			# (the rooms' lamps of number 14 light nothing but its rooms)
+			guarded = guarded and (lamp.distance_fade_shadow >= lamp.distance_fade_begin or lamp.light_cull_mask == HouseLights.HOME_LAYER | HouseLights.ACTOR_LAYER)
 	_result("shadow reach covers all %d fading lamps" % lamps, lamps > 8 and guarded)
 	if GraphicsQuality.forward_plus():
 		var mist := town.get_parent().get_node("GraphicsExtras").get("mist") as Array
@@ -207,18 +208,23 @@ func _check_reflections() -> void:
 	var road := sample.surface("road")
 	var kerb := sample.surface("sidewalk")
 	var gl := GraphicsQuality.compatibility()
+	var was := GraphicsQuality.level
+	GraphicsQuality.level = "high"
 	sample.weather(1.0, true)
 	var pass_one := road.next_pass as ShaderMaterial
 	var ok := (pass_one != null) == gl and kerb.next_pass == null
 	if pass_one:
 		var mask := road.get_shader_parameter("water") as Texture2D
 		ok = ok and mask != null and pass_one.get_shader_parameter("water") == mask
-	sample.weather(1.0, false)
+	GraphicsQuality.level = "low"
+	sample.weather(1.0, true)
 	ok = ok and road.next_pass == null
+	GraphicsQuality.level = "high"
 	sample.weather(0.49, true)
 	ok = ok and road.next_pass == null
 	sample.weather(0.97, true)
-	_result("wet road reuses one GL pass on detailed tiers", ok and road.next_pass == pass_one)
+	GraphicsQuality.level = was
+	_result("wet road reuses one GL pass from High on", ok and road.next_pass == pass_one)
 
 
 func _check_weather() -> void:

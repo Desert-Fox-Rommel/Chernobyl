@@ -40,6 +40,7 @@ tests=(
   "wildlife|--world=town --wildlife-selftest"
   "autumn|--world=town --autumn-selftest"
   "gfx|--world=town --gfx-selftest"
+  "levels|--world=town --levels-selftest"
   "look|--world=town --look-selftest"
   "stability|--world=town --stability-selftest"
 )

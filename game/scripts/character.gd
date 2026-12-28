@@ -374,6 +374,8 @@ func _build() -> bool:
 	model = scene.instantiate() as Node3D
 	if model == null:
 		return false
+	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		Tangents.mend_mesh(part.mesh as ArrayMesh)
 	add_child(model)
 	skeleton = _first(model, "Skeleton3D") as Skeleton3D
 	if skeleton == null:
@@ -775,6 +777,7 @@ func _open_sight() -> void:
 			else:
 				kept.append_array([indices[t], indices[t + 1], indices[t + 2]])
 		arrays[Mesh.ARRAY_INDEX] = kept
+		Tangents.mend(arrays)
 		opened.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		opened.surface_set_material(surface, source.surface_get_material(surface))
 	if removed > 0:

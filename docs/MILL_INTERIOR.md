@@ -103,8 +103,8 @@ leaves stop inside.
 
 The clock blends an overcast morning into daylight even when there is
 no visible sun. The intensity of the sun disc controls the shafts through
-the roof. They share a tint with the key light. Forward+ High and Ultra
-use volumetric fog, SSR and SSIL, with SDFGI following the outdoor
+the roof. They share a tint with the key light. From High on Forward+
+uses volumetric fog, SSR and SSIL, with SDFGI following the outdoor
 setting. Other settings use distance fog and shafts softened against
 scene depth. Those shafts share the water image already in memory for
 the street, sampled as drifting patches of thinner and thicker dust.

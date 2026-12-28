@@ -71,9 +71,9 @@ func takes(mi: MeshInstance3D) -> bool:
 	return true
 
 
-## Put them in. `chunks` and `horizon` are town.gd's lists of what is drawn
-## near and what is drawn far; it applies the quality setting to both.
-func plant(town: Node3D, chunks: Array, horizon: Array[MultiMeshInstance3D]) -> void:
+## Put them in. `close` and `horizon` are town.gd's lists of the trees drawn near and of those
+## drawn far; it sets for each graphics level where the one gives way to the other.
+func plant(town: Node3D, close: Array[GeometryInstance3D], horizon: Array[MultiMeshInstance3D]) -> void:
 	var near := {}
 	var far := {}
 	for t: Array in _taken:
@@ -93,7 +93,7 @@ func plant(town: Node3D, chunks: Array, horizon: Array[MultiMeshInstance3D]) -> 
 		var node := NatureKit.batch(key[1], near[key])
 		node.visibility_range_end_margin = 2.0
 		town.add_child(node)
-		chunks.append([node, NEAR, false])
+		close.append(node)
 	for square: Vector2i in far:
 		var node := NatureKit.far_batch(far[square])
 		node.visibility_range_begin_margin = 2.0

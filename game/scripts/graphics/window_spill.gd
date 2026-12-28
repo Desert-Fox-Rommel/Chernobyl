@@ -3,11 +3,15 @@ extends Node3D
 ## The light that falls out of the lit windows: on the porch, the steps, the lawn, a fence that stands near.
 ##
 ## The windows know who is at home and what burns in there (life/home_windows.gd), but they only glow. Here a
-## handful of lamps without shadows stand behind the glass of the nearest lit ones and shine out and down, in
-## the colour of the room, and go with it: on, off, and restless before a television. A lamp that is wanted at
-## another window goes dark first and comes up there, so nothing jumps. The player's own house takes part with
-## the lamps that burn in its rooms. The lanterns beside the neighbours' front doors are in it as well: they
-## light the door, the deck, the rail and the steps.
+## handful of lamps stand behind the glass of the nearest lit ones and shine out and down, in the colour of the
+## room, and go with it: on, off, and restless before a television. A lamp that is wanted at another window goes
+## dark first and comes up there, so nothing jumps. The player's own house takes part with the lamps that burn in
+## its rooms, and from outside its curtains and blinds let their light through. The lanterns beside the neighbours'
+## front doors are in it as well: they light the door, the deck, the rail and the steps.
+##
+## On the highest graphics levels ("window_shadows") the nearest of them throw shadows: rails, pickets, bushes and
+## whoever goes by lie long over the lawn. They stand before the glass then, for the neighbours' walls have no hole
+## where a window is.
 ##
 ## How strong, how far and how many: res://presets/night_look.tres.
 
@@ -15,10 +19,12 @@ const SEEN := 62.0                  # metres: from further off nobody misses it
 const FADES := 18.0                 # the last metres of that
 const BEHIND := 0.42                # how far behind the glass a lamp stands: so the wall round it stays dark
 const BEFORE := 0.06                # in the player's own house it stands before the glass: his rooms are real, and it lit curtains and blinds from inside
+const CLEAR := 0.17                 # and so far before it, clear of frame and sill, where it throws shadows
 const DOWN := 0.42                  # how much it looks down, against one metre out
 const UPSTAIRS := 9.0               # an upper window has to be so much nearer to be worth a lamp
 const LANTERNS := {"lit_window_L3_1": Vector3.BACK, "lit_window_L13_1": Vector3.BACK}        # the town's lamp by a door, and the way out
 const DOOR := 5.0                   # a door may be so much further off
+const CLOTH := 1.7                  # so much of a room's light comes through a curtain
 
 
 class Opening:
@@ -42,11 +48,13 @@ class Lamp:
 static var current: WindowSpill
 
 var openings: Array[Opening] = []
+var cloth: Array = []               # [material, the opening it hangs in] of each curtain and blind of the player's house
 
 var _town: Node3D
 var _lamps: Array[Lamp] = []
 var _tick := 0.0
 var _ready_to_go := false
+var _level := -1
 
 
 static func attach(town: Node3D) -> WindowSpill:
@@ -113,6 +121,30 @@ func _own_house(main: Node) -> void:
 						burning.append(l)
 		if not burning.is_empty():
 			_open(at, -inward, daylight._area[spot], at.y > 2.8, null, burning)
+	var house := _town.get_node_or_null("House")
+	if house == null:
+		return
+	for piece: MeshInstance3D in house.find_children("*", "MeshInstance3D", true, false):
+		if not (String(piece.name).begins_with("curtain_") or String(piece.name).begins_with("blind_")) or piece.mesh == null:
+			continue
+		var middle := piece.global_transform * piece.get_aabb().get_center()
+		var there: Opening
+		for o in openings:
+			if o.room == null and not o.lamps.is_empty() and o.at.distance_to(middle) < 1.9 \
+					and (there == null or o.at.distance_to(middle) < there.at.distance_to(middle)):
+				there = o
+		if there == null:
+			continue
+		for s in piece.mesh.get_surface_count():
+			var m := piece.get_active_material(s) as BaseMaterial3D
+			if m and not m.emission_enabled:
+				m = m.duplicate()
+				m.emission_texture = m.albedo_texture
+				m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+				m.emission_enabled = true
+				m.emission_energy_multiplier = 0.0
+				piece.set_surface_override_material(s, m)
+				cloth.append([m, there])
 
 
 ## Two sashes side by side are one opening.
@@ -145,15 +177,31 @@ func _shape(light: SpotLight3D, door := false) -> void:
 	light.spot_angle_attenuation = 1.6 if door else 0.9
 	light.light_specular = 0.6
 	light.light_volumetric_fog_energy = 0.4
-	light.shadow_enabled = false
+	light.light_size = 0.12                     # a room's light is no point: a shadow gets soft a few steps on
+	light.shadow_bias = 0.04
+	light.shadow_normal_bias = 1.0
 	light.light_bake_mode = Light3D.BAKE_DISABLED
 	light.light_cull_mask &= ~HouseLights.RESIDENCES
 
 
-func _count() -> int:
-	var quality: String = _town.get_parent().get("quality")
-	var n: int = NightLook.current().window_lights.get(quality, 4)
-	return mini(n, 5) if GraphicsQuality.compatibility() else n          # there a thing is lit by eight spots at most
+## Where a lamp stands for its window or its door, and where it looks.
+func _put(light: SpotLight3D, o: Opening) -> void:
+	if o.door:
+		light.look_at_from_position(o.at, o.at + o.out * 0.6 + Vector3.DOWN, Vector3.UP)
+	else:
+		var before := CLEAR if int(GraphicsQuality.value("window_shadows")) > 0 else (BEFORE if o.room == null else -BEHIND)
+		var from := o.at + o.out * before
+		light.look_at_from_position(from, from + o.out + Vector3.DOWN * DOWN, Vector3.UP)
+	_shape(light, o.door != null)
+
+
+## The nearest throw shadows.
+func _shadows(eye: Vector3) -> void:
+	var many: int = GraphicsQuality.value("window_shadows")
+	var standing := _lamps.filter(func(l: Lamp) -> bool: return l.there != null)
+	standing.sort_custom(func(a: Lamp, b: Lamp) -> bool: return a.there.at.distance_squared_to(eye) < b.there.at.distance_squared_to(eye))
+	for i in standing.size():
+		(standing[i] as Lamp).light.shadow_enabled = i < many
 
 
 func _process(delta: float) -> void:
@@ -163,7 +211,7 @@ func _process(delta: float) -> void:
 	_tick -= delta
 	if _tick <= 0.0:
 		_tick = 0.25
-		_look_round()
+		look_round()
 	for l in _lamps:
 		_live(l, delta)
 
@@ -185,7 +233,7 @@ func _glow(o: Opening) -> Color:
 
 
 ## Which windows are worth a lamp.
-func _look_round() -> void:
+func look_round() -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
@@ -200,9 +248,21 @@ func _look_round() -> void:
 			var behind := maxf((o.at - eye).dot(o.out), 0.0)        # the house stands between, or the eye is in the room
 			far[o] = metres + behind * 2.0 + (UPSTAIRS if o.up else 0.0) - (DOOR if o.door else 0.0) - (4.0 if _stands_at(o) else 0.0)
 			wanted.append(o)
+	for row: Array in cloth:
+		var o: Opening = row[1]
+		var m: BaseMaterial3D = row[0]
+		var most := maxf(maxf(o.glow.r, o.glow.g), maxf(o.glow.b, 0.0001))
+		m.emission = (Color(o.glow.r / most, o.glow.g / most, o.glow.b / most) * m.albedo_color.srgb_to_linear()).linear_to_srgb()
+		# from inside it is cloth in a lit room, as everything else in there
+		m.emission_energy_multiplier = CLOTH * most if most > 0.002 and (eye - o.at).dot(o.out) > 0.0 else 0.0
 	wanted.sort_custom(func(a: Opening, b: Opening) -> bool: return far[a] < far[b])
-	var most := _count()
-	wanted.resize(mini(wanted.size(), most))
+	var many: int = GraphicsQuality.value("window_lights")
+	wanted.resize(mini(wanted.size(), many))
+	if _level != GraphicsQuality.revision:
+		_level = GraphicsQuality.revision
+		for l in _lamps:
+			if l.there:
+				_put(l.light, l.there)
 	while _lamps.size() < wanted.size():
 		var l := Lamp.new()
 		l.light = SpotLight3D.new()
@@ -224,13 +284,9 @@ func _look_round() -> void:
 			if not o.taken:
 				o.taken = true
 				l.there = o
-				if o.door:
-					l.light.look_at_from_position(o.at, o.at + o.out * 0.6 + Vector3.DOWN, Vector3.UP)
-				else:
-					var from := o.at + o.out * (BEFORE if o.room == null else -BEHIND)
-					l.light.look_at_from_position(from, from + o.out + Vector3.DOWN * DOWN, Vector3.UP)
-				_shape(l.light, o.door != null)
+				_put(l.light, o)
 				break
+	_shadows(eye)
 
 
 func _stands_at(o: Opening) -> bool:
@@ -260,6 +316,6 @@ func settle() -> void:
 	if not _ready_to_go:
 		_ready_to_go = _find()
 	for round in 2:
-		_look_round()
+		look_round()
 		for l in _lamps:
 			_live(l, 10.0)

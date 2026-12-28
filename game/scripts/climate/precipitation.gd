@@ -7,12 +7,11 @@ extends Node3D
 ## `SkyHeights` tells the shaders where the roofs are.
 
 const UNDER_SNOW := -110                 # the order in which cards on the ground are drawn (climate.gd)
-const DROPS := {"low": 2200, "medium": 3000, "high": 5200, "ultra": 7000}
-const SPLASHES := {"low": 420, "medium": 600, "high": 1100, "ultra": 1500}
-const FLAKES := {"low": 2600, "medium": 3400, "high": 6500, "ultra": 9000}
+const MOST := {"drops": 12000, "splashes": 2600, "flakes": 15000}      # on the highest graphics level (graphics_quality.gd)
 const BOX := Vector3(20.0, 12.0, 20.0)
 const FLAKE_BOX := Vector3(18.0, 10.0, 18.0)
 const NOISE := "res://assets/town/textures/gen/grime_mask.png"
+const SQUARE := 6.0                      # metres: the places on the eaves are kept by squares, and only the near ones are drawn
 
 var heights: SkyHeights
 var stats := {}
@@ -24,6 +23,8 @@ var _drops: MultiMeshInstance3D
 var _splashes: MultiMeshInstance3D
 var _flakes: MultiMeshInstance3D
 var _drips: MultiMeshInstance3D
+var _eaves := {}                     # Vector2i -> the places in that square, as a MultiMesh keeps them
+var _drips_at := Vector2i(99999, 0)
 var _sheets: Array[MeshInstance3D] = []
 var _cover: MeshInstance3D
 var _lit: Array[ShaderMaterial] = []           # these show the light of the sky
@@ -36,16 +37,16 @@ func setup(map: SkyHeights) -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF       # placed every frame in update()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1986
-	_drops = _swarm("rain_drops", DROPS["ultra"], rng)
-	_splashes = _swarm("rain_splashes", SPLASHES["ultra"], rng)
-	_flakes = _swarm("snow_flakes", FLAKES["ultra"], rng)
+	_drops = _swarm("rain_drops", MOST["drops"], rng)
+	_splashes = _swarm("rain_splashes", MOST["splashes"], rng)
+	_flakes = _swarm("snow_flakes", MOST["flakes"], rng)
 	(_drops.material_override as ShaderMaterial).set_shader_parameter("box", BOX)
 	(_flakes.material_override as ShaderMaterial).set_shader_parameter("box", FLAKE_BOX)
 	for r: float in [12.5, 24.0]:
 		_sheets.append(_sheet(r))
 	_make_drips(rng)
 	_make_cover()
-	set_quality("high")
+	set_quality()
 
 
 func _material(shader: String) -> ShaderMaterial:
@@ -106,22 +107,47 @@ func _sheet(radius: float) -> MeshInstance3D:
 func _make_drips(rng: RandomNumberGenerator) -> void:
 	var edges := heights.eaves()
 	stats["eaves"] = edges.size()
+	var lists := {}
+	for e in edges:
+		var square := Vector2i(floori(e.x / SQUARE), floori(e.z / SQUARE))
+		if not lists.has(square):
+			lists[square] = []
+		lists[square].append_array([1.0, 0.0, 0.0, e.x, 0.0, 1.0, 0.0, e.y, 0.0, 0.0, 1.0, e.z, e.w, rng.randf(), rng.randf(), rng.randf()])
+	for square: Vector2i in lists:
+		_eaves[square] = PackedFloat32Array(lists[square])
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.mesh = quad
-	mm.instance_count = edges.size()
-	for i in edges.size():
-		var e := edges[i]
-		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(e.x, e.y, e.z)))
-		mm.set_instance_custom_data(i, Color(e.w, rng.randf(), rng.randf(), rng.randf()))
 	mm.custom_aabb = AABB(Vector3(-110, -20, -60), Vector3(170, 60, 220))
 	_drips = MultiMeshInstance3D.new()
 	_drips.multimesh = mm
 	_drips.material_override = _material("eave_drips")
 	_add(_drips, "eave_drips")
+
+
+## There are some seventy thousand places in the town where water runs off a roof. A drop is seen from thirty metres
+## or so, and that takes in a few thousand: those are handed over anew when the camera has come to another square.
+func _gather_drips(eye: Vector3) -> void:
+	var at := Vector2i(floori(eye.x / SQUARE), floori(eye.z / SQUARE))
+	if at == _drips_at:
+		return
+	_drips_at = at
+	var reach: float = GraphicsQuality.value("drips")
+	var round := ceili(reach / SQUARE)
+	var near := PackedFloat32Array()
+	for x in range(at.x - round, at.x + round + 1):
+		for z in range(at.y - round, at.y + round + 1):
+			var square := Vector2i(x, z)
+			if _eaves.has(square) and Vector2(square - at).length() * SQUARE < reach + SQUARE * 1.5:
+				near.append_array(_eaves[square])
+	var mm := _drips.multimesh
+	mm.instance_count = near.size() / 16
+	if not near.is_empty():
+		mm.buffer = near
+	stats["drips"] = mm.instance_count
 
 
 func _make_cover() -> void:
@@ -140,10 +166,13 @@ func _make_cover() -> void:
 	_add(_cover, "snow_cover")
 
 
-func set_quality(level: String) -> void:
-	_drops.multimesh.visible_instance_count = DROPS.get(level, 3000)
-	_splashes.multimesh.visible_instance_count = SPLASHES.get(level, 600)
-	_flakes.multimesh.visible_instance_count = FLAKES.get(level, 3400)
+## As many as the graphics level has.
+func set_quality() -> void:
+	_drops.multimesh.visible_instance_count = mini(GraphicsQuality.value("drops"), MOST["drops"])
+	_splashes.multimesh.visible_instance_count = mini(GraphicsQuality.value("splashes"), MOST["splashes"])
+	_flakes.multimesh.visible_instance_count = mini(GraphicsQuality.value("flakes"), MOST["flakes"])
+	(_drips.material_override as ShaderMaterial).set_shader_parameter("reach", GraphicsQuality.value("drips"))
+	_drips_at = Vector2i(99999, 0)
 
 
 ## No drop nearer to the camera than this: it sits in a car, and the rain is outside.
@@ -181,12 +210,15 @@ func update(cam: Camera3D, rain: float, snowing: float, lying: float, sky: Vecto
 		(_splashes.material_override as ShaderMaterial).set_shader_parameter("eye", eye.origin + ahead * 5.5)
 	if white:
 		(_flakes.material_override as ShaderMaterial).set_shader_parameter("eye", eye.origin + ahead * FLAKE_BOX.x * 0.30)
-	for s in _sheets:
-		s.visible = wet or white
+	var sheets: int = GraphicsQuality.value("rain_sheets")
+	for i in _sheets.size():
+		var s := _sheets[i]
+		s.visible = (wet or white) and i < sheets
 		if s.visible:
 			s.global_position = eye.origin
 			var m := s.material_override as ShaderMaterial
 			m.set_shader_parameter("flakes", white and snowing > rain)
 			m.set_shader_parameter("amount", maxf(rain, snowing))
 	if _drips.visible:
+		_gather_drips(eye.origin)
 		(_drips.material_override as ShaderMaterial).set_shader_parameter("flow", flow)

@@ -44,6 +44,8 @@ const COPIED := ["MeshInstance3D", "MultiMeshInstance3D", "OmniLight3D", "SpotLi
 	"ReflectionProbe", "WorldEnvironment", "Decal", "Label3D", "Sprite3D", "CanvasLayer", "ColorRect"]
 
 var main: Node
+var _town: Node
+var _failing: Array[Light3D] = []            # the street lamps that flicker
 var cam: Camera3D
 var out := "user://night"
 var frames := 24
@@ -159,6 +161,9 @@ func _open_town() -> void:
 		toast.self_modulate.a = 0.0
 	for i in 10:
 		await process_frame
+	_town = main.find_child("World", true, false)
+	_failing = _town._flicker.duplicate()
+	_town._flicker.clear()
 	print("NIGHT town open after %d ms" % (Time.get_ticks_msec() - started))
 
 
@@ -192,6 +197,8 @@ func _look_from(v: Array) -> void:
 	for n in main.find_children("*", "", true, false):          # in the rooms the eye has got used to it
 		if n is HouseDaylight:
 			n._update(10.0, true)
+	for lamp in _failing:                                       # caught as they are most of the time
+		_town._light_failing(lamp, 0.95)
 	if WindowSpill.current:
 		WindowSpill.current.settle()
 	if WetGlints.current:
@@ -385,6 +392,8 @@ func _all_arrays(arrays: Array, m: Material) -> Array:
 			along[i * 4 + 2] = t.z
 			along[i * 4 + 3] = 1.0
 		arrays[Mesh.ARRAY_TANGENT] = along
+	else:
+		Tangents.mend(arrays)                 # these copies have bumps on everything
 	var plain := m is BaseMaterial3D and not (m as BaseMaterial3D).vertex_color_use_as_albedo
 	if arrays[Mesh.ARRAY_COLOR] == null or plain:
 		var white := PackedColorArray()
@@ -490,7 +499,7 @@ static func give_glints(piece: Node3D, view: Array) -> void:
 						m.set_shader_parameter(k, shone[k])
 
 
-## The rain is where the camera is, as in Precipitation.update().
+## The rain is where the camera is, as in Precipitation.update(), and so is the grass.
 static func bring_rain(piece: Node3D, eye: Transform3D) -> void:
 	var ahead := Vector3(-eye.basis.z.x, 0.0, -eye.basis.z.z).normalized()
 	var before := {"rain_drops": Precipitation.BOX.x * 0.30, "rain_splashes": 5.5, "snow_flakes": Precipitation.FLAKE_BOX.x * 0.30}
@@ -503,6 +512,8 @@ static func bring_rain(piece: Node3D, eye: Transform3D) -> void:
 					m.set_shader_parameter("eye", eye.origin + ahead * float(before[label]))
 		elif label.begins_with("sheet_"):
 			(n as Node3D).position = eye.origin
+		elif label.begins_with("grass_") and n is MultiMeshInstance3D:
+			((n as MultiMeshInstance3D).multimesh.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("eye", eye.origin)
 
 
 ## The lamps and the shade as they are from this place.
@@ -530,11 +541,15 @@ func _draw_piece(file: String) -> void:
 	var values: Dictionary = piece.get_meta("values")
 	for k: String in values:
 		RenderingServer.global_shader_parameter_set(k, values[k])
-	GraphicsQuality.configure_view(root, quality, "taa", true)
+	GraphicsQuality.choose(quality)
+	GraphicsQuality.configure_view(root, "taa")
 	if RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_CPU:
 		root.msaa_3d = Viewport.MSAA_DISABLED            # multisampled, it leaves the bounced light out
-	GraphicsQuality.configure_shadows(root, quality)
-	GraphicsQuality.configure_effects(root, quality)
+	GraphicsQuality.configure_shadows(root)
+	GraphicsQuality.configure_effects(root)
+	# Few frames are drawn. The bounced light takes some forty of them to arrive; told to hurry, it is there in ten.
+	RenderingServer.environment_set_sdfgi_frames_to_converge(RenderingServer.ENV_SDFGI_CONVERGE_IN_5_FRAMES)
+	RenderingServer.environment_set_sdfgi_ray_count(RenderingServer.ENV_SDFGI_RAY_COUNT_64)
 	give_fog(piece)
 	var world: WorldEnvironment = null
 	var key: DirectionalLight3D = null

@@ -13,7 +13,7 @@ extends RefCounted
 ## every mushroom at once when its bounding box crosses the camera frustum.
 ## Keep a cap and its supporting log in range together.
 
-const FADE := {"low": 30.0, "high": 45.0}
+const FADE := 45.0
 const PATCH := 24.0
 ## The log mesh is 1 m long, radius 0.05 at its thick end tapering to 0.032.
 const LOG_R := Vector2(0.05, 0.032)
@@ -166,8 +166,8 @@ func _commit(xforms: Array[Transform3D], cols: Array[Color], mesh: Mesh, nm: Str
 		node.multimesh = mm
 		node.visibility_range_end_margin = 3.0
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.visibility_range_end = FADE
 		s.add_child(node)
-		s.ranged.append([node, FADE, false])
 
 
 ## A shelf about 12 cm out from the bark (+z), 18 cm wide: flat on top,

@@ -100,7 +100,7 @@ func _run() -> void:
 
 	var want: LightingPreset = looks.presets["1000_clear"]
 	var key := main.get("moon") as DirectionalLight3D
-	var energy := want.outdoor_key_energy if looks.outdoor else want.key_energy
+	var energy := want.outdoor_key_energy * NightLook.sun_gain(want) if looks.outdoor else want.key_energy
 	_check("the last look (10:00 Sunny) is reached and held", looks._shown == want and looks._fade >= 1.0
 		and is_equal_approx(key.light_energy, energy), "key %.2f, want %.2f" % [key.light_energy, energy])
 	var cam := get_viewport().get_camera_3d()
@@ -120,8 +120,8 @@ func _run() -> void:
 	for n in get_tree().root.find_children("*", "Node", true, false):
 		if n is WorldSurround or n.get_script() == preload("res://scripts/town.gd"):
 			followers += 1
-			if String(n.get("_quality")) != "high":
-				behind.append("%s on %s" % [n.name, n.get("_quality")])
+			if int(n.get("_level")) != GraphicsQuality.revision:
+				behind.append(String(n.name))
 	_check("the town and the wood follow the quality", behind.is_empty(),
 		"%d checked%s" % [followers, (", behind: " + ", ".join(behind)) if behind else ""])
 	var moved := player.global_position.distance_to(stood)

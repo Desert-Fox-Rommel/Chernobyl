@@ -50,12 +50,15 @@ void fragment() {
 	}
 	float flat_ground = smoothstep(0.56, 0.98, facing_up);
 	float depth = film * retention * flat_ground;
+	float held = moisture;
 	if (pools_up > 0.0) {
-		depth += pools_up * road_pool(pools, pools_within, ground);
+		float pool = pools_up * road_pool(pools, pools_within, ground);
+		depth += pool;
+		held = max(held, smoothstep(0.08, 0.30, pool));                 // a puddle is wet on the driest day
 	}
-	float damp = max(smoothstep(0.05, 0.53, depth), soaked) * moisture;
+	float damp = max(smoothstep(0.05, 0.53, depth), soaked) * held;
 	// The stones that stick out keep their heads above water at the edge of a puddle.
-	float standing = smoothstep(banks.x, banks.y, depth + 0.05 * (1.0 - dry.r)) * moisture;
+	float standing = smoothstep(banks.x, banks.y, depth + 0.05 * (1.0 - dry.r)) * held;
 	// Wet pores darken first, then a water film bridges the grains.
 	// A soft roughness floor keeps highlights stable at grazing angles.
 	ALBEDO = stone * COLOR.rgb * gain * (1.0 - darkens * damp);

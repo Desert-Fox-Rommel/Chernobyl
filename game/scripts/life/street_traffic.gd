@@ -98,6 +98,8 @@ var turn_taken := false              # the mill bus is coming up Mill Road
 var care := 1.0                      # how fast they go, for the weather
 var grip := 1.0                      # how well they brake
 var _tick := 0.0
+var _abroad: Array[Vector4] = []     # who is on foot: x, z, radius, 0
+var _gathered := false               # _abroad is of this very step
 var _keepers := {}                   # car -> who works beside it
 var _rng := RandomNumberGenerator.new()
 
@@ -540,20 +542,17 @@ func _room(d: Drive, delta: float) -> float:
 func _clear_ahead(d: Drive) -> float:
 	var r := routes[d.leg]
 	var reach := d.v * d.v / (2.0 * BRAKE * grip) + d.v * 0.5 + 3.5
-	var things: Array[Vector4] = []            # x, z, radius, 1 = a car, 2 = one that keeps to no route
 	var here := d.car.global_position
-	var main := get_tree().current_scene
-	var player: Node3D = main.get("player") if main and "player" in main else null
-	if player and player.is_inside_tree() and player.visible and player.global_position.y < 1.6:
-		things.append(Vector4(player.global_position.x, player.global_position.z, 0.45, 0.0))
-	for p: Node3D in get_tree().get_nodes_in_group("townsfolk"):
-		if p.visible:
-			things.append(Vector4(p.global_position.x, p.global_position.z, 0.3, 0.0))
-	for a: Node3D in get_tree().get_nodes_in_group("animals"):
-		if a.visible and a.global_position.y < 0.0:
-			things.append(Vector4(a.global_position.x, a.global_position.z, 0.3, 0.0))
+	if not _gathered:
+		_gather()
+	var things: Array[Vector4] = []            # x, z, radius, 1 = a car, 2 = one that keeps to no route
+	for t in _abroad:
+		if Vector2(here.x - t.x, here.z - t.y).length() <= reach + 6.0:
+			things.append(t)
 	for o in everyone:
 		if o == d or o.resting:
+			continue
+		if o.car.global_position.distance_to(here) > reach + 6.0 + o.car.front + o.car.back:
 			continue
 		var stray := not o in drives
 		if stray and d.stuck > 40.0 and _nobody_sees(d.car):
@@ -564,14 +563,13 @@ func _clear_ahead(d: Drive) -> float:
 		for k in parts:
 			var share := k / float(parts - 1)
 			var q := o.car.global_position + along * (0.7 - o.car.back + long * (share if parts > 3 else lerpf(0.1, 0.9, share)))
-			things.append(Vector4(q.x, q.z, 0.85 if o.car.half < 1.0 else 1.1, 2.0 if stray else 1.0))
+			if Vector2(here.x - q.x, here.z - q.z).length() <= reach + 6.0:
+				things.append(Vector4(q.x, q.z, 0.85 if o.car.half < 1.0 else 1.1, 2.0 if stray else 1.0))
 	var nose := -d.car.back if r.back else d.car.front
 	var behind := 0.6 if not r.back else -0.6
 	var best := 1000.0
 	for t in things:
 		var spot := Vector2(t.x, t.y)
-		if Vector2(here.x, here.z).distance_to(spot) > reach + 6.0:
-			continue
 		var s := d.s
 		while s < minf(d.s + reach, r.length()):
 			var a := r.angle(s)
@@ -589,6 +587,21 @@ func _clear_ahead(d: Drive) -> float:
 	return best
 
 
+## Who is about on foot: once a step for all cars together.
+func _gather() -> void:
+	_abroad.clear()
+	var main := get_tree().current_scene
+	var player: Node3D = main.get("player") if main and "player" in main else null
+	if player and player.is_inside_tree() and player.visible and player.global_position.y < 1.6:
+		_abroad.append(Vector4(player.global_position.x, player.global_position.z, 0.45, 0.0))
+	for p: Node3D in get_tree().get_nodes_in_group("townsfolk"):
+		if p.visible:
+			_abroad.append(Vector4(p.global_position.x, p.global_position.z, 0.3, 0.0))
+	for a: Node3D in get_tree().get_nodes_in_group("animals"):
+		if a.visible and a.global_position.y < 0.0:
+			_abroad.append(Vector4(a.global_position.x, a.global_position.z, 0.3, 0.0))
+
+
 func _nobody_sees(car: StreetCar) -> bool:
 	var cam := get_viewport().get_camera_3d()
 	return cam == null or cam.global_position.distance_to(car.global_position) > 60.0
@@ -599,9 +612,12 @@ func _physics_process(delta: float) -> void:
 	if _tick <= 0.0:
 		_tick = 0.7
 		_clock()
+	_gather()
+	_gathered = true
 	for d in drives:
 		if not d.resting:
 			drive(d, delta)
+	_gathered = false
 
 
 func drive(d: Drive, delta: float) -> void:

@@ -1,9 +1,10 @@
-"""Make every town texture VRAM-compressed in Godot.
+"""Make every town texture VRAM-compressed in Godot, with mipmaps.
 
-Godot only switches a texture to VRAM compression by itself when it sees it
-used in 3D inside the editor. A headless import leaves new textures
-uncompressed (about four times the video memory), so after importing new
-textures run this, then import again:
+Godot only does both by itself when it sees a texture used in 3D inside the
+editor. A headless import leaves new textures uncompressed (about four times
+the video memory) and without smaller copies (they shimmer in the distance,
+and the lower graphics levels have nothing smaller to load), so after
+importing new textures run this, then import again:
 
     godot --headless --path game --import
     python projects/03-town/godot_imports.py
@@ -16,6 +17,8 @@ import re
 from pathlib import Path
 
 TEXTURES = Path(__file__).resolve().parents[2] / "game" / "assets" / "town" / "textures"
+# Always seen from far off: smaller copies would leave only the middles of the crowns.
+CUT_OUT_FAR_AWAY = "backdrop_trees"
 
 
 def main() -> None:
@@ -23,6 +26,8 @@ def main() -> None:
     for path in sorted(TEXTURES.glob("*.import")):
         text = path.read_text(encoding="utf-8")
         new = re.sub(r"^compress/mode=0$", "compress/mode=2", text, flags=re.M)
+        if not path.name.startswith(CUT_OUT_FAR_AWAY):
+            new = re.sub(r"^mipmaps/generate=false$", "mipmaps/generate=true", new, flags=re.M)
         if "_nor" in path.name:
             new = re.sub(r"^compress/normal_map=0$", "compress/normal_map=1", new, flags=re.M)
         # A separate 2K roughness/metal/AO pack per finish was costing as

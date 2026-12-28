@@ -1,7 +1,8 @@
 class_name GrassField
 extends Node3D
 ## Real blades of grass on the lawns, the vacant lots and the road's verges, in
-## a wide thin field and a narrow thick one round the camera.
+## a wide thin field and a narrow thick one round the camera, and on the highest
+## graphics levels a third round those.
 ##
 ## One mesh each and no work from frame to frame: grass.gdshader puts every
 ## tuft on the ground by itself, from the weather's map of the ground
@@ -10,20 +11,19 @@ extends Node3D
 ## overgrown lots). Climate hands over its map when it has one; until then
 ## there is no grass.
 
-## Metres across, tufts a metre along one side, blades to a tuft.
+## Metres across, tufts a metre along one side, blades to a tuft. The third is as wide as the graphics level says.
 const FIELDS := [
 	{"side": 8.5, "tufts": 9.5, "blades": 8, "tall": 0.155, "wide": 0.0065},
 	{"side": 27.0, "tufts": 3.6, "blades": 6, "tall": 0.20, "wide": 0.011},
+	{"side": 0.0, "tufts": 2.1, "blades": 5, "tall": 0.225, "wide": 0.02},
 ]
-## Share of the tufts that is drawn, by quality.
-const SHARE := {"low": 0.35, "medium": 0.6, "high": 1.0, "ultra": 1.0}
 ## The town's lawns; a surface counts when its material is a lawn.
 const LAWNS := ["ground_lawns", "ground_lawns_west", "ground_mill_road", "ground_mill_yard"]
 
 var _nodes: Array[MultiMeshInstance3D] = []
 var materials: Array[ShaderMaterial] = []
-var _quality := ""
-var _main: Node
+var _sown: Array[Vector2] = []       # what each field was last sown with: metres across, tufts a metre
+var _level := -1
 
 
 ## `town` is town.gd's $Town, `heights` Climate's map of the ground.
@@ -32,7 +32,6 @@ static func sow(main: Node, town: Node3D, heights: SkyHeights) -> GrassField:
 		return null
 	var f := GrassField.new()
 	f.name = "GrassField"
-	f._main = main
 	f.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	main.add_child(f)
 	f._sow(town, heights)
@@ -42,25 +41,43 @@ static func sow(main: Node, town: Node3D, heights: SkyHeights) -> GrassField:
 func _sow(town: Node3D, heights: SkyHeights) -> void:
 	var growth := growth_map(town)
 	for i in FIELDS.size():
-		var d: Dictionary = FIELDS[i]
 		var m := ShaderMaterial.new()
 		m.resource_name = "nature_grass"
 		m.shader = load("res://scripts/nature/grass.gdshader")
 		m.set_shader_parameter("growth", growth)
 		m.set_shader_parameter("ground", load("res://assets/town/textures/withered_grass_diff_2k.jpg"))
-		m.set_shader_parameter("side", d["side"])
 		m.set_shader_parameter("tall", 1.0)
-		m.set_shader_parameter("inner", 0.0 if i == 0 else float(FIELDS[0]["side"]))
 		heights.give_to(m)
 		materials.append(m)
 		var node := MultiMeshInstance3D.new()
 		node.name = "grass_%d" % i
-		node.multimesh = _tufts(d, m, i)
 		node.custom_aabb = AABB(Vector3(-400, -60, -400), Vector3(800, 160, 800))
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		add_child(node)
 		_nodes.append(node)
+		_sown.append(Vector2.ZERO)
+
+
+## As thick and as wide as the graphics level says.
+func _grow() -> void:
+	var dense: float = GraphicsQuality.value("grass_dense")
+	var share: Array[float] = [GraphicsQuality.value("grass_near"), GraphicsQuality.value("grass_far"), 1.0]
+	var inner := 0.0
+	for i in _nodes.size():
+		var d: Dictionary = FIELDS[i].duplicate()
+		d["tufts"] *= dense
+		d["side"] = GraphicsQuality.value("grass_beyond") if i == 2 else d["side"] * GraphicsQuality.value("grass_wide")
+		_nodes[i].visible = share[i] > 0.0 and d["side"] > 0.0
+		if not _nodes[i].visible:
+			continue
+		materials[i].set_shader_parameter("inner", inner)
+		inner = d["side"]
+		if _sown[i] != Vector2(d["side"], d["tufts"]):
+			_sown[i] = Vector2(d["side"], d["tufts"])
+			_nodes[i].multimesh = _tufts(d, materials[i], i)
+			materials[i].set_shader_parameter("side", d["side"])
+		_nodes[i].multimesh.visible_instance_count = int(_nodes[i].multimesh.instance_count * share[i])
 
 
 ## Tufts scattered over the square, in no order, so that fewer of them is still an even field.
@@ -130,10 +147,9 @@ func _process(_delta: float) -> void:
 	var at := cam.get_global_transform_interpolated().origin
 	for m in materials:
 		m.set_shader_parameter("eye", at)
-	if _main and "quality" in _main and _main.quality != _quality:
-		_quality = _main.quality
-		for node in _nodes:
-			node.multimesh.visible_instance_count = int(node.multimesh.instance_count * float(SHARE.get(_quality, 1.0)))
+	if _level != GraphicsQuality.revision:
+		_level = GraphicsQuality.revision
+		_grow()
 
 
 # --- Where it grows ----------------------------------------------------------------------------

@@ -3,7 +3,7 @@ extends VBoxContainer
 ## Dev Mode: the pause menu's tool page (Esc > Dev Mode, or F10 at any time).
 ##
 ## Time of day (slider and the six set times), weather, freeze the clock,
-## brightness, graphics Low / High, game speed, free camera, put the player
+## brightness, graphics level, game speed, free camera, put the player
 ## where the free camera is, teleport to fixed places, infinite stamina, FPS
 ## counter, hide the HUD, and debug views (unshaded, lighting, overdraw).
 ## Changes to time and weather apply at once, even while paused.
@@ -106,10 +106,10 @@ func setup(feel_menu: FeelMenu) -> void:
 		row.add_child(_slider(0.5, 2.0, 0.05, presets.get("brightness"), func(v: float) -> void: presets.call("set_brightness", v)))
 	row = _row(grid, "Graphics")
 	for level in GraphicsQuality.LEVELS:
-		var b := _small(level.capitalize(), func() -> void:
-			feel.main.call("set_quality", level)
-			feel.main.call("_save_quality")
+		var b := _small(GraphicsQuality.NAMES[level], func() -> void:
+			feel.main.call("choose_quality", level)
 			sync())
+		b.set_meta("level", level)
 		b.toggle_mode = true
 		_quality_buttons.append(b)
 		row.add_child(b)
@@ -256,7 +256,7 @@ func sync() -> void:
 	if _weather_changes and Climate.current:
 		_weather_changes.set_pressed_no_signal(Climate.current.auto)
 	for b in _quality_buttons:
-		b.set_pressed_no_signal(b.text.to_lower() == feel.main.get("quality"))
+		b.set_pressed_no_signal(b.get_meta("level") == feel.main.get("quality"))
 	_syncing = false
 
 

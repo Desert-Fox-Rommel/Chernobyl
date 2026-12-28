@@ -164,8 +164,7 @@ func _paint_and_wear() -> void:
 		var x := rng.randf_range(ROAD_X.x + 0.3, ROAD_X.y - 0.3)
 		var z := rng.randf_range(Z_RANGE.x, Z_RANGE.y)
 		_decal(TEX + "puddle.png", Vector3(x, gy(x, z), z), rng.randf_range(1.0, 2.2), rng.randf_range(1.6, 3.2), Color(1, 1, 1, 0.9))
-	for lane: float in [5.2, 6.4]:
-		_decal(TEX + "tyre_marks.png", Vector3(lane, gy(lane, 86.0), 86.0), 0.5, 9.0, Color(1, 1, 1, 0.8), Vector3(0.06, 0, -1).normalized(), 1.2)
+	_decal(TEX + "tyre_marks.png", Vector3(5.8, gy(5.8, 86.0), 86.0), 1.7, 9.0, Color(1, 1, 1, 0.8), Vector3(0.06, 0, -1).normalized(), 1.2)
 	# storm drains at the kerb line
 	var k := MillKit.new()
 	for d: Vector2 in [Vector2(ROAD_X.x + 0.25, 90.0), Vector2(ROAD_X.y - 0.25, 104.0), Vector2(ROAD_X.x + 0.25, 114.0)]:

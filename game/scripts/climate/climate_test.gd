@@ -142,9 +142,14 @@ static func _puddles(c: Climate) -> void:
 	var dry: Array = RoadEdges.PUDDLES.filter(func(p: Vector3) -> bool: return water.depth_at(Vector3(p.x, 0.0, p.y)) < 0.8)
 	say(water.count > 100 and water._decals.size() > 40 and water._cards.size() > 0 and dry.is_empty(), "%d puddles of the town are on the map of its water %s" % [water.count, dry])
 	say(water.depth_at(Vector3(-16.0, 0.0, 14.2)) == 0.0 and water.depth_at(Vector3(1.8, 0.0, -3.0)) == 0.0, "none in the middle of the road or in the hall")
-	var pictures: Array = [at.call("rain", 3.0), at.call("rain", 12.0), at.call("clear", 3.0), at.call("clear", 12.0)]
-	say(pictures[0].y < 0.01 and pictures[2].y < 0.05, "at night their pictures are put away, in the rain and without (%.2f, %.2f)" % [pictures[0].y, pictures[2].y])
-	say(pictures[1].y < 0.01 and pictures[3].x > 0.99, "by day only while it rains (%.2f, %.2f)" % [pictures[1].y, pictures[3].x])
+	for renderer: String in ["gl_compatibility", "forward_plus"]:
+		GraphicsQuality.stand_in = renderer
+		var pictures: Array = [at.call("rain", 3.0), at.call("rain", 12.0), at.call("clear", 3.0), at.call("clear", 12.0)]
+		say(pictures[0].y < 0.01 and pictures[2].y < 0.05, "%s: at night their pictures are put away, in the rain and without (%.2f, %.2f)" % [renderer, pictures[0].y, pictures[2].y])
+		var water_by_day := GraphicsQuality.forward_plus()
+		say(pictures[1].y < 0.01 and (pictures[3].y < 0.01 if water_by_day else pictures[3].x > 0.99),
+			"by day %s (%.2f, %.2f)" % ["too, for there is water at any hour" if water_by_day else "only while it rains", pictures[1].y, pictures[3].x])
+	GraphicsQuality.stand_in = ""
 	at.call(was[0], was[1])
 
 
@@ -172,7 +177,7 @@ static func _lamps_at_noon(c: Climate) -> void:
 	var share := look.lamps_by_day
 	say(noon.x > 0.0 and noon.x < night.x * 0.2 * share and storm.x < night.x * 0.5 * share, "at noon the lamps leave the road to the sky (%.2f and %.2f, by night %.1f)" % [noon.x, storm.x, night.x])
 	say(noon.y < night.y * share * 1.05 and is_equal_approx(noon.w, share) and night.w == 1.0, "nor are they in its puddles as they are at night (%.2f, %.2f)" % [noon.y, night.y])
-	say((share >= 0.3 or noon.z + storm.z == 0) and (night.z > 0 or look.lamp_shadows.get(c.main.get("quality"), 0) == 0), "and throw no shadows (%d, %d, by night %d)" % [noon.z, storm.z, night.z])
+	say((share >= 0.3 or noon.z + storm.z == 0) and (night.z > 0 or GraphicsQuality.value("lamp_shadows") == 0), "and throw no shadows (%d, %d, by night %d)" % [noon.z, storm.z, night.z])
 	at.call(was[0], was[1])
 
 
@@ -484,10 +489,10 @@ static func _dusk(c: Climate) -> void:
 				var from: Vector3 = (look[1] as Basis).z                # where the sun or the moon is
 				var sky := NightLook._brightness(p)
 				var share := NightLook.sky_share(p)
-				var flat := TownAtmosphere.fill(p).srgb_to_linear().get_luminance() * TownAtmosphere.energy(p)
+				var flat := TownAtmosphere.fill(p).srgb_to_linear().get_luminance() * TownAtmosphere.energy(p, false)
 				var shade := NightLook.sky_gain(p, true) * sky * p.outdoor_exposure_high
 				var now := [sky, shade, (flat * (1.0 - share) + NightLook.sky_gain(p, false) * sky * share) * p.outdoor_exposure_low,
-					0.35 * shade + Vector2(from.x, from.z).length() * p.outdoor_key_energy * p.outdoor_exposure_high]       # a fence that faces it
+					0.35 * shade + Vector2(from.x, from.z).length() * p.outdoor_key_energy * NightLook.sun_gain(p) * p.outdoor_exposure_high]       # a fence that faces it
 				for j in 3 if hour > 6.0 and hour < 17.0 else 4:          # (by day a low sun does light a fence more than a high one)
 					if now[j] > before[j] * 1.2:
 						wrong.append("%s %.2f %s" % [kind, hour, ["sky", "high", "low", "fence"][j]])

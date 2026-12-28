@@ -26,7 +26,7 @@ static func tex(file: String) -> Texture2D:
 
 ## An image from a texture, decompressed, mipmaps dropped, at most `size` wide.
 static func _image(t: Texture2D, size: int) -> Image:
-	var img := t.get_image()
+	var img := TextureDiet.whole(t)
 	if img == null:
 		return null
 	img = img.duplicate() as Image
@@ -49,17 +49,16 @@ static func bump_normal(t: Texture2D, strength := 3.0, size := 1024) -> Texture2
 		var held := ref.get_ref() as Texture2D
 		if held != null:
 			return held
-	var img: Image
+	var make := _make_normal.bind(t, strength, size)
 	if t.resource_path.begins_with("res://"):
 		# made once and kept on disk (gen_cache.gd)
 		var id := "normal_%s_%s" % [t.resource_path.get_file(), key.md5_text().left(12)]
-		img = GenCache.image(id,
-			[t.resource_path, "res://scripts/world/photo_textures.gd"], _make_normal.bind(t, strength, size))
-	else:
-		img = _make_normal(t, strength, size)
-	if img == null:
+		# by name: a photo nothing shows any more can go
+		make = GenCache.image.bind(id, [src, "res://scripts/world/photo_textures.gd"],
+			func() -> Image: return _make_normal(load(src), strength, size))
+	var out := TextureDiet.made(make)
+	if out == null:
 		return null
-	var out := ImageTexture.create_from_image(img)
 	_normals[key] = weakref(out)
 	return out
 

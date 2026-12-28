@@ -9,6 +9,7 @@ render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, specul
 
 uniform float flow : hint_range(0.0, 1.0) = 0.0;       // follows the rain, and runs on for a while after it
 uniform vec3 sky_light = vec3(0.4);
+uniform float reach = 34.0;                            // metres: no drop is seen from further off
 
 varying float strength;
 varying float splash;
@@ -23,7 +24,7 @@ void vertex() {
 	float pixel = 2.0 * away / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1]));
 	vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), CAMERA_POSITION_WORLD - top));
 	vec3 world;
-	strength = 1.0 - smoothstep(26.0, 34.0, away);
+	strength = 1.0 - smoothstep(reach * 0.76, reach, away);
 	splash = 0.0;
 	if (t < fall_time) {
 		float wide = max(0.006, pixel * 0.9);
@@ -35,7 +36,7 @@ void vertex() {
 		float size = 0.13 * (0.5 + 0.5 * splash);
 		world = vec3(top.x, s.x, top.z) + side * VERTEX.x * size + vec3(0.0, (VERTEX.y + 0.5) * size, 0.0);
 	}
-	if (s.w > flow || away > 34.0 || splash >= 1.0) {
+	if (s.w > flow || away > reach || splash >= 1.0) {
 		world = vec3(0.0, -500.0, 0.0);
 	}
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(world, 1.0)).xyz;

@@ -5,7 +5,7 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\windows\update_and_build.ps1 [-NoPull] [-Godot <path>]
 #
 # What you get (not committed, rebuilt each time):
-#   game\build_town\Chernobyl.exe      the town at night (03:00 in the rain, High)
+#   game\build_town\Chernobyl.exe      the town at night (03:00 in the rain; finds its own graphics level)
 #   game\build\day\ChernobylDay.exe    the town by day (10:00 Clear, Low)
 #   "Chernobyl (Night).lnk" and "Chernobyl (Day).lnk" next to this
 #   repository's README, and on the Desktop.
@@ -70,6 +70,17 @@ if (-not $NoPull) {
     git diff --name-only | ForEach-Object {
         git diff --ignore-cr-at-eol --quiet -- $_
         if ($LASTEXITCODE -eq 0) { git checkout -- $_ }
+    }
+    # It also writes settings of its own into .import files. Where the latest work has changed the same file, that one
+    # counts. What was here before is kept: git apply .scratch/import_settings.patch
+    git fetch -q origin $Branch
+    $theirs = @(git diff --name-only "HEAD...FETCH_HEAD" -- "*.import")
+    $both = @(git diff --name-only -- "*.import" | Where-Object { $theirs -contains $_ })
+    if ($both.Count -gt 0) {
+        New-Item -ItemType Directory -Force ".scratch" | Out-Null
+        git diff --output=.scratch/import_settings.patch -- "*.import"
+        $both | ForEach-Object { git checkout -q -- $_ }
+        Write-Host "$($both.Count) import settings that Godot had changed here make room for the new ones."
     }
     # --no-rebase: on a branch with commits of its own, plain "git pull" refuses to choose
     git pull --no-rebase --no-edit origin $Branch

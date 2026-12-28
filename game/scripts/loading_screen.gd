@@ -45,6 +45,7 @@ static func open(parent: Node) -> LoadingScreen:
 	parent.get_tree().paused = true
 	s._viewport = parent.get_viewport()
 	s._viewport.disable_3d = true
+	s._viewport.gui_disable_input = true          # the title is up already, underneath
 	await parent.get_tree().process_frame
 	await parent.get_tree().process_frame
 	return s
@@ -71,12 +72,19 @@ func set_progress(amount: float, what := "") -> void:
 		_label.text = what
 
 
+## The world runs and is drawn behind the screen as if it were not there: how fast is it? (graphics/graphics_start.gd)
+func look_behind(on: bool) -> void:
+	_viewport.disable_3d = not on
+	get_tree().paused = not on
+
+
 ## Fade out and go.
 func close() -> void:
 	if current == self:
 		current = null
 	if _viewport:
 		_viewport.disable_3d = false
+		_viewport.gui_disable_input = false
 	get_tree().paused = false
 	_bar.value = 100.0
 	var tween := create_tween()

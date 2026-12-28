@@ -266,6 +266,7 @@ func _light_torch(on: bool) -> void:
 			_beam.distance_fade_enabled = true
 			_beam.distance_fade_begin = 45.0
 			_beam.distance_fade_length = 12.0
+			LampShadows.beam(_beam)
 		if _beam.get_parent() != t:
 			if _beam.get_parent():
 				_beam.get_parent().remove_child(_beam)
@@ -409,7 +410,7 @@ func _physics_process(delta: float) -> void:
 	# far from the eye they move in bigger steps
 	_late += delta
 	var gap := folk.eye.distance_to(position)
-	if gap > 40.0 and (Engine.get_physics_frames() + get_index()) % (3 if gap < PersonBody.DRAWN else 6):
+	if gap > 40.0 and (Engine.get_physics_frames() + get_index()) % (PersonBody.steps(gap) if gap < PersonBody.drawn() else 6):
 		return
 	step(_late)
 	_late = 0.0
@@ -417,7 +418,7 @@ func _physics_process(delta: float) -> void:
 
 ## Too far off to be drawn: their clips stand still there, so nobody must wait for the end of one.
 func _undrawn() -> bool:
-	return folk.eye.distance_to(position) > PersonBody.DRAWN
+	return folk.eye.distance_to(position) > PersonBody.drawn()
 
 
 ## One step of their life, `delta` seconds long.
@@ -1078,14 +1079,14 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	var gap := folk.eye.distance_to(position)
-	if gap > PersonBody.DRAWN:
+	if gap > PersonBody.drawn():
 		return
 	if gap < 20.0:
 		_watch(delta)
 		_work_sound(delta)
 	body.free = not state in ["run", "duck"]
 	body.dozing = state == "duck"
-	body.advance(delta, gap)
+	body.advance(delta, gap, folk.seen(position))
 
 
 ## The broom and the rake, stroke by stroke; a page that is turned.

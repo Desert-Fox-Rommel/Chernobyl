@@ -63,18 +63,19 @@ static func moisture(preset: LightingPreset) -> float:
 ## `lying` 0..1: how far the street has the water of res://presets/night_look.tres, at night and wherever it has rained.
 ## `night`: how far it soaks as dark as it is told there (by day wet stone is still stone).
 func weather(wetness: float, detailed: bool, lying := 0.0, night := 0.0) -> void:
-	# Forward+ High and Ultra have native screen reflections. Skip the
-	# extra draw on dry roads or when the cheaper quality tiers are used.
+	# Forward+ has native screen reflections from High on. Skip the
+	# extra draw on dry roads or on the lower graphics levels.
 	var gl := GraphicsQuality.compatibility()
 	var rain := smoothstep(0.56, 0.93, wetness)
 	var look := NightLook.current()
 	var bank := lerpf(0.62, 0.20, look.puddles)
 	soaked = rain * lying
-	var up := smoothstep(0.05, 0.45, soaked)
+	# On Forward+ a puddle is water at any hour, with the sky in it, and from High on the houses and the trees.
+	var up := 1.0 if GraphicsQuality.forward_plus() else smoothstep(0.05, 0.45, soaked)
 	pools.put_away(up)
 	var wet := {
 		"moisture": wetness, "detailed": detailed, "soaked": soaked,
-		"still_rough": lerpf(0.16, look.puddle_roughness, lying),
+		"still_rough": lerpf(0.16, look.puddle_roughness, maxf(lying, up)),
 		"pools_up": up, "banks": Vector2(0.29, 0.56).lerp(Vector2(bank - 0.05, bank + 0.11), lying),
 		"ring_strength": look.ripples, "ring_reach": look.ripple_reach
 	}
@@ -86,7 +87,7 @@ func weather(wetness: float, detailed: bool, lying := 0.0, night := 0.0) -> void
 		base.set_shader_parameter("darkens", lerpf(0.50, minf(look.wet_darkening * spec[5], 0.95), night))
 		base.set_shader_parameter("film_rough", look.film_roughness * spec[4])
 		base.set_shader_parameter("retention", lerpf(spec[2], spec[6], soaked))
-		if not (gl and detailed and rain > 0.0) or key == "sidewalk":
+		if not (gl and rain > 0.0 and GraphicsQuality.value("road_mirror")) or key == "sidewalk":
 			if base.next_pass:
 				base.next_pass = null
 			continue

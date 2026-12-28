@@ -63,6 +63,8 @@ const SKY_WIND := Vector2(0.00046, 0.00012)
 const LATITUDE := 42.0
 const DECLINATION := -12.0
 const SOLAR_NOON := 12.25
+## The tops of the town's trees, in metres. (For what a low sun's shadows need: _room_before().)
+const TREE_TOPS := 14.0
 
 ## Fixed views for --preset-shots, in Godot axes (Blender x, z, -y).
 const SHOT_VIEWS := {
@@ -88,6 +90,7 @@ var free_camera: Camera3D
 var _model_key_basis := Basis.IDENTITY
 var _model_shadow := Vector2(26.0, 1.5)  # the moon's own shadow reach and blur (house_lights.gd)
 var _lamp_base := {}            # Light3D -> energy it had before any preset
+var _probes: Array[Node] = []   # of the rooms in number 14: looked for once, not among 13 000 nodes at every step of the light
 var _emissive_base := {}        # BaseMaterial3D -> emission multiplier before any preset
 var _shown: LightingPreset      # what is on screen now (a preset, or a blend of two)
 var _shown_basis := Basis.IDENTITY
@@ -202,7 +205,7 @@ func _look_selftest() -> void:
 				window_light = window_light and front.light_energy > 0.0 and rear.visible
 			var want: LightingPreset = presets[id]
 			var key: DirectionalLight3D = main.moon
-			var energy := want.outdoor_key_energy if outdoor else want.key_energy
+			var energy := want.outdoor_key_energy * NightLook.sun_gain(want) if outdoor else want.key_energy
 			var good := _shown == want and is_equal_approx(key.light_energy, energy) and mid_fade
 			ok = ok and good
 			print("TEST look %s: reached %s, faded %s, key %.2f, street lights %s, lamps x%.1f" % [
@@ -247,10 +250,24 @@ func _look_selftest() -> void:
 	fog_ok = fog_ok and is_equal_approx(probe.fog_density, outdoor_density)
 	fog_ok = fog_ok and probe.fog_light_color.is_equal_approx(TownAtmosphere.horizon(thick))
 	print("TEST town fog follows weather and doorway: ", "PASS" if fog_ok else "FAIL")
+	# Where the air is worked out in depth, a lamp's glow goes over the night sky as it does over a roof. By day, and
+	# where there is no such air, the sky has the share its look was made for.
+	probe.sky = Sky.new()
+	probe.sky.sky_material = _town_sky_material.duplicate()
+	var glow_ok := true
+	for deep: bool in [true, false]:
+		probe.volumetric_fog_enabled = deep
+		for look: LightingPreset in [thick, presets["0300_foggy"]]:
+			NightLook.before_the_sky(probe, look)
+			var wanted := 1.0 if deep and look.night == 1.0 else look.outdoor_sky_fog
+			glow_ok = glow_ok and is_equal_approx(probe.volumetric_fog_sky_affect, wanted)
+			glow_ok = glow_ok and is_equal_approx(probe.sky.sky_material.get_shader_parameter("air_there"), wanted)
+			glow_ok = glow_ok and is_equal_approx(probe.sky.sky_material.get_shader_parameter("air_drawn"), look.outdoor_sky_fog)
+	print("TEST the glow of the lamps goes over the night sky too: ", "PASS" if glow_ok else "FAIL")
 	var meadow := _town_sky_material.get_shader_parameter("meadow") as Texture2D
 	var sky_ok := (meadow == null) == outdoor
 	print("TEST meadow loaded only for the standalone house: ", "PASS" if sky_ok else "FAIL")
-	ok = ok and fog_ok and sky_ok
+	ok = ok and fog_ok and glow_ok and sky_ok
 	# the sun: due south at 12:15, up at about 07:00 and down at about 17:35
 	var noon := sun_angles(SOLAR_NOON)
 	var rise := 0.0
@@ -714,9 +731,10 @@ func _push_town_sky(env: Environment, p: LightingPreset) -> void:
 			_town_sky_material.set_shader_parameter("meadow", load(path))
 		_town_sky = Sky.new()
 		_town_sky.sky_material = _town_sky_material
-		_town_sky.radiance_size = Sky.RADIANCE_SIZE_64
 		# the clouds move a little every frame: spread the reflection update over frames
 		_town_sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+	if _town_sky.radiance_size != GraphicsQuality.value("sky_size"):
+		_town_sky.radiance_size = GraphicsQuality.value("sky_size")
 	var m := _town_sky_material
 	if not outdoor:
 		# Fade the trees before dense fog switches to a flat background.
@@ -767,7 +785,7 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 	# hours themselves would pass through noon when jumping across midnight.
 	var sun_up := smoothstep(-4.0, 14.0, sun_angles(time_hours).x)
 	daylight_fraction = lerpf(_fade_from_daylight, sun_up, smoothstep(0.0, 1.0, _fade))
-	var high: bool = GraphicsQuality.advanced(main.quality)
+	var high := GraphicsQuality.deep()
 	var env: Environment = main.world_env.environment
 	env.background_color = p.background_color
 	if outdoor or p.sky_gradient:
@@ -775,15 +793,14 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 	else:
 		env.background_mode = Environment.BG_COLOR
 	get_tree().call_group(
-		"weather_surfaces", "update_paving", p, GraphicsQuality.detailed(main.quality)
+		"weather_surfaces", "update_paving", p, GraphicsQuality.value("fine_grain")
 	)
 	env.volumetric_fog_density = p.outdoor_volumetric_fog_density if outdoor else p.volumetric_fog_density
 	env.volumetric_fog_albedo = p.volumetric_fog_albedo
 	env.volumetric_fog_length = p.volumetric_fog_length
-	env.volumetric_fog_gi_inject = p.volumetric_fog_gi_inject
+	env.volumetric_fog_gi_inject = p.volumetric_fog_gi_inject / (NightLook.shade_gain(p, true) if outdoor else 1.0)
 	env.fog_sky_affect = p.outdoor_sky_fog if outdoor else p.distance_fog_sky_affect
 	if outdoor:
-		env.volumetric_fog_sky_affect = p.outdoor_sky_fog
 		TownAtmosphere.light(env, p)
 	else:
 		env.ambient_light_color = p.ambient_color
@@ -805,6 +822,7 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 	if outdoor:
 		NightLook.current().develop(env, p)
 		NightLook.current().corners(env, high, p.night)
+		NightLook.before_the_sky(env, p)
 
 	# The key light is the sun by day and the moon at night: always dynamic.
 	var key: DirectionalLight3D = main.moon
@@ -813,11 +831,15 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 		if outdoor:
 			var moonlight := 0.39 * TownAtmosphere.darkness(p) * (1.0 - p.night)
 			key.light_color = p.key_color.lerp(Color(0.65, 0.78, 1.0), moonlight)
-		key.light_energy = p.outdoor_key_energy if outdoor else p.key_energy
-		key.light_angular_distance = p.key_angular_distance
-		key.shadow_enabled = p.key_shadows
+		var gain := NightLook.sun_gain(p) if outdoor else 1.0
+		key.light_energy = p.outdoor_key_energy * gain if outdoor else p.key_energy
+		key.light_angular_distance = p.key_angular_distance if GraphicsQuality.value("wide_sun") else 0.0
+		key.directional_shadow_pancake_size = _room_before(key_basis) if outdoor and key.light_angular_distance > 0.0 else 20.0
+		# On Low the moon throws no shadows: they were a quarter of a frame's work, and faint.
+		key.shadow_enabled = p.key_shadows and (p.night <= 0.5 or float(GraphicsQuality.value("moon_reach")) > 0.0)
 		_sun_shadow(key, p, high)
-		key.light_volumetric_fog_energy = p.outdoor_key_volumetric_fog_energy if outdoor else p.key_volumetric_fog_energy
+		# (The air keeps the light it was made with: it has none of that difference.)
+		key.light_volumetric_fog_energy = p.outdoor_key_volumetric_fog_energy / gain if outdoor else p.key_volumetric_fog_energy
 		key.global_basis = key_basis
 
 	var flicker_base: Dictionary = main.get("_flicker_base") if main.get("_flicker_base") != null else {}
@@ -849,7 +871,7 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 		if flicker_base.has(light):
 			flicker_base[light] = energy     # main.gd flickers around this level
 
-	for probe in _all_of(main, "ReflectionProbe"):
+	for probe: ReflectionProbe in _probes:
 		probe.ambient_color = p.probe_ambient_color
 		probe.ambient_color_energy = p.probe_ambient_energy
 
@@ -873,6 +895,14 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 		hud.text += "   F2 time   F4 world   F6 free cam"
 
 
+## How far the picture of the shadows reaches towards the light. What stands further off lies flat on its near side,
+## and that is enough for a sharp shadow. The width of a soft one is worked out from how far off the thing is that
+## throws it: from there it came out without end, and at five in the evening the houses across the street threw none.
+static func _room_before(key_basis: Basis) -> float:
+	var up := clampf(key_basis.z.y, 0.05, 1.0)
+	return clampf(TREE_TOPS * sqrt(1.0 - up * up) / up, 20.0, 160.0)
+
+
 ## Preserve close shadows in bad weather by using less of the map on
 ## distant buildings hidden in mist. The house keeps its original key.
 func _sun_shadow(key: DirectionalLight3D, p: LightingPreset, high: bool) -> void:
@@ -882,16 +912,18 @@ func _sun_shadow(key: DirectionalLight3D, p: LightingPreset, high: bool) -> void
 		return
 	var night := TownAtmosphere.darkness(p)
 	var obscured := maxf(night, TownAtmosphere.mist(p))
-	var reach := 110.0 if high else 60.0
+	var reach: float = GraphicsQuality.value("sun_reach")
+	var share: float = GraphicsQuality.value("moon_reach")
 	var look := NightLook.current()
 	# Behind a closed lid of cloud the moon is one light among others: its shadows are soft, and go lost in the haze sooner.
 	var lid := look.lid(p)
-	var moonlit := (look.moon_shadows.x if high else look.moon_shadows.y) * lerpf(1.0, look.moon_shadows_cloud, lid)
-	key.directional_shadow_max_distance = lerpf(lerpf(reach, 32.0, obscured), moonlit, p.night)
+	var moonlit := look.moon_shadows * share * lerpf(1.0, look.moon_shadows_cloud, lid)
+	key.directional_shadow_max_distance = maxf(lerpf(lerpf(reach, minf(reach, 32.0), obscured), moonlit, p.night), 8.0)
 	key.directional_shadow_blend_splits = high
 	# Soft ones that end soon need no more than two pictures. (Not on Compatibility: there it is another version of every shader.)
-	if high and GraphicsQuality.forward_plus():
-		key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if p.night > 0.5 and lid > 0.7 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	if high and GraphicsQuality.value("sun_splits") == 4:
+		var two := p.night > 0.5 and lid > 0.7 and share <= 1.0
+		key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if two else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	key.directional_shadow_fade_start = lerpf(0.75, 0.86, obscured)
 	key.shadow_normal_bias = 0.97
 	key.shadow_blur = lerpf(1.66, 1.21, p.sky_sun_disc)
@@ -922,7 +954,9 @@ func _capture_base() -> void:
 	for light in _all_of(main, "Light3D"):
 		if light is DirectionalLight3D or String(light.name) == "Flashlight" or _in_mill(light):
 			continue
-		_lamp_base[light] = flicker_base.get(light, light.light_energy)
+		# A failing lamp is somewhere between bright and dark just now: its full strength is written on it.
+		_lamp_base[light] = flicker_base.get(light, light.get_meta("base_energy", light.light_energy))
+	_probes = _all_of(main, "ReflectionProbe")
 	for mesh in _all_of(main, "MeshInstance3D"):
 		var mi := mesh as MeshInstance3D
 		if not mi.mesh or _in_mill(mi):
@@ -980,7 +1014,7 @@ func _snapshot() -> Dictionary:
 	for light in _lamp_base:
 		snap["lamp.%s.energy" % light.name] = light.light_energy
 		snap["lamp.%s.visible" % light.name] = light.visible
-	for probe in _all_of(main, "ReflectionProbe"):
+	for probe: ReflectionProbe in _probes:
 		snap["probe.%s" % probe.name] = [probe.ambient_color, probe.ambient_color_energy]
 	return snap
 
@@ -1252,9 +1286,8 @@ func _build_ui() -> void:
 
 	row = _row(box, "Graphics")
 	for level in GraphicsQuality.LEVELS:
-		_quality_buttons.append(_toggle_button(row, level.capitalize(), func() -> void:
-			main.set_quality(level)
-			main._save_quality()
+		_quality_buttons.append(_toggle_button(row, GraphicsQuality.NAMES[level], func() -> void:
+			main.choose_quality(level)
 			_sync_ui()))
 
 	var hint := Label.new()
