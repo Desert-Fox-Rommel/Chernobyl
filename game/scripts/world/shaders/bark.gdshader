@@ -32,7 +32,9 @@ void vertex() {
 	wpos = w;
 	hgt = w.y - base.y;
 	wnrm = normalize(mat3(MODEL_MATRIX) * NORMAL);
-	VERTEX += inverse(mat3(MODEL_MATRIX)) * tree_wind(w - base, base, TIME, wind);
+	vec3 moved = tree_wind(w - base, base, TIME, wind);
+	moved += wnrm * limb_swell((VIEW_MATRIX * vec4(w, 1.0)).xyz, PROJECTION_MATRIX, VIEWPORT_SIZE);
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * moved;
 }
 
 void fragment() {

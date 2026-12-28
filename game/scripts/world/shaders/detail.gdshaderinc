@@ -58,6 +58,16 @@ vec3 tree_wind(vec3 rel, vec3 base, float t, float strength) {
 	return off * strength;
 }
 
+// How much thicker (m) a limb is drawn than it is. One thinner than a dot of the picture is lost against the sky, and the
+// sprays at its end hang in the air; on a trunk a third of a dot does not show. eye is the point as the camera sees it.
+// Nothing for a shadow map: its projection is flat, or its picture says it is one dot high.
+float limb_swell(vec3 eye, mat4 projection, vec2 viewport) {
+	if (projection[3][3] != 0.0 || viewport.y < 64.0) {
+		return 0.0;
+	}
+	return min(0.75 * max(-eye.z, 0.0) / (viewport.y * abs(projection[1][1])), 0.08);
+}
+
 // The same three-way blend for a colour texture.
 vec4 tri_rgba(sampler2D tex, vec3 p, vec3 n, float scale) {
 	vec3 w = pow(abs(n), vec3(4.0));

@@ -195,7 +195,7 @@ func _mud_spray(mi: MeshInstance3D) -> void:
 func trees() -> void:
 	var bark: ShaderMaterial
 	var twig: ShaderMaterial
-	var done := {}
+	var done := {}                      # Mesh -> the same with round limbs
 	var town_trees: Array = []          # [Transform3D, Mesh]
 	for mmi in wp.world.find_children("*", "MultiMeshInstance3D", true, false):
 		var mm := (mmi as MultiMeshInstance3D).multimesh
@@ -206,7 +206,10 @@ func trees() -> void:
 		if not (mname.begins_with("town_kit_tree_") or mname.begins_with("town_kit_valley_tree_")):
 			continue
 		if not done.has(mesh):
-			done[mesh] = true
+			done[mesh] = _round_limbs(mesh)
+			if mname.begins_with("town_kit_tree_"):
+				_tree_info[done[mesh]] = _info(mesh)
+			mesh = done[mesh]
 			for s in mesh.get_surface_count():
 				var m := mesh.surface_get_material(s) as BaseMaterial3D
 				if m == null:
@@ -229,9 +232,14 @@ func trees() -> void:
 						twig = _shader("twig.gdshader", {"twig_tex": load(GEN + "twigs_atlas.png")})
 					mesh.surface_set_material(s, twig)
 		(mmi as MultiMeshInstance3D).layers = HouseLights.WIND_LAYER
+		mm.mesh = done[mm.mesh]
 		if mname.begins_with("town_kit_tree_"):
 			for i in mm.instance_count:
-				town_trees.append([(mmi as Node3D).global_transform * mm.get_instance_transform(i), mesh])
+				town_trees.append([(mmi as Node3D).global_transform * mm.get_instance_transform(i), mm.mesh])
+	for one: MeshInstance3D in wp.world.find_children("tree_*", "MeshInstance3D", true, false):
+		if done.has(one.mesh):                     # the only one of its shape in its square: not in a MultiMesh
+			one.layers = HouseLights.WIND_LAYER
+			one.mesh = done[one.mesh]
 	stats["tree_meshes"] = done.size()
 	stats["town_trees"] = town_trees.size()
 	if bark == null:
@@ -245,16 +253,33 @@ func trees() -> void:
 			Color(0.9, 0.84, 0.78), Vector3(rng.randf() - 0.5, 0, rng.randf() - 0.5).normalized(), 45.0)
 
 
+## The wood of these trees has a normal of its own for every face, so a limb was a row of flat strips. Round, it takes
+## the light like a limb, and a thin one can be kept in the picture far off (limb_swell in detail.gdshaderinc). The
+## engine's simpler copies go: they had no thin limbs at all.
+static func _round_limbs(mesh: Mesh) -> ArrayMesh:
+	var whole := ArrayMesh.new()
+	for s in mesh.get_surface_count():
+		var m := mesh.surface_get_material(s)
+		if m and m.resource_name == "bark":
+			var wood := SurfaceTool.new()
+			wood.create_from(mesh, s)
+			wood.generate_normals()
+			wood.generate_tangents()
+			wood.commit(whole)
+		else:
+			whole.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh.surface_get_arrays(s))
+		whole.surface_set_material(s, m)
+	whole.resource_name = mesh.resource_name
+	return whole
+
+
 ## Leaf stalks must meet the solid wood. The corners of a twig card may be
 ## half a metre off the branch and are transparent even at the nearest LOD.
 func _info(mesh: Mesh) -> Dictionary:
-	if _tree_info.has(mesh):
-		return _tree_info[mesh]
 	var tips := PackedVector3Array()
 	var low := PackedVector3Array()
 	for s in mesh.get_surface_count():
-		var wood := mesh.surface_get_material(s) as ShaderMaterial
-		if not wood or not wood.shader.resource_path.ends_with("bark.gdshader"):
+		if mesh.surface_get_material(s) == null or mesh.surface_get_material(s).resource_name != "bark":
 			continue
 		var arrays := mesh.surface_get_arrays(s)
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -284,9 +309,7 @@ func _info(mesh: Mesh) -> Dictionary:
 					sum += d
 					cnt += 1
 		radius.append(sum / cnt if cnt > 0 else 0.2)
-	var info := {"tips": tips, "axis": axis, "radius": radius}
-	_tree_info[mesh] = info
-	return info
+	return {"tips": tips, "axis": axis, "radius": radius}
 
 
 ## The last dead leaves hanging from the outer limbs.
@@ -299,7 +322,7 @@ func _dead_leaves(town_trees: Array) -> void:
 	var custom: Array[Color] = []
 	for tree: Array in town_trees:
 		var t: Transform3D = tree[0]
-		var tips: PackedVector3Array = _info(tree[1])["tips"]
+		var tips: PackedVector3Array = _tree_info[tree[1]]["tips"]
 		if tips.is_empty():
 			continue
 		for k in rng.randi_range(45, 90):
@@ -331,7 +354,7 @@ func _fungus(town_trees: Array) -> void:
 		if rng.randf() > 0.55:
 			continue
 		var t: Transform3D = tree[0]
-		var info := _info(tree[1])
+		var info: Dictionary = _tree_info[tree[1]]
 		var axis: Vector2 = info["axis"]
 		var radius: PackedFloat32Array = info["radius"]
 		var local_damp := (t.basis.inverse() * DAMP_DIR).normalized()
