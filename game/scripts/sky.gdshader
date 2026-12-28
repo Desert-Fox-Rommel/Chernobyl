@@ -32,7 +32,7 @@ uniform float bounce = 0.45;           // the lower half of that: what the wet g
 uniform float patches = 0.0;           // how uneven the light in the cloud is
 uniform float sky_time = 0.0;          // seconds, for the stars' twinkle
 
-// The air in front of the sky on High and Ultra, where the engine works it out in depth. By itself it puts only a part
+// The air in front of the sky from High on, where the engine works it out in depth. By itself it puts only a part
 // of that air before the sky and all of it before a house: a roof stood in the glow of the lamp in front of it and the
 // sky behind the roof did not, like something cut out of paper. At night the sky gets all of the air, and what has
 // nothing to do with the lamps is taken off here beforehand: the sky comes out as it is drawn, and the glow goes over

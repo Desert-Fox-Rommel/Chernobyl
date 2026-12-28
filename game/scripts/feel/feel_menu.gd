@@ -184,7 +184,7 @@ func _show(state: String) -> void:
 	if state == "settings" and _quality_row:
 		# F1 may have changed the quality since the page was made
 		for b in _quality_row.get_children():
-			(b as Button).set_pressed_no_signal((b as Button).text.to_lower() == feel.main.get("quality"))
+			(b as Button).set_pressed_no_signal(b.get_meta("level") == feel.main.get("quality"))
 	var first := _first_button(_root)
 	if first and state != "none":
 		first.grab_focus.call_deferred()
@@ -409,14 +409,15 @@ func _build_settings() -> void:
 	_quality_row = q
 	for level in GraphicsQuality.LEVELS:
 		var b := Button.new()
-		b.text = level.capitalize()
+		b.text = GraphicsQuality.NAMES[level]
+		b.set_meta("level", level)
 		b.toggle_mode = true
 		b.button_pressed = feel.main.get("quality") == level
 		b.pressed.connect(func() -> void:
 			feel.main.call("set_quality", level)
 			feel.main.call("_save_quality")
 			for other in q.get_children():
-				(other as Button).set_pressed_no_signal((other as Button).text.to_lower() == level))
+				(other as Button).set_pressed_no_signal(other.get_meta("level") == level))
 		q.add_child(b)
 	grid.add_child(q)
 	# Display: a window, borderless fullscreen, or exclusive fullscreen (F11 / Alt+Enter swap the first two)

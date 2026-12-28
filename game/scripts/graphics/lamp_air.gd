@@ -2,7 +2,7 @@ class_name LampAir
 extends Node3D
 ## The wet air round the street lamps, which one sees a lamp by before one sees what it lights.
 ##
-## High and Ultra (Forward+) work the air out in depth: there every lamp hangs in a small, uneven, drifting
+## From High on (Forward+) the air is worked out in depth: there every lamp hangs in a small, uneven, drifting
 ## cloud (lamp_mist.gdshader) that catches its cone. The other qualities have no such air. There the same cone
 ## is worked out along each line of sight (lamp_glow.gdshader), on a card that stands across the view.
 ## How much of it there is: res://presets/night_look.tres.
@@ -85,7 +85,7 @@ func night_look_changed() -> void:
 		_cloud.set_shader_parameter("density", look.lamp_mist)
 
 
-## Every frame. `deep`: the renderer works the air out by itself (High and Ultra). `thick`: the air, per metre.
+## Every frame. `deep`: the renderer works the air out by itself (from High on). `thick`: the air, per metre.
 func update(deep: bool, thick: float) -> void:
 	for i in _lamps.size():
 		var lamp := _lamps[i]

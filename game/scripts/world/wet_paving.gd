@@ -63,8 +63,8 @@ static func moisture(preset: LightingPreset) -> float:
 ## `lying` 0..1: how far the street has the water of res://presets/night_look.tres, at night and wherever it has rained.
 ## `night`: how far it soaks as dark as it is told there (by day wet stone is still stone).
 func weather(wetness: float, detailed: bool, lying := 0.0, night := 0.0) -> void:
-	# Forward+ High and Ultra have native screen reflections. Skip the
-	# extra draw on dry roads or when the cheaper quality tiers are used.
+	# Forward+ has native screen reflections from High on. Skip the
+	# extra draw on dry roads or on the lower graphics levels.
 	var gl := GraphicsQuality.compatibility()
 	var rain := smoothstep(0.56, 0.93, wetness)
 	var look := NightLook.current()
@@ -86,7 +86,7 @@ func weather(wetness: float, detailed: bool, lying := 0.0, night := 0.0) -> void
 		base.set_shader_parameter("darkens", lerpf(0.50, minf(look.wet_darkening * spec[5], 0.95), night))
 		base.set_shader_parameter("film_rough", look.film_roughness * spec[4])
 		base.set_shader_parameter("retention", lerpf(spec[2], spec[6], soaked))
-		if not (gl and detailed and rain > 0.0) or key == "sidewalk":
+		if not (gl and rain > 0.0 and GraphicsQuality.value("road_mirror")) or key == "sidewalk":
 			if base.next_pass:
 				base.next_pass = null
 			continue

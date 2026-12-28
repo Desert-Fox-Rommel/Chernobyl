@@ -729,9 +729,10 @@ func _push_town_sky(env: Environment, p: LightingPreset) -> void:
 			_town_sky_material.set_shader_parameter("meadow", load(path))
 		_town_sky = Sky.new()
 		_town_sky.sky_material = _town_sky_material
-		_town_sky.radiance_size = Sky.RADIANCE_SIZE_64
 		# the clouds move a little every frame: spread the reflection update over frames
 		_town_sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+	if _town_sky.radiance_size != GraphicsQuality.value("sky_size"):
+		_town_sky.radiance_size = GraphicsQuality.value("sky_size")
 	var m := _town_sky_material
 	if not outdoor:
 		# Fade the trees before dense fog switches to a flat background.
@@ -782,7 +783,7 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 	# hours themselves would pass through noon when jumping across midnight.
 	var sun_up := smoothstep(-4.0, 14.0, sun_angles(time_hours).x)
 	daylight_fraction = lerpf(_fade_from_daylight, sun_up, smoothstep(0.0, 1.0, _fade))
-	var high: bool = GraphicsQuality.advanced(main.quality)
+	var high := GraphicsQuality.deep()
 	var env: Environment = main.world_env.environment
 	env.background_color = p.background_color
 	if outdoor or p.sky_gradient:
@@ -790,7 +791,7 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 	else:
 		env.background_mode = Environment.BG_COLOR
 	get_tree().call_group(
-		"weather_surfaces", "update_paving", p, GraphicsQuality.detailed(main.quality)
+		"weather_surfaces", "update_paving", p, GraphicsQuality.value("fine_grain")
 	)
 	env.volumetric_fog_density = p.outdoor_volumetric_fog_density if outdoor else p.volumetric_fog_density
 	env.volumetric_fog_albedo = p.volumetric_fog_albedo
@@ -830,7 +831,8 @@ func _push(p: LightingPreset, key_basis: Basis) -> void:
 			key.light_color = p.key_color.lerp(Color(0.65, 0.78, 1.0), moonlight)
 		key.light_energy = p.outdoor_key_energy if outdoor else p.key_energy
 		key.light_angular_distance = p.key_angular_distance
-		key.shadow_enabled = p.key_shadows
+		# On Low the moon throws no shadows: they were a quarter of a frame's work, and faint.
+		key.shadow_enabled = p.key_shadows and (p.night <= 0.5 or float(GraphicsQuality.value("moon_reach")) > 0.0)
 		_sun_shadow(key, p, high)
 		key.light_volumetric_fog_energy = p.outdoor_key_volumetric_fog_energy if outdoor else p.key_volumetric_fog_energy
 		key.global_basis = key_basis
@@ -897,16 +899,18 @@ func _sun_shadow(key: DirectionalLight3D, p: LightingPreset, high: bool) -> void
 		return
 	var night := TownAtmosphere.darkness(p)
 	var obscured := maxf(night, TownAtmosphere.mist(p))
-	var reach := 110.0 if high else 60.0
+	var reach: float = GraphicsQuality.value("sun_reach")
+	var share: float = GraphicsQuality.value("moon_reach")
 	var look := NightLook.current()
 	# Behind a closed lid of cloud the moon is one light among others: its shadows are soft, and go lost in the haze sooner.
 	var lid := look.lid(p)
-	var moonlit := (look.moon_shadows.x if high else look.moon_shadows.y) * lerpf(1.0, look.moon_shadows_cloud, lid)
-	key.directional_shadow_max_distance = lerpf(lerpf(reach, 32.0, obscured), moonlit, p.night)
+	var moonlit := look.moon_shadows * share * lerpf(1.0, look.moon_shadows_cloud, lid)
+	key.directional_shadow_max_distance = maxf(lerpf(lerpf(reach, minf(reach, 32.0), obscured), moonlit, p.night), 8.0)
 	key.directional_shadow_blend_splits = high
 	# Soft ones that end soon need no more than two pictures. (Not on Compatibility: there it is another version of every shader.)
-	if high and GraphicsQuality.forward_plus():
-		key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if p.night > 0.5 and lid > 0.7 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	if high and GraphicsQuality.value("sun_splits") == 4:
+		var two := p.night > 0.5 and lid > 0.7 and share <= 1.0
+		key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if two else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	key.directional_shadow_fade_start = lerpf(0.75, 0.86, obscured)
 	key.shadow_normal_bias = 0.97
 	key.shadow_blur = lerpf(1.66, 1.21, p.sky_sun_disc)
@@ -1268,7 +1272,7 @@ func _build_ui() -> void:
 
 	row = _row(box, "Graphics")
 	for level in GraphicsQuality.LEVELS:
-		_quality_buttons.append(_toggle_button(row, level.capitalize(), func() -> void:
+		_quality_buttons.append(_toggle_button(row, GraphicsQuality.NAMES[level], func() -> void:
 			main.set_quality(level)
 			main._save_quality()
 			_sync_ui()))

@@ -64,8 +64,8 @@ const FADE_PREFIXES := {"backdrop_valley": 77.0,
 ## Instanced yard and verge clutter. A MultiMesh is one node, so one range
 ## would show or hide every copy in the town at once: these are split into
 ## CHUNK-metre squares, each its own MultiMesh with its own range (metres, on
-## High; Low multiplies it by LOW_CHUNK_FADE), past which it is culled. Before
-## this the yards' shrubs and grass were one MultiMesh each, drawn at any
+## High; ViewDistance scales it for the other levels), past which it is culled.
+## Before this the yards' shrubs and grass were one MultiMesh each, drawn at any
 ## distance: the shrub_ entry in FADE_PREFIXES never reached them.
 const CHUNKED_FADE := {
 	"repeat_": 63.0, "copse_": 146.0, "tuft_": 37.0,
@@ -75,8 +75,8 @@ const CHUNK := 16.0
 ## Smaller squares for the grass: a range is measured from a chunk's middle, so
 ## in a 16 m square a tuft near the camera could be culled with its far corner.
 const CHUNK_SIZE := {"tuft_": 10.0, "grass_": 8.0, "weed_": 8.0}
-const LOW_GRASS_FADE := 0.8
-const LOW_CHUNK_FADE := 0.6
+## The last trees one can see give way to a flat row of them from here on (metres).
+const HORIZON_FROM := 78.0
 
 ## The player's house in Godot x, z (world.gd's INDOORS), with a small margin.
 const HOUSE_INDOORS := Rect2(-0.5, -8.5, 8.8, 9.0)
@@ -145,12 +145,12 @@ var _flicker: Array[Light3D] = []
 var _flicker_glass := {}             # Light3D -> [the material of its pane, how strongly it glows]
 var _noise := FastNoiseLite.new()
 var _time := 0.0
+var _trees_near: Array[GeometryInstance3D] = []      # up to HORIZON_FROM, and from there on
 var _horizon: Array[MultiMeshInstance3D] = []
 var _leafy := TownTrees.new()
 var _alder_models := {}
-var _quality := ""
-var _advanced_quality := false
-var _chunks: Array = []          # [GeometryInstance3D, fade distance on High, is grass]
+var _level := -1                 # the graphics level this was last set to (GraphicsQuality.revision)
+var _deep := false               # its air and its light are worked out in depth
 var _paving := WetPaving.new()
 var _yards := YardSurfaces.new()
 var _leaves: FallingLeaves       # scripts/falling_leaves.gd
@@ -222,7 +222,7 @@ func _ready() -> void:
 		stats["bodies"], stats["meshes"], stats["instanced"], stats["multimeshes"], stats.get("chunks", 0), _street_lights.size()])
 	# Loading spans several frames. Apply the preset to late batches as
 	# well, even if the saved setting matches the initial one.
-	_quality = ""
+	_level = -1
 	is_built = true
 	built.emit()
 	var args := OS.get_cmdline_user_args()
@@ -260,17 +260,20 @@ func _strip_house(house: Node) -> void:
 				child.free()
 
 
-## Do not draw all the contents of 14 through a wall from the siding.
-## Keep the shell, porch and glazing at all distances.
+## Do not draw all the contents of 14 through a wall from the siding: what is in the rooms, and
+## what is stuck to the inside of the outer walls. Keep the shell, porch and glazing at all distances.
+const SHELL: Array[String] = ["wall_", "glass_", "floor_", "ceiling_", "curtain_", "blind_", "frame_", "door_front", "chimney"]
+const ON_THE_WALLS: Array[String] = ["decals_bathroom", "decals_bedroom", "decals_contact", "decals_detail", "decals_hall", "decals_kitchen", "decals_landing",
+	"decals_living"]
+
 func _trim_home() -> void:
-	var interior := AABB(Vector3(0.055, -0.12, -7.94), Vector3(7.19, 5.89, 7.88))
 	for mesh: MeshInstance3D in $House.find_children("*", "MeshInstance3D", true, false):
-		if not mesh.mesh or not interior.encloses(mesh.global_transform * mesh.get_aabb()):
+		if not mesh.mesh or _starts(mesh.name, SHELL):
 			continue
-		if mesh.name.begins_with("wall_") or mesh.name.begins_with("glass_"):
+		if not HouseLights.indoors(mesh) and not _starts(mesh.name, ON_THE_WALLS):
 			continue
-		mesh.visibility_range_end_margin = 2.0
-		_chunks.append([mesh, 47.0, false])
+		mesh.visibility_range_end_margin = 1.0
+		ViewDistance.by_row(mesh, "rooms_seen")
 
 
 func _open_front_doors() -> void:
@@ -380,7 +383,8 @@ func _burn(lamp: SpotLight3D) -> void:
 	lamp.spot_attenuation = look.lamp_falloff
 	lamp.spot_angle = look.lamp_cone
 	lamp.spot_angle_attenuation = look.lamp_edge
-	HouseLights.fade(lamp, 90.0 if GraphicsQuality.forward_plus() else 55.0, 14.0)
+	ViewDistance.leave_alone(lamp)
+	HouseLights.fade(lamp, GraphicsQuality.value("lamps_seen"), 14.0)
 
 
 ## The night file has been saved again while the game runs (LightingPresets).
@@ -418,14 +422,14 @@ func _make_house_fills() -> void:
 		l.shadow_enabled = false
 		l.omni_range = f[2]
 		l.omni_attenuation = 0.8
-		HouseLights.confine(l, HouseLights.HOME_LAYER)
 		l.add_to_group("night_fill")
+		HouseLights.confine(l, HouseLights.HOME_LAYER)
 		add_child(l)
 		_fills[l] = f[1]
 
 
 func _update_fills() -> void:
-	var level := 1.0 if _advanced_quality else 0.25
+	var level := 1.0 if _deep else 0.25
 	for l in _fills:
 		(l as Light3D).light_energy = _fills[l] * level * float((l as Node).get_meta("preset_scale", 1.0))
 
@@ -458,17 +462,16 @@ func _process(delta: float) -> void:
 	var main := get_parent()
 	if main and "quality" in main:
 		_shadow_timer -= delta
-		if main.quality != _quality:
-			_quality = main.quality
-			_advanced_quality = GraphicsQuality.advanced(_quality)
-			_apply_quality(GraphicsQuality.detailed(_quality))
+		if _level != GraphicsQuality.revision:
+			_level = GraphicsQuality.revision
+			_apply_quality()
 			_shadow_timer = 0.0
 		if _shadow_timer <= 0.0:
 			_shadow_timer = 0.5
 			_update_shadows(main)
 			_update_mill(main.get("world_env"))
 		if _air and main.get("world_env"):
-			_air.update(_advanced_quality, (main.world_env as WorldEnvironment).environment.fog_density)
+			_air.update(_deep, (main.world_env as WorldEnvironment).environment.fog_density)
 		_update_indoor_fog(main, delta)
 	if _life:
 		var daylight := 0.0
@@ -521,25 +524,21 @@ func update_paving(preset: LightingPreset, detailed: bool) -> void:
 		detail.weather(wetness, detailed)
 
 
-func _apply_quality(high: bool) -> void:
+func _apply_quality() -> void:
+	_deep = GraphicsQuality.deep()
 	if _leaves:
-		_leaves.set_quality(high)
-	var trees := get_node_or_null("WorldPass/CarTreeDetail") as CarTreeDetail
-	if trees:
-		trees.set_quality(high)
-	# Keep a common kernel on GL. Switching to the large filter recompiles
-	# the light variants for every visible surface during the F1 switch.
-	var filter := RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW
-	if _advanced_quality:
-		filter = RenderingServer.SHADOW_QUALITY_SOFT_HIGH
-	RenderingServer.directional_soft_shadow_filter_set_quality(filter)
-	RenderingServer.positional_soft_shadow_filter_set_quality(filter)
+		_leaves.set_quality()
+	# The two kinds of trees change places at one distance, so ViewDistance leaves them alone.
+	var from := HORIZON_FROM * float(GraphicsQuality.value("distance"))
+	for batch in _trees_near:
+		ViewDistance.leave_alone(batch)
+		batch.visibility_range_end = from
 	for batch in _horizon:
-		batch.visibility_range_begin = 78.0 if high else 78.0 * LOW_CHUNK_FADE
-		batch.visibility_range_end = 238.0 if high else 141.0
-	for chunk in _chunks:
-		var low: float = LOW_GRASS_FADE if chunk[2] else LOW_CHUNK_FADE
-		(chunk[0] as GeometryInstance3D).visibility_range_end = chunk[1] * (1.0 if high else low)
+		ViewDistance.leave_alone(batch)
+		batch.visibility_range_begin = from
+		batch.visibility_range_end = maxf(GraphicsQuality.value("horizon"), from + 60.0)
+	for lamp in _street_lights:
+		HouseLights.fade(lamp, GraphicsQuality.value("lamps_seen"), 14.0)
 
 
 ## The mill stands 70 to 110 m past the end of Mill Road. High's volumetric fog
@@ -556,7 +555,7 @@ func _update_mill(world_env: WorldEnvironment) -> void:
 		return
 	var env := world_env.environment
 	var camera := get_viewport().get_camera_3d()
-	if not _advanced_quality and env.fog_density > 0.02 and camera and camera.global_position.z < 103.0:
+	if not _deep and env.fog_density > 0.02 and camera and camera.global_position.z < 103.0:
 		if not _mill_shape:
 			_mill_shape = StandardMaterial3D.new()
 			_mill_shape.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -582,13 +581,13 @@ func _update_indoor_fog(main: Node, delta: float) -> void:
 	if presets == null or camera == null or main.world_env == null:
 		return
 	var at := camera.global_position
-	var inside := not _advanced_quality and HOUSE_INDOORS.has_point(Vector2(at.x, at.z)) and at.y < 7.0
-	if not _advanced_quality and not inside and main.get("homes"):
+	var inside := not _deep and HOUSE_INDOORS.has_point(Vector2(at.x, at.z)) and at.y < 7.0
+	if not _deep and not inside and main.get("homes"):
 		inside = main.homes.contains(at)
 	var was := _indoors
 	var target := 1.0 if inside else 0.0
 	# The work bay has no front door. Leave some of the court's haze.
-	if not _advanced_quality and at.y < 2.7 and WORK_BAY.has_point(Vector2(at.x, at.z)):
+	if not _deep and at.y < 2.7 and WORK_BAY.has_point(Vector2(at.x, at.z)):
 		target = 0.595
 	_indoors = move_toward(_indoors, target, delta * 1.5)
 	if _indoors <= 0.0 and was <= 0.0:
@@ -600,16 +599,13 @@ func _update_indoor_fog(main: Node, delta: float) -> void:
 
 
 func _update_shadows(main: Node) -> void:
-	var budget: int = NightLook.current().lamp_shadows.get(_quality, 3)
-	if GraphicsQuality.compatibility():
-		budget = mini(budget, 3)                   # there every one of them draws all it shines on once more
+	var budget: int = GraphicsQuality.value("lamp_shadows")
 	var presets := main.get_node_or_null("LightingPresets") as LightingPresets
 	if presets and presets.preset().lamps_show < 0.3:
 		budget = 0                                 # they burn on a dark day, and nobody sees what they shine on
 	if budget == 0:
 		for lamp in _street_lights:
-			if lamp.shadow_enabled:
-				lamp.shadow_enabled = false
+			HouseLights.outside(lamp, false)
 		return
 	var eye := Vector3.ZERO
 	var cam := get_viewport().get_camera_3d()
@@ -619,7 +615,7 @@ func _update_shadows(main: Node) -> void:
 	lights.sort_custom(func(a: SpotLight3D, b: SpotLight3D) -> bool:
 		return a.global_position.distance_squared_to(eye) < b.global_position.distance_squared_to(eye))
 	for i in lights.size():
-		lights[i].shadow_enabled = i < budget
+		HouseLights.outside(lights[i], i < budget)
 
 
 # --- Town ----------------------------------------------------------------------------------
@@ -707,7 +703,7 @@ func _setup_town(town: Node3D) -> Dictionary:
 			if n.begins_with(prefix):
 				mi.visibility_range_end_margin = 5.0
 				# How far off it is gets measured from its middle: the end of a long one went while one stood beside it.
-				_chunks.append([mi, maxf(DISTRICT_DETAIL[prefix], mi.get_aabb().size.length() * 0.5 + 25.0), false])
+				mi.visibility_range_end = maxf(DISTRICT_DETAIL[prefix], mi.get_aabb().size.length() * 0.5 + 25.0)
 		for prefix in FADE_PREFIXES:
 			if n.begins_with(prefix):
 				mi.visibility_range_end = FADE_PREFIXES[prefix]
@@ -761,14 +757,14 @@ func _setup_town(town: Node3D) -> Dictionary:
 			if String(first.name).begins_with("copse_alder"):
 				_alder_pair(town, node, list)
 			else:
-				_chunks.append([node, CHUNKED_FADE[key[3]], key[3] in CHUNK_SIZE])
+				node.visibility_range_end = CHUNKED_FADE[key[3]]
 			stats["chunks"] = stats.get("chunks", 0) + 1
 		town.add_child(node)
 		for mi in list:
 			mi.queue_free()
 		stats["instanced"] += list.size()
 		stats["multimeshes"] += 1
-	_leafy.plant(town, _chunks, _horizon)
+	_leafy.plant(town, _trees_near, _horizon)
 	return stats
 
 
@@ -796,7 +792,7 @@ func _alder_pair(town: Node3D, near_node: MultiMeshInstance3D, sources: Array) -
 	far.multimesh = mm
 	town.add_child(far)
 	_horizon.append(far)
-	_chunks.append([near_node, 78.0, false])
+	_trees_near.append(near_node)
 
 
 ## A single smooth slab on the hinge. The handle and mouldings are visual.

@@ -27,8 +27,9 @@ const FILE := "res://presets/night_look.tres"
 ## How sharply wet and smooth things catch it under a clear sky. (Behind cloud there is no moon to be seen in a pane;
 ## the bright cloud all round is, and that comes with the sky.)
 @export_range(0.0, 2.0, 0.01) var moon_glint := 0.75
-## How far off it still throws shadows (metres): High and Ultra, and the two lower qualities.
-@export var moon_shadows := Vector2(58.0, 32.0)
+## How far off it still throws shadows (metres), on High. The other levels have a share of it ("moon_reach" in
+## graphics_quality.gd).
+@export_range(8.0, 200.0, 1.0) var moon_shadows := 58.0
 ## The same under a closed lid of cloud, where they are soft and faint: a share of it. (They are what costs most out there.)
 @export_range(0.2, 1.0, 0.01) var moon_shadows_cloud := 0.65
 
@@ -102,8 +103,6 @@ const FILE := "res://presets/night_look.tres"
 @export_range(0.0, 4.0, 0.01) var lamp_glint := 1.0
 ## The width of the lamp's glass, in metres: how soft its shadows are.
 @export_range(0.0, 1.0, 0.01) var lamp_width := 0.26
-## How many of the nearest lamps throw shadows, on each quality.
-@export var lamp_shadows: Dictionary[String, int] = {"low": 0, "medium": 1, "high": 4, "ultra": 6}
 
 @export_group("Porches and windows")
 @export_range(1800.0, 6500.0, 10.0) var porch_kelvin := 2750.0
@@ -112,8 +111,6 @@ const FILE := "res://presets/night_look.tres"
 ## The light a lit window throws out on the porch, the steps and the lawn.
 @export_range(0.0, 10.0, 0.01) var window_energy := 1.9
 @export_range(2.0, 14.0, 0.1) var window_reach := 8.0
-## How many windows throw light at once (the nearest ones), on each quality.
-@export var window_lights: Dictionary[String, int] = {"low": 2, "medium": 4, "high": 8, "ultra": 12}
 
 @export_group("Wet ground")
 ## How much darker the soaked asphalt is.
@@ -132,15 +129,15 @@ const FILE := "res://presets/night_look.tres"
 @export_group("Air")
 ## What far things fade into.
 @export var haze_color := Color(0.176, 0.194, 0.222)
-## The drops it is made of (High and Ultra): white throws every light back as it came, a lamp's warm and the sky's cool.
+## The drops it is made of (from High on): white throws every light back as it came, a lamp's warm and the sky's cool.
 @export var haze_drops := Color(0.86, 0.86, 0.86)
 ## How thick the air is in each weather, per metre.
 @export var haze: Dictionary[String, float] = {"clear": 0.0040, "hazy": 0.0115, "normal": 0.0080, "windy": 0.0050,
 	"foggy": 0.034, "drizzle": 0.0095, "rain": 0.0100, "storm": 0.0130, "snow": 0.0115}
-## The mist that lies on the ground in patches (High and Ultra). Rain washes it out of the air.
+## The mist that lies on the ground in patches (from High on). Rain washes it out of the air.
 @export var ground_mist: Dictionary[String, float] = {"clear": 0.16, "hazy": 0.34, "normal": 0.24, "windy": 0.05,
 	"foggy": 0.80, "drizzle": 0.10, "rain": 0.04, "storm": 0.02, "snow": 0.06}
-## High and Ultra work the air out in depth, this far (metres).
+## From High on the air is worked out in depth, this far (metres).
 @export_range(16.0, 200.0, 1.0) var haze_reach := 72.0
 ## How much the lamps, the moon and the sky light the air there.
 @export_range(0.0, 8.0, 0.01) var lamp_in_air := 1.15
@@ -169,7 +166,7 @@ const FILE := "res://presets/night_look.tres"
 ## What the film takes for white, in kelvin. With daylight film (6500) a 3000 K lamp is orange; a camera that
 ## is set for the night is lower, and shows it as the warm white one remembers.
 @export_range(3000.0, 6500.0, 10.0) var film_kelvin := 4800.0
-## The lens: High and Ultra, and the two lower qualities.
+## The lens: from High on, and on the two lower levels.
 @export_range(0.1, 6.0, 0.01) var exposure := 1.0
 @export_range(0.1, 6.0, 0.01) var exposure_low := 1.0
 ## The brightest light that is still not pure white, and how steep the picture is (AgX).
@@ -355,7 +352,7 @@ static func _give_back(p: LightingPreset, made: Array) -> void:
 
 
 ## So many times the flat light it was made with a look has in the shade: more than 1 for an evening that was too
-## dark. (On the two lower qualities such looks are exposed longer, so they take less.)
+## dark. (On the two lower levels such looks are exposed longer, so they take less.)
 static func lift(p: LightingPreset) -> float:
 	return maxf(1.0, p.shade_light / maxf(_flat(p), 0.001) * minf(1.0, p.outdoor_exposure_high / p.outdoor_exposure_low))
 
@@ -388,9 +385,9 @@ func veil(p: LightingPreset) -> float:
 # How strong it is there is set in that picture, for nothing else can: Godot scales it
 # with the visible sky only.
 #
-# High and Ultra have bounced light (SDFGI), and that takes the place of every other light
+# From High on there is bounced light (SDFGI), and that takes the place of every other light
 # in the shade: it reads the sky at all hours, or a street under a bright grey sky lies in
-# the dark. The two lower qualities have one flat colour by day, made for each look, and go
+# the dark. The two lower levels have one flat colour by day, made for each look, and go
 # over to the sky in the dusk.
 
 const FROM_SKY := 0.9
@@ -407,7 +404,7 @@ static func turned(p: LightingPreset) -> float:
 
 
 ## How bright the sky is in the small picture: 1 as one sees it, more or less than that so that the shade gets the
-## light it should have. `bounced`: on High and Ultra. (The others have it there before the shade begins to use it.)
+## light it should have. `bounced`: from High on. (The others have it there before the shade begins to use it.)
 static func sky_gain(p: LightingPreset, bounced: bool) -> float:
 	var gain := p.shade_light / _brightness(p)
 	if bounced:
@@ -492,7 +489,7 @@ func develop(env: Environment, p: LightingPreset) -> void:
 	env.volumetric_fog_ambient_inject = sky_in_air * p.air_light
 
 
-## The air before the sky, where the engine works it out in depth (High and Ultra): by day the share of it the look was
+## The air before the sky, where the engine works it out in depth (from High on): by day the share of it the look was
 ## made for, at night all of it, so that the glow of a lamp goes over roofs and sky alike. The shader of the sky takes off
 ## beforehand what the air adds without the lamps, and is told here how much that is: the engine's own sum. To be called
 ## whenever the light in the air changes.

@@ -39,7 +39,6 @@ var stats := {}
 var _shadow_tex: Texture2D
 var _exposed: Array[ShaderMaterial] = []
 var _tree_info := {}                 # Mesh -> {tips, axis, radius}
-var _detail_ranges: Dictionary[MultiMeshInstance3D, float] = {}
 
 
 static func attach(world_pass: WorldPass) -> CarTreeDetail:
@@ -459,14 +458,7 @@ func _scatter(
 		node.layers = HouseLights.WIND_LAYER
 		if label == "dead_leaves":
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		node.visibility_range_end = reach
+		node.visibility_range_end = reach * 1.4
 		node.visibility_range_end_margin = 3.0
 		add_child(node)
-		_detail_ranges[node] = reach
 	stats["fungus" if label == "bracket_fungus" else label] = xforms.size()
-
-
-func set_quality(high: bool) -> void:
-	for node in _detail_ranges:
-		var reach := _detail_ranges[node]
-		node.visibility_range_end = reach * 1.4 if high else reach

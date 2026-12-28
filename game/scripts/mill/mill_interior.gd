@@ -112,7 +112,7 @@ var _rain: GPUParticles3D
 var _dust: GPUParticles3D
 var _drone: AudioStreamPlayer
 var _cam_with_env: Camera3D
-var _quality := ""
+var _level := -1
 var _time := 0.0
 var _lock_exposure := false        # --mill-shots --lock-exposure: comparison captures
 var _noise := FastNoiseLite.new()
@@ -810,8 +810,12 @@ func _process(delta: float) -> void:
 			_cam_with_env.environment = null
 		_cam_with_env = cam
 	cam.environment = _env if zone != "out" else null
-	if main and "quality" in main and main.quality != _quality:
-		_apply_quality(main.quality)
+	if main and _level != GraphicsQuality.revision:
+		_apply_quality()
+	if room_a_root:
+		# From the street the bay is a bright doorway at most, and its lamps throw shadows.
+		var off := Vector2(maxf(maxf(MillBuild.A_X.x - at.x, at.x - MillBuild.A_X.y), 0.0), maxf(maxf(MillBuild.A_Z.x - at.z, at.z - MillBuild.A_Z.y), 0.0))
+		room_a_root.visible = zone != "out" or off.length() < float(GraphicsQuality.value("mill_seen"))
 	if zone != "out":
 		inside_since += delta
 		_drone.volume_db = move_toward(_drone.volume_db, -8.0 if zone == "deep" else -16.0, delta * 20.0)
@@ -873,22 +877,20 @@ func _set_zone(z: String, force := false) -> void:
 		horror.zone_changed(was, z)
 
 
-func _apply_quality(q: String) -> void:
-	_quality = q
-	var high := GraphicsQuality.advanced(q)
+func _apply_quality() -> void:
+	_level = GraphicsQuality.revision
+	var high := GraphicsQuality.deep()
 	var src: Environment = main.world_env.environment if main.get("world_env") else null
-	_env.volumetric_fog_enabled = high
-	_env.fog_enabled = not high
-	_env.sdfgi_enabled = high and src != null and src.sdfgi_enabled
-	_env.ssr_enabled = high
-	_env.ssil_enabled = high
+	GraphicsQuality.configure_environment(_env, src != null and src.sdfgi_enabled)
+	_env.sdfgi_cascades = 4                        # they reach the far wall
 	_base_exposure = 1.8 if high else 1.7
 	_last_sky = null
 	for s in _shafts:
 		s.visible = not high
 	_moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if high else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	_dust.amount = 220 if high else 90
-	# Every lamp, bulb and tube casts shadows at both qualities. Without them a
+	if _dust.amount != GraphicsQuality.value("mill_dust"):
+		_dust.amount = GraphicsQuality.value("mill_dust")
+	# Every lamp, bulb and tube casts shadows on every level. Without them a
 	# light shines straight through the walls into the rooms next door: the
 	# wing's failing tubes never had shadows, and on Low no light did.
 	for f in flickers:
@@ -899,7 +901,8 @@ func _apply_quality(q: String) -> void:
 	# corridor and the rooms around them. Keep the bulb meshes visible.
 	var wing := deep_root.get_node("EastWing")
 	for l: Light3D in wing.find_children("*", "Light3D", true, false):
-		HouseLights.fade(l, 24.0 if high else 14.0, 5.0)
+		ViewDistance.leave_alone(l)
+		HouseLights.fade(l, GraphicsQuality.value("mill_lamps"), 5.0)
 
 
 ## The light through the roof follows the time of day outside: cold moonlight

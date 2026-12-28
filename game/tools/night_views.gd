@@ -537,11 +537,12 @@ func _draw_piece(file: String) -> void:
 	var values: Dictionary = piece.get_meta("values")
 	for k: String in values:
 		RenderingServer.global_shader_parameter_set(k, values[k])
-	GraphicsQuality.configure_view(root, quality, "taa", true)
+	GraphicsQuality.choose(quality)
+	GraphicsQuality.configure_view(root, "taa")
 	if RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_CPU:
 		root.msaa_3d = Viewport.MSAA_DISABLED            # multisampled, it leaves the bounced light out
-	GraphicsQuality.configure_shadows(root, quality)
-	GraphicsQuality.configure_effects(root, quality)
+	GraphicsQuality.configure_shadows(root)
+	GraphicsQuality.configure_effects(root)
 	# Few frames are drawn. The bounced light takes some forty of them to arrive; told to hurry, it is there in ten.
 	RenderingServer.environment_set_sdfgi_frames_to_converge(RenderingServer.ENV_SDFGI_CONVERGE_IN_5_FRAMES)
 	RenderingServer.environment_set_sdfgi_ray_count(RenderingServer.ENV_SDFGI_RAY_COUNT_64)

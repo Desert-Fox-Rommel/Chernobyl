@@ -425,7 +425,7 @@ static func _round_a_car(folk: Townsfolk, traffic: StreetTraffic) -> void:
 	var turning := far.state
 	for i in 4:
 		far.step(TICK)
-	say(turning == "turn" and far.state != "turn" and folk.eye.distance_to(far.position) > PersonBody.DRAWN, "somebody %.0f m away does not stop in a turn" % folk.eye.distance_to(far.position))
+	say(turning == "turn" and far.state != "turn" and folk.eye.distance_to(far.position) > PersonBody.drawn(), "somebody %.0f m away does not stop in a turn" % folk.eye.distance_to(far.position))
 	folk._hours(true)
 	p.look_at_clock(13.0, true)
 	far.look_at_clock(13.0, true)

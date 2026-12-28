@@ -120,8 +120,8 @@ func _run() -> void:
 	for n in get_tree().root.find_children("*", "Node", true, false):
 		if n is WorldSurround or n.get_script() == preload("res://scripts/town.gd"):
 			followers += 1
-			if String(n.get("_quality")) != "high":
-				behind.append("%s on %s" % [n.name, n.get("_quality")])
+			if int(n.get("_level")) != GraphicsQuality.revision:
+				behind.append(String(n.name))
 	_check("the town and the wood follow the quality", behind.is_empty(),
 		"%d checked%s" % [followers, (", behind: " + ", ".join(behind)) if behind else ""])
 	var moved := player.global_position.distance_to(stood)

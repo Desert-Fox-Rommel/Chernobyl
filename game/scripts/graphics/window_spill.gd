@@ -6,8 +6,9 @@ extends Node3D
 ## handful of lamps without shadows stand behind the glass of the nearest lit ones and shine out and down, in
 ## the colour of the room, and go with it: on, off, and restless before a television. A lamp that is wanted at
 ## another window goes dark first and comes up there, so nothing jumps. The player's own house takes part with
-## the lamps that burn in its rooms. The lanterns beside the neighbours' front doors are in it as well: they
-## light the door, the deck, the rail and the steps.
+## the lamps that burn in its rooms, and from outside its curtains and blinds let their light through. The
+## lanterns beside the neighbours' front doors are in it as well: they light the door, the deck, the rail and the
+## steps.
 ##
 ## How strong, how far and how many: res://presets/night_look.tres.
 
@@ -19,6 +20,7 @@ const DOWN := 0.42                  # how much it looks down, against one metre 
 const UPSTAIRS := 9.0               # an upper window has to be so much nearer to be worth a lamp
 const LANTERNS := {"lit_window_L3_1": Vector3.BACK, "lit_window_L13_1": Vector3.BACK}        # the town's lamp by a door, and the way out
 const DOOR := 5.0                   # a door may be so much further off
+const CLOTH := 1.7                  # so much of a room's light comes through a curtain
 
 
 class Opening:
@@ -42,6 +44,7 @@ class Lamp:
 static var current: WindowSpill
 
 var openings: Array[Opening] = []
+var cloth: Array = []               # [material, the opening it hangs in] of each curtain and blind of the player's house
 
 var _town: Node3D
 var _lamps: Array[Lamp] = []
@@ -113,6 +116,30 @@ func _own_house(main: Node) -> void:
 						burning.append(l)
 		if not burning.is_empty():
 			_open(at, -inward, daylight._area[spot], at.y > 2.8, null, burning)
+	var house := _town.get_node_or_null("House")
+	if house == null:
+		return
+	for piece: MeshInstance3D in house.find_children("*", "MeshInstance3D", true, false):
+		if not (String(piece.name).begins_with("curtain_") or String(piece.name).begins_with("blind_")) or piece.mesh == null:
+			continue
+		var middle := piece.global_transform * piece.get_aabb().get_center()
+		var there: Opening
+		for o in openings:
+			if o.room == null and not o.lamps.is_empty() and o.at.distance_to(middle) < 1.9 \
+					and (there == null or o.at.distance_to(middle) < there.at.distance_to(middle)):
+				there = o
+		if there == null:
+			continue
+		for s in piece.mesh.get_surface_count():
+			var m := piece.get_active_material(s) as BaseMaterial3D
+			if m and not m.emission_enabled:
+				m = m.duplicate()
+				m.emission_texture = m.albedo_texture
+				m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+				m.emission_enabled = true
+				m.emission_energy_multiplier = 0.0
+				piece.set_surface_override_material(s, m)
+				cloth.append([m, there])
 
 
 ## Two sashes side by side are one opening.
@@ -148,12 +175,6 @@ func _shape(light: SpotLight3D, door := false) -> void:
 	light.shadow_enabled = false
 	light.light_bake_mode = Light3D.BAKE_DISABLED
 	light.light_cull_mask &= ~HouseLights.RESIDENCES
-
-
-func _count() -> int:
-	var quality: String = _town.get_parent().get("quality")
-	var n: int = NightLook.current().window_lights.get(quality, 4)
-	return mini(n, 5) if GraphicsQuality.compatibility() else n          # there a thing is lit by eight spots at most
 
 
 func _process(delta: float) -> void:
@@ -200,9 +221,16 @@ func _look_round() -> void:
 			var behind := maxf((o.at - eye).dot(o.out), 0.0)        # the house stands between, or the eye is in the room
 			far[o] = metres + behind * 2.0 + (UPSTAIRS if o.up else 0.0) - (DOOR if o.door else 0.0) - (4.0 if _stands_at(o) else 0.0)
 			wanted.append(o)
+	for row: Array in cloth:
+		var o: Opening = row[1]
+		var m: BaseMaterial3D = row[0]
+		var most := maxf(maxf(o.glow.r, o.glow.g), maxf(o.glow.b, 0.0001))
+		m.emission = (Color(o.glow.r / most, o.glow.g / most, o.glow.b / most) * m.albedo_color.srgb_to_linear()).linear_to_srgb()
+		# from inside it is cloth in a lit room, as everything else in there
+		m.emission_energy_multiplier = CLOTH * most if most > 0.002 and (eye - o.at).dot(o.out) > 0.0 else 0.0
 	wanted.sort_custom(func(a: Opening, b: Opening) -> bool: return far[a] < far[b])
-	var most := _count()
-	wanted.resize(mini(wanted.size(), most))
+	var many: int = GraphicsQuality.value("window_lights")
+	wanted.resize(mini(wanted.size(), many))
 	while _lamps.size() < wanted.size():
 		var l := Lamp.new()
 		l.light = SpotLight3D.new()

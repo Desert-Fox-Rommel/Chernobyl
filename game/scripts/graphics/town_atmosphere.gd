@@ -63,7 +63,7 @@ static func shade(env: Environment, p: LightingPreset) -> void:
 
 
 ## Behind the walls the sky is only what the windows let in. `inside` 0..1: how far the eye is in there. The bounced
-## light of High and Ultra sees the walls and does this by itself.
+## light from High on sees the walls and does this by itself.
 static func shade_indoors(env: Environment, p: LightingPreset, inside: float) -> void:
 	var look := NightLook.current()
 	var share := NightLook.sky_share(p) * (1.0 - inside)

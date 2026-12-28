@@ -54,7 +54,7 @@ var webs: Array[MeshInstance3D] = []
 var tv_screen: MeshInstance3D
 var breath: GPUParticles3D
 
-var _quality := ""
+var _level := -1
 var _post_mat: ShaderMaterial
 var _contact: MeshInstance3D
 var _mist_mat: ShaderMaterial
@@ -581,9 +581,8 @@ func _process(delta: float) -> void:
 		if player == null:
 			return
 	_dress_flashlight()
-	var q: String = main.get("quality")
-	if q != _quality:
-		_apply_quality(q)
+	if _level != GraphicsQuality.revision:
+		_apply_quality()
 	_update_camera()
 	_develop()
 	_weather_timer -= delta
@@ -598,17 +597,15 @@ func _process(delta: float) -> void:
 		_breathe(delta)
 
 
-func _apply_quality(q: String) -> void:
-	_quality = q
-	var high := GraphicsQuality.advanced(q)
-	var detailed := GraphicsQuality.detailed(q)
+func _apply_quality() -> void:
+	_level = GraphicsQuality.revision
 	if _contact:
-		_contact.visible = detailed
-	_post_mat.set_shader_parameter("detailed", detailed)
-	_post_mat.set_shader_parameter("filter_edges", detailed and not GraphicsQuality.forward_plus())
+		_contact.visible = GraphicsQuality.value("contact_shade")
+	post.visible = GraphicsQuality.value("film") and not "--no-post" in OS.get_cmdline_user_args()
+	_post_mat.set_shader_parameter("detailed", GraphicsQuality.value("clarity"))
+	_post_mat.set_shader_parameter("filter_edges", GraphicsQuality.value("film_edges") and not GraphicsQuality.forward_plus())
 	for v in mist:
-		v.visible = high
-	GraphicsQuality.configure_effects(get_viewport(), q)
+		v.visible = GraphicsQuality.deep()
 
 
 ## The film: the town's nights have a grade of their own (res://presets/night_look.tres).
@@ -628,13 +625,13 @@ func night_look_changed() -> void:
 	_weather_timer = 0.0
 
 
-## High: the far street softens a little; aiming down the sight in first
-## person, the rifle in front of the eye blurs.
+## From High on: the far street softens a little; aiming down the sight in
+## first person, the rifle in front of the eye blurs.
 func _update_camera() -> void:
 	var cam: Camera3D = player.get("camera")
 	if cam == null:
 		return
-	if not GraphicsQuality.advanced(_quality):
+	if not (GraphicsQuality.forward_plus() and GraphicsQuality.value("blur")):
 		if cam.attributes == _attributes:
 			cam.attributes = null
 		return
@@ -685,7 +682,7 @@ func _self_test() -> void:
 	var rooms := main.find_children("*", "ReflectionProbe", true, false)
 	var probes := rooms.size()
 	var gl := GraphicsQuality.compatibility()
-	good = (_contact != null) == (gl and post.visible)
+	good = (_contact != null) == (gl and not "--no-post" in OS.get_cmdline_user_args())
 	for probe: ReflectionProbe in rooms:
 		good = good and probe.cull_mask == HouseLights.HOME_LAYER
 		good = good and probe.reflection_mask == (HouseLights.HOME_LAYER | HouseLights.ACTOR_LAYER)
@@ -704,54 +701,29 @@ func _self_test() -> void:
 	print("TEST gfx: %d mist volumes, %d dust emitters, %d cobwebs, television screen %s, post %s" % [
 		mist.size(), dust.size(), webs.size(), tv_screen != null, post != null])
 	var forward := GraphicsQuality.forward_plus()
-	var town := get_tree().has_group("outdoor_world")
 	ok = ok and post != null and mist.size() == (4 if forward else 0)
 	ok = ok and (_house() == null or (dust.size() == 6 and webs.size() == WEBS.size() and tv_screen != null))
 	var cam: Camera3D = player.get("camera")
 	var viewport := get_viewport()
 	var env: Environment = main.world_env.environment
-	main.call("set_quality", "high")
-	await _wait(3)
-	good = (cam.attributes == _attributes) == forward and env.volumetric_fog_enabled == forward
-	good = good and env.fog_enabled != forward and viewport.use_taa == forward
-	good = good and _post_mat.get_shader_parameter("detailed")
-	good = good and _post_mat.get_shader_parameter("filter_edges") != forward
-	good = good and is_equal_approx(viewport.scaling_3d_scale, 1.0)
-	good = good and viewport.anisotropic_filtering_level == Viewport.ANISOTROPY_16X
-	if forward:
-		good = good and mist.size() == 4 and mist[0].visible
-	else:
-		good = good and viewport.screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED
-	good = good and (_contact == null or _contact.visible)
-	ok = ok and good
-	print("TEST gfx: High uses effects available on the selected renderer: %s" % ("PASS" if good else "FAIL"))
-	main.call("set_quality", "ultra")
-	await _wait(3)
-	good = viewport.msaa_3d == (Viewport.MSAA_4X if forward else Viewport.MSAA_2X)
-	good = good and is_equal_approx(viewport.scaling_3d_scale, 1.0)
-	good = good and (_contact == null or _contact.visible)
-	ok = ok and good
-	print("TEST gfx: Ultra MSAA and native scale: %s" % ("PASS" if good else "FAIL"))
-	main.call("set_quality", "medium")
-	await _wait(3)
-	good = not env.volumetric_fog_enabled and viewport.anisotropic_filtering_level == Viewport.ANISOTROPY_8X
-	good = good and not _post_mat.get_shader_parameter("detailed")
-	good = good and not _post_mat.get_shader_parameter("filter_edges")
-	good = good and is_equal_approx(viewport.scaling_3d_scale, 0.72 if town else 0.86)
-	good = good and viewport.msaa_3d == Viewport.MSAA_DISABLED
-	good = good and (_contact == null or not _contact.visible)
-	ok = ok and good
-	print("TEST gfx: Medium keeps distance fog with 8x filtering: %s" % ("PASS" if good else "FAIL"))
-	main.call("set_quality", "low")
-	await _wait(3)
-	good = cam.attributes == null and viewport.anisotropic_filtering_level == Viewport.ANISOTROPY_4X
-	good = good and is_equal_approx(viewport.scaling_3d_scale, 0.58 if town else 0.77)
-	good = good and viewport.msaa_3d == Viewport.MSAA_DISABLED
-	if not mist.is_empty():
-		good = good and not mist[0].visible
-	good = good and (_contact == null or not _contact.visible)
-	ok = ok and good
-	print("TEST gfx: Low releases the camera effects and restores 4x filtering: %s" % ("PASS" if good else "FAIL"))
+	var window := get_tree().root.size.y
+	for level in GraphicsQuality.LEVELS:
+		main.call("set_quality", level)
+		await _wait(3)
+		var deep := forward and level in ["high", "very_high", "ultra"]
+		var fine := level in ["high", "very_high", "ultra"]
+		good = (cam.attributes == _attributes) == deep and env.volumetric_fog_enabled == deep and env.ssr_enabled == deep and env.fog_enabled != deep
+		good = good and viewport.use_taa == (forward and level != "low")
+		good = good and _post_mat.get_shader_parameter("detailed") == fine and _post_mat.get_shader_parameter("filter_edges") == (fine and not forward)
+		good = good and post.visible == (level != "low") and (_contact == null or _contact.visible == fine)
+		good = good and (mist.is_empty() or mist[0].visible == deep)
+		var lines := {"low": 540, "medium": 720}.get(level, window) as int
+		good = good and is_equal_approx(viewport.scaling_3d_scale, minf(1.0, float(lines) / window))
+		good = good and viewport.anisotropic_filtering_level == {"low": Viewport.ANISOTROPY_2X, "medium": Viewport.ANISOTROPY_4X}.get(level, Viewport.ANISOTROPY_16X)
+		var samples := {"high": Viewport.MSAA_2X, "very_high": Viewport.MSAA_4X, "ultra": Viewport.MSAA_8X} if forward else {"very_high": Viewport.MSAA_2X, "ultra": Viewport.MSAA_8X}
+		good = good and viewport.msaa_3d == samples.get(level, Viewport.MSAA_DISABLED)
+		ok = ok and good
+		print("TEST gfx: %s has the effects of its level on this renderer: %s" % [GraphicsQuality.NAMES[level], "PASS" if good else "FAIL"])
 	print("TEST gfx-selftest passed: ", ok)
 	await ErrorCatcher.quit_quietly(get_tree())     # no sound left playing at exit
 

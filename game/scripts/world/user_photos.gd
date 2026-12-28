@@ -67,7 +67,7 @@ static func _make_small(file: String) -> Image:
 	var t := photo(file)
 	if t == null:
 		return null
-	var img := t.get_image()
+	var img := TextureDiet.whole(t)
 	if img == null:
 		return null
 	img = img.duplicate() as Image
@@ -491,7 +491,7 @@ static func _plaque(i: int) -> Texture2D:
 	var src := photo("house_numbers.png")
 	if src == null:
 		return null
-	var img := src.get_image().duplicate() as Image
+	var img := TextureDiet.whole(src).duplicate() as Image
 	if img.is_compressed():
 		img.decompress()
 	if img.has_mipmaps():

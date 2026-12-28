@@ -12,12 +12,12 @@ extends RefCounted
 ## - low dead shrubs.
 ## Each 48 m square instances the kit and ten shared woodland shapes. Only
 ## the transforms vary between copies, including the slope of each log.
-## Small things are drawn to SMALL_RANGE, big ones to BIG_RANGE (WorldSurround
-## follows the F1 quality setting for both).
+## Small things are drawn to SMALL_RANGE, big ones to BIG_RANGE (on High; ViewDistance
+## makes both longer or shorter for the other graphics levels).
 
 const REACH := 90.0
-const SMALL_RANGE := {"high": 52.0, "low": 34.0}
-const BIG_RANGE := {"high": 95.0, "low": 60.0}
+const SMALL_RANGE := 52.0
+const BIG_RANGE := 95.0
 const KIT := {
 	"clump": "town_kit_grass_clump_", "tuft": "town_kit_grass_tuft_", "weed": "town_kit_weed_",
 	"shrub": "town_kit_shrub_",
@@ -432,5 +432,8 @@ func _commit() -> void:
 func _add(node: GeometryInstance3D, big: bool) -> void:
 	node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	node.visibility_range_end_margin = 4.0
+	node.visibility_range_end = BIG_RANGE if big else SMALL_RANGE
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	s.add_child(node)
-	s.ranged.append([node, BIG_RANGE if big else SMALL_RANGE, big])
+	if big:
+		s.casters.append(node)

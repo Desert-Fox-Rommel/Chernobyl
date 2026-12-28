@@ -178,7 +178,7 @@ func _update(delta: float, force: bool) -> void:
 	var f := weight * day
 	var env: Environment = main.world_env.environment
 	var outdoor := presets.outdoor
-	var high: bool = GraphicsQuality.advanced(main.get("quality"))
+	var high := GraphicsQuality.deep()
 	var ambient := TownAtmosphere.energy(p) if outdoor else p.ambient_energy
 	var fill := TownAtmosphere.fill(p) if outdoor else p.ambient_color
 	env.adjustment_contrast = lerpf(p.contrast, minf(p.contrast, 1.018), weight * (1.0 - day))

@@ -15,8 +15,8 @@ const MARGIN := 2.2
 const REACH := 34.0
 const CHUNK := 24.0
 ## Metres at which the young trees and the plants fade, by quality.
-const TREES := {"high": 62.0, "low": 40.0}
-const PLANTS := {"high": 44.0, "low": 27.0}
+const TREES := 62.0
+const PLANTS := 44.0
 ## plant -> [cell across, cell down, height, how many cards or fronds]
 const SHEET := {
 	"bracken": [0, 0, 0.95, 7], "fern": [2, 0, 0.62, 9], "goldenrod": [0, 1, 1.25, 3],
@@ -68,10 +68,13 @@ func build() -> Dictionary:
 		var node: MultiMeshInstance3D
 		if SHEET.has(what):
 			node = _batch(_plant(what), _lots[key], "undergrowth_" + what)
-			s.ranged.append([node, PLANTS, false])
+			node.visibility_range_end = PLANTS
 		else:
 			node = NatureKit.batch(what, _lots[key])
-			s.ranged.append([node, TREES, what == "hemlock_c"])
+			node.visibility_range_end = TREES
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if what == "hemlock_c":
+			s.casters.append(node)
 		node.visibility_range_end_margin = 3.0
 		s.add_child(node)
 	stats["batches"] = _lots.size()

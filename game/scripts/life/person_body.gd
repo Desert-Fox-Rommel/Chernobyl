@@ -13,7 +13,6 @@ extends Node3D
 
 const DIR := "res://assets/people/"
 const PELVIS := "Bip01 Pelvis"
-const DRAWN := 70.0                  # metres: past this nobody is drawn or moved
 const LID_ANGLE := 0.55              # radians the upper lid drops in a blink
 const ONCE := ["look", "look_b", "cough", "scratch", "yawn", "dust", "shake", "face", "stretch", "nod", "deny", "shrug", "laugh",
 	"think", "sit_look", "sit_think", "sit_shrug", "sit_down", "sit_up", "wave", "knock", "try_door", "listen_door", "sip",
@@ -203,7 +202,7 @@ static func model(name: String, shadow := true) -> Node3D:
 			if not _looks[name].has(part):
 				_looks[name][part] = _material(name, part)
 			mesh.set_surface_override_material(s, _looks[name][part])
-		mesh.visibility_range_end = DRAWN
+		ViewDistance.by_row(mesh, "people")
 		mesh.visibility_range_end_margin = 4.0
 		mesh.custom_aabb = AABB(Vector3(-0.9, -0.1, -0.9), Vector3(1.8, 2.1, 1.8))
 		if shadow:
@@ -311,7 +310,7 @@ func wrap_up(on: bool) -> void:
 		for s in _wrap.mesh.get_surface_count():
 			_wrap.set_surface_override_material(s, wool(String(_wrap.mesh.surface_get_material(s).resource_name)))
 		_wrap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_wrap.visibility_range_end = DRAWN
+		ViewDistance.by_row(_wrap, "people")
 		_wrap.visibility_range_end_margin = 4.0
 		_wrap.custom_aabb = AABB(Vector3(-0.9, -0.1, -0.9), Vector3(1.8, 2.1, 1.8))
 		skeleton.add_child(_wrap)
@@ -459,12 +458,22 @@ func _carry(delta: float) -> void:
 
 # --- Frame by frame -------------------------------------------------------------
 
+## Metres: past this nobody is drawn or moved.
+static func drawn() -> float:
+	return GraphicsQuality.value("people")
+
+
+## Who is that far off moves only in every so-many-th frame ("every_frame" in graphics_quality.gd is where that begins).
+static func steps(gap: float) -> int:
+	var near: float = GraphicsQuality.value("every_frame")
+	return 1 if gap < near else (2 if gap < near * 1.6 else 3)
+
+
 ## `gap` is how far the eye is: from afar a body moves in fewer steps, and has no face.
 func advance(delta: float, gap := 0.0) -> void:
 	_frame += 1
 	_late += delta
-	var every := 1 if gap < 28.0 else (2 if gap < 45.0 else 3)
-	if _frame % every:
+	if _frame % steps(gap):
 		return
 	delta = _late
 	_late = 0.0

@@ -41,8 +41,8 @@ var player: CharacterBody3D
 var world_env: WorldEnvironment
 var moon: DirectionalLight3D
 var quality := "high"
-## Edge smoothing: "taa" (temporal; also calms twigs, wires and glints) or "smaa" (cheaper,
-## edges only). Forward+ High uses TAA. Settings [graphics] edges, or -- --aa=smaa.
+## Edge smoothing on Medium: "taa" (temporal; also calms twigs, wires and glints) or "smaa" (cheaper,
+## edges only). From High on it is always TAA. Settings [graphics] edges, or -- --aa=smaa.
 var edges := "taa"
 var gamepad_hints := false
 var interact_key: String:
@@ -98,6 +98,7 @@ func _exit_tree() -> void:
 	MillBay._paint = null
 	PhotoTextures._weed_mesh = null
 	NatureKit.forget()
+	TextureDiet.end()
 	Undergrowth.forget()
 	TownTrees.standing.clear()
 	Animal.forget()
@@ -124,6 +125,7 @@ func _ready() -> void:
 	DisplayMode.apply_saved()       # fullscreen, or the window the player chose (scripts/display_mode.gd)
 	_setup_input()
 	add_child(DisplayMode.Keys.new())   # F11 / Alt+Enter, also over the pause menu
+	_read_quality()
 	var started := Time.get_ticks_msec()
 	LoadTimes.mark("engine up, main scene entered")
 	var loading: LoadingScreen = await LoadingScreen.open(self)
@@ -161,8 +163,13 @@ func _ready() -> void:
 		homes = TownHomes.attach(self, daylight)
 	TownShade.attach([house, world.get_node_or_null("Town"), world.get_node_or_null("WorldPass"), get_node_or_null("Climate/WindThings")])      # one shadow from each thing
 	HouseShade.outdoors(house, moves, find_children("*", "Light3D", true, false), player.get("flashlight") as Light3D if player else null)
+	ViewDistance.attach(self)       # how far off things are drawn, for each graphics level (scripts/graphics/view_distance.gd)
+	add_child(LampShadows.new())    # who throws shadows, where not all of them can (scripts/graphics/lamp_shadows.gd)
+	var plain := PlainFar.attach(self, world)      # and on the lower ones a house across the street is one simple piece (scripts/graphics/plain_far.gd)
 	GameFeel.attach(self)           # title, pause menu, sound, camera feel, HUD (scripts/feel/)
 	await LoadingScreen.step("Ready")
+	while plain.busy():
+		await get_tree().process_frame
 	if loading:
 		loading.close()
 	print("house ready in %d ms: %d collision bodies, %d doors, %d lights" % [
@@ -260,7 +267,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("toggle_fps"):
 		_fps.visible = not _fps.visible
 	elif event.is_action_pressed("toggle_quality"):
-		set_quality(GraphicsQuality.LEVELS[(GraphicsQuality.LEVELS.find(quality) + 1) % GraphicsQuality.LEVELS.size()])
+		set_quality(GraphicsQuality.after(quality))
 		_save_quality()
 
 
@@ -534,88 +541,106 @@ func _setup_environment() -> void:
 	GraphicsExtras.attach(self)     # post-processing, mist, dust, cobwebs, flashlight beam (scripts/graphics/)
 
 
-## High: volumetric fog, SDFGI, screen-space reflections and occlusion.
-## Low: none of those, cheaper shadows and a reduced render scale, aimed at
-## integrated graphics such as Intel UHD 620.
+## What each level has is in one table: scripts/graphics/graphics_quality.gd. This hands it to the
+## engine; the town, the weather and the rest see for themselves that it has changed.
 func set_quality(wanted: String) -> void:
 	quality = _quality_name(wanted)
-	var level := quality
+	GraphicsQuality.choose(quality)
+	apply_quality()
+
+
+## The same after a single part has been changed (Settings > Graphics).
+func apply_quality() -> void:
 	var env := world_env.environment
-	var high := GraphicsQuality.advanced(level)
-	var detailed := GraphicsQuality.detailed(level)
-	env.volumetric_fog_enabled = high
+	var deep := GraphicsQuality.deep()
+	# Town's SDFGI allocations can exhaust shared RAM on Vulkan CPU devices.
+	# Keep the authored High lighting on hardware renderers and in the house.
+	var software_town := RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_CPU \
+		and get_tree().has_group("outdoor_world")
+	GraphicsQuality.configure_environment(env, not software_town)
 	env.volumetric_fog_density = 0.045
 	env.volumetric_fog_albedo = Color(0.80, 0.84, 0.90)
 	env.volumetric_fog_emission = FOG_COLOR * 0.6
 	env.volumetric_fog_anisotropy = 0.45
 	env.volumetric_fog_length = 48.0
 	env.volumetric_fog_gi_inject = 0.6
-	# Town's SDFGI allocations can exhaust shared RAM on Vulkan CPU devices.
-	# Keep the authored High lighting on hardware renderers and in the house.
-	var software_town := RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_CPU \
-		and get_tree().has_group("outdoor_world")
-	env.sdfgi_enabled = high and not software_town
 	env.sdfgi_use_occlusion = true
-	env.sdfgi_cascades = 4
 	env.sdfgi_min_cell_size = 0.1
 	env.sdfgi_energy = 1.0
-	env.ssr_enabled = high
-	env.ssao_enabled = true            # kept on Low: it is what seats objects on surfaces
-	NightLook.current().corners(env, high, 0.0)
-	env.ssil_enabled = high
-	env.glow_enabled = true
-	# Low keeps a little distance fog so the rooms do not go flat.
-	env.fog_enabled = not high
+	NightLook.current().corners(env, deep, 0.0)
+	# Without the deep air a little distance fog stays, so the rooms do not go flat.
 	env.fog_light_color = FOG_COLOR * 3.2
 	env.fog_sky_affect = 1.0
 	env.fog_density = 0.055
 	env.ambient_light_energy = 0.55
-	env.tonemap_exposure = 1.5 if high else 1.25      # the haze eats light, so High is exposed up
+	env.tonemap_exposure = 1.5 if deep else 1.25      # the haze eats light, so the deep air is exposed up
 
 	var viewport := get_viewport()
-	GraphicsQuality.configure_view(viewport, level, edges, get_tree().has_group("outdoor_world"))
-	GraphicsQuality.configure_shadows(viewport, level)
+	GraphicsQuality.configure_view(viewport, edges)
+	GraphicsQuality.configure_shadows(viewport)
+	GraphicsQuality.configure_effects(viewport)
 	if moon:
-		moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if high \
-			else DirectionalLight3D.SHADOW_ORTHOGONAL
+		moon.directional_shadow_mode = GraphicsQuality.sun_mode()
 	for lamp in _lamp_lights:
 		# Keep the porch legible from across the street. Interior lamps can
 		# retire much sooner, still shadowed by the walls around them.
-		lamp.shadow_enabled = true
+		ViewDistance.leave_alone(lamp)
 		if "sodium" in lamp.name:
 			lamp.distance_fade_enabled = false
 		elif "porch" in lamp.name:
-			HouseLights.fade(lamp, 40.0 if detailed else 30.0, 6.0)
+			HouseLights.porch(lamp, GraphicsQuality.value("porch_shadow"))
+			HouseLights.fade(lamp, GraphicsQuality.value("porch_lamp"), 6.0)
 		else:
-			HouseLights.fade(lamp, 22.0 if detailed else 14.0)
+			HouseLights.shine(lamp, GraphicsQuality.value("room_lamps"), GraphicsQuality.value("rooms_shine"))
+	if player and player.get("flashlight"):
+		(player.get("flashlight") as Light3D).shadow_enabled = GraphicsQuality.value("torch_shadow")
 	if _hud:
 		_hud.text = "WASD move   Shift run   Space jump   Mouse look   V view   E door   F flashlight   F1 quality: %s   F3 FPS   F11 fullscreen   Esc free mouse" \
-			% level.capitalize()
+			% GraphicsQuality.spoken()
 	if has_node("LightingPresets"):
 		(get_node("LightingPresets") as LightingPresets).apply()
 
 
+## The window has another size (F11, or dragged): the picture in it is drawn as large as the level says.
+func _window_resized() -> void:
+	var lines := get_tree().root.size.y
+	if world_env and lines > 0 and not is_equal_approx(get_viewport().scaling_3d_scale, GraphicsQuality.render_scale(lines)):
+		GraphicsQuality.configure_view(get_viewport(), edges)
+
+
 ## Accept existing settings and command-line values with mixed case or extra spaces.
 static func _quality_name(level: Variant) -> String:
-	var wanted := str(level).strip_edges().to_lower()
-	if wanted in GraphicsQuality.LEVELS:
+	var wanted := str(level).strip_edges().to_lower().replace(" ", "_")
+	if GraphicsQuality.is_level(wanted):
 		return wanted
 	push_warning("Unknown quality '%s'; using %s" % [level, BuildFlavor.default_quality()])
 	return BuildFlavor.default_quality()
 
 
-func _load_quality() -> void:
+## Before anything is loaded: the world's pictures are read as large as the level has them.
+func _read_quality() -> void:
 	var config := ConfigFile.new()
 	var level := BuildFlavor.default_quality()
 	if config.load(BuildFlavor.settings_file()) == OK:
 		level = str(config.get_value("graphics", "quality", level))
 		edges = str(config.get_value("graphics", "edges", edges)).strip_edges().to_lower()
+		if not DisplayMode.left_alone():
+			GraphicsQuality.load_own(config)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--quality="):
 			level = arg.get_slice("=", 1)
 		elif arg.begins_with("--aa="):
 			edges = arg.get_slice("=", 1).strip_edges().to_lower()
-	set_quality(level)
+	quality = _quality_name(level)
+	GraphicsQuality.choose(quality)
+	TextureDiet.begin()
+
+
+## And when the world stands.
+func _load_quality() -> void:
+	set_quality(quality)
+	get_tree().root.size_changed.connect(_window_resized)
+	TextureDiet.follow(self)
 
 
 func _save_quality() -> void:
@@ -624,6 +649,7 @@ func _save_quality() -> void:
 	var config := ConfigFile.new()
 	config.load(BuildFlavor.settings_file())      # keep the other sections (lighting presets)
 	config.set_value("graphics", "quality", quality)
+	GraphicsQuality.save_own(config)
 	config.save(BuildFlavor.settings_file())
 
 

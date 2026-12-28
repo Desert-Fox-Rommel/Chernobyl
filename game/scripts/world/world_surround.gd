@@ -16,7 +16,7 @@ extends Node3D
 ##   two edges meet) and rises away into low wooded hills.
 ## - A far ring of hills out to 2 km, a skyline for the haze to lie against.
 ## - A dead wood on all of it: the mill road's own alder model up close,
-##   a low-poly stand-in past NEAR_RANGE, out to WOOD_REACH metres.
+##   a low-poly stand-in past where the graphics level ends that, out to WOOD_REACH metres.
 ## - The lawn shader (lawn.gdshader) on the terrain and on the mill road's
 ##   plains, which were one flat beige colour.
 ## Trees inside the walking area come from the town kit and have collision.
@@ -41,13 +41,10 @@ const BUILDINGS := [Rect2(-50.0, 131.0, 94.0, 58.0)]
 const TREE_CLEAR := 8.0
 ## Trees past this distance from the player's ground are not planted.
 const WOOD_REACH := 240.0
-## The alder model is drawn to here; the low-poly tree from here on.
-## Low (Intel UHD class) draws the alders to a shorter range, without shadows.
-const NEAR_RANGE := {"high": 80.0, "low": 39.0}
-const FAR_RANGE := {"high": 440.0, "low": 215.0}
 ## Trees go in CHUNK-metre squares, all one model to a square (the squares
-## differ): each square is drawn as alders within NEAR_RANGE of the camera and
-## as low-poly trees beyond, so no tree is drawn twice or goes missing.
+## differ): each square is drawn as alders close to the camera and as low-poly
+## trees beyond, so no tree is drawn twice or goes missing. Where the one gives
+## way to the other depends on the graphics level ("wood_near").
 const CHUNK := 48.0
 ## The plain flat tree cards the wood replaces.
 const CARDS := ["backdrop_valley", "backdrop_ends"]
@@ -64,7 +61,8 @@ var _bumps := FastNoiseLite.new()
 var _ridge := FastNoiseLite.new()
 var _near_nodes: Array[MultiMeshInstance3D] = []
 var _far_nodes: Array[MultiMeshInstance3D] = []
-var _quality := ""
+var _unreached: Array[Dictionary] = []  # squares nobody can come near to on this level: {away, far, make}
+var _level := -1
 var _ground: TriangleMesh
 ## Every tree planted in the wood (WoodFloor puts leaves and roots round them).
 var tree_xforms: Array[Transform3D] = []
@@ -74,8 +72,8 @@ var _tree_kinds := {}           # a tree's foot -> its kind (scripts/nature/wood
 ## stumps as [transform, height of the 1-scale mesh].
 var fallen_logs: Array = []
 var stumps: Array = []
-## [node, {"high": range, "low": range}, shadow on High]: WoodFloor's chunks.
-var ranged: Array = []
+## What throws shadows in the wood besides the trees; on the lower levels nothing does.
+var casters: Array[GeometryInstance3D] = []
 
 
 static func attach(world_pass: WorldPass) -> Dictionary:
@@ -129,7 +127,7 @@ func build() -> void:
 	stats["fly_tipping"] = FlyTipping.new(self).build()   # mattresses, a fridge, tyres dumped at the wood's edge (fly_tipping.gd)
 	stats["mist"] = WoodMist.new(self).build()   # low mist lying in the wood's hollows (wood_mist.gd)
 	stats["undergrowth"] = Undergrowth.new(self).build()   # young trees, thickets, bracken, ferns, reeds (scripts/nature/undergrowth.gd)
-	_apply_quality(_quality if _quality != "" else "high")
+	_apply_quality()
 	stats["ms"] = Time.get_ticks_msec() - t0
 
 
@@ -517,19 +515,14 @@ func _wood(ground: TriangleMesh) -> void:
 		# The last rows of trees are unreachable. Keep one silhouette batch
 		# there, saving the extra MultiMesh, transforms and render instance.
 		var centre := Vector2(key.x + 0.5, key.y + 0.5) * CHUNK
-		var close: bool = _play_distance(centre) < NEAR_RANGE.high + CHUNK
-		if close:
-			var near_node := _chunk(near_meshes[variant % near_meshes.size()], groups[key])
-			near_node.visibility_range_end_margin = 6.0
-			_near_nodes.append(near_node)
 		var far_node := _chunk(far_meshes[variant], groups[key])
-		if not close:
-			far_node.set_meta("distant", true)
 		far_node.visibility_range_begin_margin = 6.0
 		far_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_far_nodes.append(far_node)
+		_unreached.append({"away": _play_distance(centre) - CHUNK, "far": far_node,
+			"make": func() -> Array: return [_chunk(near_meshes[variant % near_meshes.size()], groups[key])]})
 	_mixed_wood(mixed)
-	_apply_quality("high")
+	_apply_quality()
 	stats["trees"] = planted
 	stats["leafy_trees"] = _tree_kinds.size()
 	stats["wood_chunks"] = groups.size()
@@ -540,24 +533,25 @@ func _wood(ground: TriangleMesh) -> void:
 func _mixed_wood(squares: Dictionary) -> void:
 	for square: Vector2i in squares:
 		var centre := (Vector2(square) + Vector2(0.5, 0.5)) * CHUNK
-		var close: bool = _play_distance(centre) < NEAR_RANGE.high + CHUNK
-		if close:
-			var by_kind := {}
-			for t: Array in squares[square]:
-				if not by_kind.has(t[0]):
-					by_kind[t[0]] = []
-				by_kind[t[0]].append(t[1])
-			for kind: String in by_kind:
-				var near_node := NatureKit.batch(kind, by_kind[kind])
-				near_node.visibility_range_end_margin = 6.0
-				add_child(near_node)
-				_near_nodes.append(near_node)
 		var far_node := NatureKit.far_batch(squares[square])
-		if not close:
-			far_node.set_meta("distant", true)
 		far_node.visibility_range_begin_margin = 6.0
 		add_child(far_node)
 		_far_nodes.append(far_node)
+		_unreached.append({"away": _play_distance(centre) - CHUNK, "far": far_node, "make": _by_kind.bind(squares[square])})
+
+
+func _by_kind(trees: Array) -> Array:
+	var by_kind := {}
+	for t: Array in trees:
+		if not by_kind.has(t[0]):
+			by_kind[t[0]] = []
+		by_kind[t[0]].append(t[1])
+	var made := []
+	for kind: String in by_kind:
+		var node := NatureKit.batch(kind, by_kind[kind])
+		add_child(node)
+		made.append(node)
+	return made
 
 
 ## What grows on this foot ("" for a bare tree).
@@ -565,28 +559,37 @@ func kind_at(foot: Vector3) -> String:
 	return _tree_kinds.get(foot, "")
 
 
-## Follows main.gd's quality setting (F1), as town.gd does.
+## Follows the graphics level (F1), as town.gd does.
 func _process(_delta: float) -> void:
-	var main := wp.get_parent().get_parent() if wp and wp.get_parent() else null
-	if main and "quality" in main and main.quality != _quality:
-		_apply_quality(main.quality)
+	if _level != GraphicsQuality.revision:
+		_apply_quality()
 
 
-func _apply_quality(level: String) -> void:
-	_quality = level
-	var key := "high" if GraphicsQuality.detailed(level) else "low"
+func _apply_quality() -> void:
+	_level = GraphicsQuality.revision
+	var near: float = GraphicsQuality.value("wood_near")
+	var still: Array[Dictionary] = []
+	for square in _unreached:                    # some come within reach when whole trees are drawn further off
+		if square["away"] >= near:
+			still.append(square)
+			continue
+		for node: MultiMeshInstance3D in (square["make"] as Callable).call():
+			node.visibility_range_end_margin = 6.0
+			_near_nodes.append(node)
+			ViewDistance.leave_alone(node)
+	_unreached = still
+	var shadows := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if GraphicsQuality.value("wood_shadows") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for node in _near_nodes:
-		node.visibility_range_end = NEAR_RANGE[key]
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if key == "high" \
-			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.visibility_range_end = near
+		node.cast_shadow = shadows
 	for node in _far_nodes:
-		node.visibility_range_begin = 0.0 if node.has_meta("distant") else NEAR_RANGE[key]
-		node.visibility_range_end = FAR_RANGE[key]
-	for r: Array in ranged:
-		var node := r[0] as GeometryInstance3D
-		node.visibility_range_end = r[1][key]
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if key == "high" and r[2] \
-			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ViewDistance.leave_alone(node)
+		node.visibility_range_begin = near
+		node.visibility_range_end = GraphicsQuality.value("wood_far")
+	for square in _unreached:
+		(square["far"] as MultiMeshInstance3D).visibility_range_begin = 0.0
+	for node in casters:
+		node.cast_shadow = shadows
 
 
 func _chunk(mesh: Mesh, list: Array) -> MultiMeshInstance3D:
@@ -655,7 +658,7 @@ func _in_buildings(p: Vector2) -> bool:
 	return false
 
 
-## A dead tree in about 55 triangles, seen from NEAR_RANGE on: a leaning
+## A dead tree in about 55 triangles, for further off: a leaning
 ## trunk and five branches, the alder's height (about 7 m). At that distance
 ## it is a silhouette.
 static func _far_tree(variant_seed: int, bark: Material) -> ArrayMesh:

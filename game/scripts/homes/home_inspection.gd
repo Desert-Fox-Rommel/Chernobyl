@@ -29,7 +29,7 @@ static func open(parent: Node, item: MeshInstance3D, caption: String) -> void:
 	screen.process_mode = Node.PROCESS_MODE_ALWAYS
 	# Last child so input reaches this view before the pause menu and weapon.
 	parent.add_child(screen)
-	screen._build(caption, parent.quality)
+	screen._build(caption)
 	screen._active = true
 	screen.get_tree().paused = true
 	item.hide()
@@ -82,7 +82,7 @@ func _hold_frame() -> void:
 	_frozen = true
 
 
-func _build(caption: String, quality: String) -> void:
+func _build(caption: String) -> void:
 	_hold_frame()
 	var shade := ColorRect.new()
 	var mat := ShaderMaterial.new()
@@ -100,7 +100,7 @@ func _build(caption: String, quality: String) -> void:
 	preview.world_3d = World3D.new()
 	preview.transparent_bg = true
 	preview.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	preview.msaa_3d = Viewport.MSAA_4X if quality in ["high", "ultra"] else Viewport.MSAA_2X
+	preview.msaa_3d = maxi(GraphicsQuality.value("msaa"), Viewport.MSAA_2X) as Viewport.MSAA        # one small thing: it costs next to nothing
 	panel.add_child(preview)
 	preview.add_child(camera)
 	preview.add_child(pivot)

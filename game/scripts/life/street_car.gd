@@ -143,6 +143,8 @@ func setup(which: String, paint: Color, plate: int, who := "", sex := "m", dirt 
 		for s in mesh.mesh.get_surface_count():
 			mesh.set_surface_override_material(s, _material(String(mesh.mesh.surface_get_material(s).resource_name), String(mesh.name), paint, plate, dirt, two, rust))
 		mesh.visibility_range_end = 170.0 if mesh != _helm and mesh != _needle else 25.0
+		if mesh.get_aabb().get_longest_axis_size() > 0.5 and not mesh in _wipers:
+			ViewDistance.part_of(mesh, 4.5)      # the wheels, not the needle
 		mesh.visibility_range_end_margin = 10.0
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if mesh != _needle and not mesh in _wipers:
@@ -366,6 +368,7 @@ func start(beams: bool) -> void:
 			l.distance_fade_begin = 75.0
 			l.distance_fade_length = 20.0
 			l.visible = false
+			LampShadows.beam(l)
 			add_child(l)
 			_beams.append(l)
 		_behind = _wash(Color(1.0, 0.05, 0.03), 4.5, Vector3(0, 0.62, -back - 0.05))
@@ -410,6 +413,7 @@ func _weak(l: Light3D, colour: Color, at: Vector3) -> void:
 	l.distance_fade_length = 12.0
 	l.position = at
 	l.visible = false
+	HouseLights.outside(l, false)
 	add_child(l)
 
 
@@ -548,6 +552,7 @@ func _find_beacons() -> void:
 			light.distance_fade_length = 20.0
 			light.position = at + Vector3(0, 0.02, 0)
 			light.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF        # turned every frame
+			LampShadows.beam(light)
 			mesh.add_child(light)
 			_turning.append([part, at, light, 1.55 if part == "red" else (1.68 if part == "blue" else 1.15), _turning.size() * 0.37])
 

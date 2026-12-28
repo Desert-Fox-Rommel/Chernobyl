@@ -534,10 +534,15 @@ static func _photo_or(file: String, fallback: Texture2D, region := Rect2(0, 0, 1
 	var key := "%s|%s" % [file, region]
 	if _photo_cache.has(key):
 		return _photo_cache[key]
-	var t := photo(file)
-	if t == null:
+	if photo(file) == null:
 		return fallback
-	var img := t.get_image()
+	var out := TextureDiet.made(_cut.bind(file, region))
+	_photo_cache[key] = out
+	return out
+
+
+static func _cut(file: String, region: Rect2) -> Image:
+	var img := photo(file).get_image()
 	if img.is_compressed():
 		img.decompress()
 	var r := Rect2i(Vector2i(region.position * Vector2(img.get_size())), Vector2i(region.size * Vector2(img.get_size())))
@@ -545,9 +550,7 @@ static func _photo_or(file: String, fallback: Texture2D, region := Rect2(0, 0, 1
 	var used := img.get_used_rect() if img.detect_alpha() != Image.ALPHA_NONE else Rect2i(Vector2i.ZERO, img.get_size())
 	img = img.get_region(used.grow(4).intersection(Rect2i(Vector2i.ZERO, img.get_size())))
 	img.generate_mipmaps()
-	var out := ImageTexture.create_from_image(img)
-	_photo_cache[key] = out
-	return out
+	return img
 
 
 ## A surface in world-space triplanar mapping: one tile of the photo every
