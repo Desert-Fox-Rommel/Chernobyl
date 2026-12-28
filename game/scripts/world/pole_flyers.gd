@@ -11,14 +11,16 @@ extends RefCounted
 ##   of paper still under them.
 ##
 ## Sheets sit on the pole's real surface: its radius is measured from the
-## ring at the foot of the mesh. Nothing has collision.
+## ring at the foot of the mesh. Nothing has collision. Each pole has a kit of its
+## own: how far off a thing is gets measured from the middle of its mesh, and in one
+## mesh for the whole town the paper was gone from under its own words.
 
 const HEADINGS := ["YARD SALE", "ROOM TO LET", "FIREWOOD", "LAWN CARE", "FOR SALE", "PIANO LESSONS",
 	"GARAGE SALE", "HANDYMAN", "BAKE SALE", "CAR FOR SALE", "BABYSITTER", "FOUND: KEYS"]
 const FADE := 35.0
 
 var rng := RandomNumberGenerator.new()
-var k := MillKit.new()
+var k: MillKit                       # the pole being papered
 var stats := {"poles": 0, "sheets": 0, "torn": 0, "staples": 0}
 var _parent: Node3D
 
@@ -40,8 +42,6 @@ func build(town: Node3D) -> Dictionary:
 			continue
 		if nm.begins_with("pole_P") or nm.begins_with("millpole"):
 			_pole(n as MeshInstance3D)
-	if stats["poles"] > 0:
-		SmallProps.finish(k, _parent, "pole_flyers", false, FADE, true)
 	stats["ms"] = Time.get_ticks_msec() - t0
 	return stats
 
@@ -70,6 +70,7 @@ func _pole(mi: MeshInstance3D) -> void:
 		return
 	r *= 0.95                 # it tapers a little by hand height
 	stats["poles"] += 1
+	k = MillKit.new()
 	var axis := Vector3(c.x, 0, c.z)
 	# staples: the record of every notice that was ever here
 	for i in rng.randi_range(25, 45):
@@ -102,6 +103,7 @@ func _pole(mi: MeshInstance3D) -> void:
 			_sheet(axis, r, a, y)
 		else:
 			_torn(axis, r, a, y)
+	SmallProps.finish(k, _parent, "pole_flyers_%d" % stats["poles"], false, FADE, true)
 
 
 ## A basis whose +z looks along `out`.

@@ -30,7 +30,6 @@ func build() -> Dictionary:
 		if mesh and String(mesh.resource_name).begins_with("town_kit_grass_clump"):
 			clump = mesh
 			break
-	var grass: Array[Transform3D] = []
 	for w: Array in WRECKS:
 		var car := s.wp.town.get_node_or_null(String(w[0])) as MeshInstance3D
 		if car == null:
@@ -62,6 +61,7 @@ func build() -> Dictionary:
 		wreck.visibility_range_end = 120.0
 		stats["wrecks"] += 1
 		# grass up round the sills and wheels
+		var grass: Array[Transform3D] = []
 		for k in 26:
 			var a := rng.randf() * TAU
 			var r := rng.randf_range(1.0, 3.2)
@@ -69,19 +69,23 @@ func build() -> Dictionary:
 			if p != Vector3.INF:
 				var sc := rng.randf_range(1.2, 2.2)
 				grass.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sc), p - Vector3(0, 0.1 * sc, 0)))
-	if clump and not grass.is_empty():
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = clump
-		mm.instance_count = grass.size()
-		for i in grass.size():
-			mm.set_instance_transform(i, grass[i])
-		var node := MultiMeshInstance3D.new()
-		node.name = "wreck_grass"
-		node.multimesh = mm
-		node.visibility_range_end = 60.0
-		s.add_child(node)
+		if clump and not grass.is_empty():
+			_bed(clump, grass)
 	return stats
+
+
+func _bed(clump: Mesh, grass: Array[Transform3D]) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = clump
+	mm.instance_count = grass.size()
+	for i in grass.size():
+		mm.set_instance_transform(i, grass[i])
+	var node := MultiMeshInstance3D.new()
+	node.name = "wreck_grass"
+	node.multimesh = mm
+	node.visibility_range_end = 60.0
+	s.add_child(node, true)
 
 
 ## p moved straight out from the play area until it is WRECK_OUT past it.

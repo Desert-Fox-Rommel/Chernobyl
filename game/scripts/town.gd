@@ -701,7 +701,8 @@ func _setup_town(town: Node3D) -> Dictionary:
 		for prefix in DISTRICT_DETAIL:
 			if n.begins_with(prefix):
 				mi.visibility_range_end_margin = 5.0
-				_chunks.append([mi, DISTRICT_DETAIL[prefix], false])
+				# How far off it is gets measured from its middle: the end of a long one went while one stood beside it.
+				_chunks.append([mi, maxf(DISTRICT_DETAIL[prefix], mi.get_aabb().size.length() * 0.5 + 25.0), false])
 		for prefix in FADE_PREFIXES:
 			if n.begins_with(prefix):
 				mi.visibility_range_end = FADE_PREFIXES[prefix]

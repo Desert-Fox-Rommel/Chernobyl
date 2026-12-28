@@ -9,14 +9,17 @@ extends RefCounted
 ##   PRIVATE LAND, NO HUNTING, KEEP OUT.
 ##
 ## The stands are MillKit parts (planks, rusted tin); the boards are plywood
-## with the words painted on in Label3D. Nothing has collision.
+## with the words painted on in Label3D. Nothing has collision. Each stand is a kit
+## of its own and so are the boards of each SQUARE metres of wood: what can be seen
+## from where is measured from the middle of a mesh.
 
 const STANDS := [Vector2(-63.0, 84.0), Vector2(-14.0, -58.0)]
+const SQUARE := 24.0
 const WORDS := ["PRIVATE LAND", "NO HUNTING", "KEEP OUT", "NO TRESPASSING", "POSTED"]
 
 var s: WorldSurround
 var rng := RandomNumberGenerator.new()
-var k := MillKit.new()
+var k: MillKit                       # what is being built
 var stats := {"stands": 0, "boards": 0}
 
 
@@ -29,12 +32,12 @@ func build() -> Dictionary:
 	for p: Vector2 in STANDS:
 		var at := s.spot(p)
 		if at != Vector3.INF and s.play_distance(p) > 6.0:
+			k = MillKit.new()
 			_stand(at, _facing(p))
 			stats["stands"] += 1
+			for n in k.build(s, "hunting_stand_%d" % stats["stands"], true):
+				n.visibility_range_end = 90.0
 	_boards()
-	var nodes := k.build(s, "hunting", true)
-	for n in nodes:
-		n.visibility_range_end = 90.0
 	return stats
 
 
@@ -112,6 +115,7 @@ func _beam(a: Vector3, b: Vector3, r: float, c: Color) -> void:
 
 ## Boards nailed to the trees nearest the walls, facing the walls.
 func _boards() -> void:
+	var kits := {}                   # square of the wood -> the boards in it
 	var font_col := [Color(0.55, 0.12, 0.08), Color(0.1, 0.1, 0.1), Color(0.75, 0.55, 0.1)]
 	for xf: Transform3D in s.tree_xforms:
 		var o := xf.origin
@@ -123,6 +127,7 @@ func _boards() -> void:
 		var b := Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, rng.randf_range(-0.12, 0.12))
 		var at := o + Vector3(0, rng.randf_range(1.5, 1.9), 0) + Vector3(face.x, 0, face.z) * 0.26
 		var white := Color(0.85, 0.82, 0.74) * rng.randf_range(0.7, 1.0)
+		k = kits.get_or_add(Vector2i((Vector2(o.x, o.z) / SQUARE).floor()), MillKit.new())
 		k.obox("plywood", Transform3D(b, at), Vector3(0.62, 0.36, 0.02), white)
 		var label := Label3D.new()
 		label.text = WORDS[rng.randi_range(0, WORDS.size() - 1)]
@@ -138,3 +143,6 @@ func _boards() -> void:
 		label.visibility_range_end = 40.0
 		s.add_child(label)
 		stats["boards"] += 1
+	for square: Vector2i in kits:
+		for n: MeshInstance3D in kits[square].build(s, "hunting_boards_%d_%d" % [square.x, square.y], false):
+			n.visibility_range_end = 60.0
