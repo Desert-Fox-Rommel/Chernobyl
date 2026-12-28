@@ -29,8 +29,10 @@ memory and at the number of processors, and picks a level
    spare.
 
 All of that happens once. The title says what was found ("Graphics: Low, found for this PC"). A level the player
-chooses stays, however slow it is. Another graphics card in the PC, and the game looks again. The day build starts
-on Low, as before, and tries that out in the same way.
+chooses stays, however slow it is. Another graphics card in the PC, and the game looks again. It does so as well after
+an update from the version with four levels: the Ultra of that time asked for less than High does now, so a level chosen
+then says nothing about these. The day build starts on Low, as before, or on the level it was left with if the graphics
+card is good for that, and tries it out in the same way.
 
 ## Settings > Graphics
 

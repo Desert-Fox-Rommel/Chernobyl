@@ -37,6 +37,10 @@ const CARDS: Array[Array] = [
 ]
 const LITTLE_MEMORY := 5.5           # gigabytes: with less than this in the PC it is Low
 
+## Which levels these are. Settings without this number are from the time when there were four, and Ultra asked for less than
+## High does now: a level chosen then is no longer what the player chose, and the game looks once more what suits the PC.
+const LEVELS_NOW := 2
+
 const SLOW := 36.0                   # milliseconds a picture: fewer than 28 in a second
 const CRAWL := 110.0                 # so slow that only Low will do
 const NO_USE := 0.92                 # fewer lines have to save more than this leaves, or it is the processor that is slow
@@ -50,6 +54,7 @@ static var found := ""
 ## What the player wants, one of RENDERERS.
 static var renderer := ""
 
+static var _levels := LEVELS_NOW     # which levels the settings are about
 static var _tried := ""              # the renderer the game has started itself again for
 static var _timed := ""              # level, card and renderer that have been tried out
 static var _world: World3D           # the one before size_rooms(), until the engine is done with it
@@ -58,6 +63,7 @@ static var _world: World3D           # the one before size_rooms(), until the en
 # --- What is kept in the settings --------------------------------------------------
 
 static func read(config: ConfigFile) -> void:
+	_levels = int(BuildFlavor.finite_setting(config.get_value("graphics", "levels", 1), 1))
 	found = str(config.get_value("graphics", "found", ""))
 	renderer = str(config.get_value("graphics", "renderer", ""))
 	if not RENDERERS.has(renderer):
@@ -73,6 +79,7 @@ static func save() -> void:
 	var config := ConfigFile.new()
 	config.load(BuildFlavor.settings_file())      # keep the other sections
 	config.set_value("graphics", "quality", GraphicsQuality.level)
+	config.set_value("graphics", "levels", LEVELS_NOW)
 	GraphicsQuality.save_own(config)
 	GraphicsQuality.keep(config, "found", found, "")
 	GraphicsQuality.keep(config, "renderer", renderer, "")
@@ -88,20 +95,24 @@ static func card() -> String:
 	return "%s: %s" % [GraphicsQuality.method(), RenderingServer.get_video_adapter_name()]
 
 
-## Has nobody chosen a level, or was it found for a graphics card that is no longer in the PC?
+## Has nobody chosen one of these levels, or was it found for a graphics card that is no longer in the PC?
 static func unknown(level: String) -> bool:
-	return level == "" or found.begins_with(GraphicsQuality.method() + ": ") and found != card()
+	return level == "" or _levels < LEVELS_NOW or found.begins_with(GraphicsQuality.method() + ": ") and found != card()
 
 
-## What to begin with on this PC.
-static func first_level() -> String:
+## What to begin with on this PC. The day build begins with its own level, or with the one that was chosen for it `before`.
+static func first_level(before := "") -> String:
 	found = card()
-	if BuildFlavor.is_day():
-		return BuildFlavor.default_quality()
 	var memory := float(OS.get_memory_info().get("physical", -1)) / 1073741824.0
-	if OS.get_processor_count() <= 2 or memory > 0.0 and memory < LITTLE_MEMORY:
-		return "low"
-	return level_for(RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_type())
+	var weak := OS.get_processor_count() <= 2 or memory > 0.0 and memory < LITTLE_MEMORY
+	var suits := "low" if weak else level_for(RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_type())
+	if not BuildFlavor.is_day():
+		return suits
+	return lower(suits, before if GraphicsQuality.is_level(before) else BuildFlavor.default_quality())
+
+
+static func lower(one: String, other: String) -> String:
+	return GraphicsQuality.LEVELS[mini(GraphicsQuality.LEVELS.find(one), GraphicsQuality.LEVELS.find(other))]
 
 
 static func level_for(name: String, type: RenderingDevice.DeviceType) -> String:

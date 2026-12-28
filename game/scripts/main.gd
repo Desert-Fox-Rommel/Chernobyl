@@ -646,7 +646,7 @@ func _read_quality() -> void:
 	if DisplayMode.left_alone():
 		level = level if level else BuildFlavor.default_quality()
 	elif GraphicsStart.unknown(level):
-		level = GraphicsStart.first_level()
+		level = GraphicsStart.first_level(level.strip_edges().to_lower())
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--quality="):
 			level = arg.get_slice("=", 1)
