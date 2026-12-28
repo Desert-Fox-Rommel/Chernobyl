@@ -55,8 +55,8 @@ and texture variation, never flat colour; baked global illumination;
 neutral tone mapping (AgX), no strong colour grade.
 
 The **Low** graphics preset must still read clearly on integrated graphics:
-it keeps normal maps, baked lighting, decals and mipmaps, and drops only the
-expensive effects.
+it keeps every building, person and car, normal maps and baked lighting. Its
+textures are smaller, far houses are simpler, and the expensive effects go.
 
 ## Character
 

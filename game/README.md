@@ -21,7 +21,7 @@ Open `game/` in Godot 4.7.2, or run the Windows build in `build/`
 | F | Flashlight |
 | Right / left mouse | Aim / fire (only once the character is installed, see below) |
 | In the car | W S gas and brake, A D steer, Space handbrake, H horn, L lamps, V view, E get out ([more](../docs/TOWNSFOLK.md#the-players-own-car)) |
-| F1 | Cycle graphics quality through Low, Medium, High and Ultra (remembered) |
+| F1 | The next graphics level: Low, Medium, High, Very High, Ultra (remembered) |
 | F3 | FPS counter |
 | F5 | The next weather |
 | F11 / Alt+Enter | Fullscreen or a window (remembered; Esc > Settings > Display also offers exclusive fullscreen). The game starts fullscreen the first time |
@@ -102,32 +102,33 @@ up in code, so a fresh export from Blender needs no hand edits:
 
 ## Graphics settings
 
-| Tier | Target | House / Town render scale | Indirect light and fog | Shadows and filtering |
-| --- | --- | --- | --- | --- |
-| Low | Integrated graphics and software rendering | 77% / 58% | Distance fog, no SDFGI, SSR or SSIL | 2048 positional atlas, no town street shadows, 4x anisotropy |
-| Medium | Integrated graphics with headroom or an entry-level discrete GPU | 86% / 72% | Distance fog and Low's lighting path | One nearby town street light casts shadows, 8x anisotropy |
-| High | Discrete GPU | 100% / 100% | Volumetric fog, SDFGI, SSR, SSIL | 4096 positional and directional atlases, four nearby town street shadows at night, 16x anisotropy |
-| Ultra | Discrete GPU with frame time and VRAM headroom | 100% / 100% | High effects with a 128 × 128 fog grid | Six nearby town street shadows, 8192 directional atlas and 4x MSAA |
+Five levels, from an old laptop to the strongest graphics card, all in one
+table ([graphics_quality.gd](scripts/graphics/graphics_quality.gd)). What each
+of them has, how the game picks one at its first start and what to do when it
+does not come up is in [docs/GRAPHICS_LEVELS.md](../docs/GRAPHICS_LEVELS.md).
 
-All tiers keep the authored normal maps, decals, mipmaps, reflection probes,
-exposure and time-of-day choices. Forward+ uses FSR on Low and Medium, with
-TAA by default and SMAA available through `-- --aa=smaa` or the saved
-`[graphics] edges` value. High uses TAA with 2x MSAA, and Ultra uses TAA with
-4x MSAA.
+| Level | Target | Renderer | Lines | Light and air | Shadows | Edges |
+| --- | --- | --- | --- | --- | --- | --- |
+| Low | Old laptops, no graphics card of its own | OpenGL | 540 | Distance fog | The sun's, 32 m | None |
+| Medium | Built-in graphics of the last years, small cards | Vulkan | 720 | Distance fog, SSAO | The sun's, 60 m, and the nearest lamp's | TAA |
+| High | A graphics card | Vulkan | All | SDFGI, SSR, SSIL, volumetric fog | 110 m, four street lamps, all rooms | TAA, 2× MSAA |
+| Very High | A strong graphics card | Vulkan | All | Finer, and from further off | 150 m, six lamps, two beams | TAA, 4× MSAA |
+| Ultra | The strongest graphics cards | Vulkan | All | At their most | 220 m, all lamps in sight, six beams | TAA, 8× MSAA |
 
-On Compatibility all four tiers use distance fog. Low and Medium use
-bilinear upscaling. High and Ultra render at native resolution with 16x
-filtering. Ultra adds 2x MSAA. Medium has one nearby street lamp that casts
-shadows, High and Ultra have three (`lamp_shadows` in
-`presets/night_look.tres`, see [docs/NIGHT_LIGHT.md](../docs/NIGHT_LIGHT.md)).
-Compatibility keeps the fine overhead lines visible by widening their
-coverage at a distance. Forward+ uses temporal filtering. The software
-Vulkan Town path skips SDFGI on CPU adapters to limit shared RAM use.
+Choose one in Settings, where each part can also be set by itself, with F1,
+in the F4 World menu or the F10 developer menu. `-- --quality=low`, `medium`,
+`high`, `very_high` or `ultra` overrides it for a run, `--rendering-method
+gl_compatibility` or `forward_plus` the renderer. Started from the editor's
+program (`godot --path game`) the game keeps the renderer it was started with;
+the exported game changes it by itself.
 
-Choose a tier in Settings, the F4 World menu or the F10 developer menu.
-Use `-- --quality=low`, `medium`, `high` or `ultra` to override it for a
-run. For a slower machine, start with Low, then try
-`--rendering-method gl_compatibility` if needed.
+Forward+ uses FSR for the fewer lines of Medium, and SMAA instead of TAA
+through `-- --aa=smaa` or the saved `[graphics] edges` value. OpenGL has
+neither, nor light that bounces, screen reflections or volumetric fog: from
+High on the town has its own contact shade, road reflections and edge filter
+there. It keeps the fine overhead lines visible by widening their coverage at
+a distance. The software Vulkan Town path skips SDFGI on CPU adapters to limit
+shared RAM use.
 
 TAA is what keeps things thinner than a pixel steady: twig cards, power
 lines, picket tops, glints on the wet road. SMAA only softens edges.
@@ -372,42 +373,19 @@ separate: bake both scenes if you use both.
 
 #### Performance
 
-For current matched measurements see the
-[branch changelog](../docs/CHANGELOG_BIGGER_WORLD.md).
-The figures below describe an earlier build, measured on the Low target itself, an Intel HD Graphics 620 (i5-7300U),
-1600x900, with `-- --world=town --town-perf`:
+What each level costs and what makes Low light is in
+[docs/GRAPHICS_LEVELS.md](../docs/GRAPHICS_LEVELS.md), matched measurements of
+earlier work in the [branch changelog](../docs/CHANGELOG_BIGGER_WORLD.md).
 
-| View | Low (58 % scale) | High | Draw calls (Low) | Triangles drawn (Low) |
-| --- | --- | --- | --- | --- |
-| Front door, looking out | 35 FPS | 2 FPS | 655 | 238 k |
-| Junction | 44 FPS | 4 FPS | 483 | 210 k |
-| Mill Road | 50 FPS | 5 FPS | 379 | 197 k |
-
-These are after the second detail pass (car interiors, window interiors and
-lit rooms, hero facades, single leaves, the gas station, the mill). Through
-the passes the same views ran at 32 / 45 / 52, then 36 / 45 / 52, now
-35 / 44 / 50 FPS, while draw calls doubled and triangles rose by a quarter:
-this GPU is bound by pixels, and the added detail is small on screen, fades
-with distance and is instanced where it repeats.
-
-Draw calls and triangles include the shadow passes. The town model is about
-209,000 triangles in 372 objects (84 unique meshes); with the house hidden
-the main pass is 117 draw calls and 83,000 triangles.
-
-That GPU is limited by pixels, not triangles: an empty scene runs at 70 FPS
-and the house alone, from its own front door, at 23. So on Low the town:
-
-- gives the street lights no shadows and a 16 m reach (the moon keeps its shadow),
-- uses the cheapest soft-shadow filter,
-- renders at 58 % scale with FSR instead of `main.gd`'s 77 % (`LOW_SCALE` in
-  `town.gd`; `--scale=0.77` overrides it for a run),
-- keeps the town's textures VRAM-compressed (texture memory 1.1 GB, down
-  from 2.1 GB uncompressed; most of what is left is the house).
+An early build ran at 35 to 50 FPS on Low and 2 to 6 on High on an Intel HD
+Graphics 620 (i5-7300U, 1600x900, `-- --world=town --town-perf`). That GPU is
+limited by pixels, not triangles: an empty scene runs at 70 FPS. Low has been
+made much lighter since, and it is drawn by OpenGL now, which suits such a GPU
+better; it has not been measured there again.
 
 Dynamic resolution was tried first and dropped: changing the render scale
-every half second hung the Intel driver after a few dozen changes.
-
-High is not meant for that machine (2 to 6 FPS there); it needs a discrete GPU.
+every half second hung the Intel driver after a few dozen changes. So the
+number of lines is found once, at the first start.
 
 ![Low: Night, Foggy Overcast Day, Dusk](screenshots/town/contact_sheet_low.jpg)
 ![High: Night, Foggy Overcast Day, Dusk](screenshots/town/contact_sheet_high.jpg)

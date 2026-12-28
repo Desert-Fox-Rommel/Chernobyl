@@ -10,26 +10,11 @@ the menu, command-line overrides and recommended hardware.
 
 ## Presets
 
-| Setting | Low | Medium | High | Ultra |
-| --- | --- | --- | --- | --- |
-| House resolution | 77% | 86% | Native | Native |
-| Town resolution | 58% | 72% | Native | Native |
-| Anisotropic filtering | 4× | 8× | 16× | 16× |
-| Forward+ street shadow limit | 0 | 1 | 4 | 6 |
-| Compatibility street shadow limit | 0 | 1 | 3 | 3 |
-| Forward+ MSAA | Off | Off | 2× | 4× |
-| Compatibility MSAA | Off | Off | Off | 2× |
-| Forward+ fog | Distance | Distance | Volumetric, 96 | Volumetric, 128 |
-| Forward+ depth of field, SSR and SSIL | Off | Off | On | On |
-| Texture contrast recovery | Off | Off | On | On |
-| Compatibility edge filtering | Off | Off | On | On |
-| Compatibility contact shading | Off | Off | On | On |
-| Compatibility wet asphalt reflections | Off | Off | Weather dependent | Weather dependent |
-| Forward+ SSAO resolution | Half | Half | Half | Full |
-| Forward+ SSIL resolution | Off | Off | Half | Full |
+There are five levels, Low, Medium, High, Very High and Ultra, in one table.
+[The five graphics levels](GRAPHICS_LEVELS.md) goes through them.
 
-Forward+ uses FSR for the two reduced scales. The default is temporal
-anti-aliasing. Low and Medium also offer SMAA. High and Ultra use SDFGI
+Forward+ uses FSR for the fewer lines of Medium. The default is temporal
+anti-aliasing. Low and Medium also offer SMAA. From High on there is SDFGI
 on supported hardware. Software Vulkan adapters skip SDFGI in town to
 reduce memory use. Compatibility uses distance fog and bilinear scaling.
 It cannot use the Forward+ volumetric and screen-space effects. A wire
@@ -41,21 +26,21 @@ continuous on a long sightline without temporal filtering.
 The [Compatibility shader](../game/scripts/graphics/contact_shade.gdshader)
 reconstructs nearby surfaces from opaque depth. Two rings of six samples
 follow the field of view and screen scale. The effect fades out between
-12 and 23 metres. It runs before the glass and HUD on High and Ultra.
+12 and 23 metres. It runs before the glass and HUD from High on.
 Layer 19 keeps it out of room reflections. Use `--no-post` for an unfiltered
 Compatibility comparison. Forward+ uses Godot’s SSAO and indirect light
 instead. Ultra computes both at full resolution.
 
 ## Reflections on wet paving
 
-On Compatibility High and Ultra the [road shader](../game/scripts/world/shaders/road_reflection.gdshader)
+On Compatibility, from High on, the [road shader](../game/scripts/world/shaders/road_reflection.gdshader)
 can pick up a fence, house or car already in view. It checks a maximum of
 14 points along the reflected ray, refines the first depth crossing and
 fades at the screen edge. It shares the [water mask](../game/scripts/world/shaders/road_water.gdshaderinc)
 with the base surface. Reflections fade as the road dries. Dry asphalt
 and vertical kerbs skip the reflection pass. Views beyond the frame have
 no screen data, so the underlying surface lighting remains visible there.
-Forward+ High and Ultra use Godot’s native screen reflections.
+From High on Forward+ uses Godot’s native screen reflections.
 
 ## Exterior light
 
@@ -69,11 +54,11 @@ the ground on Compatibility and the two lighter Forward+ presets. On
 entering a house the height term fades with the street fog. Forward+
 also fades the sunlight scattered by distance fog. Compatibility keeps
 the glow in the sky pass to avoid compiling a second version of every
-surface as the player steps out. Forward+ High and Ultra use the existing fog volumes with
+surface as the player steps out. From High on Forward+ uses the existing fog volumes with
 less emission in thick fog. The distant shadow limit recedes in mist
-and at night. A clear day keeps the full 110 m on Forward+ High and
-Ultra and 60 m on Compatibility. High gets a 4096 directional shadow
-atlas on both renderers.
+and at night. A clear day keeps the full reach of the level: 110 m on
+High in Forward+ and 60 m on Compatibility. High gets a 4096 directional
+shadow atlas on both renderers.
 
 Lamps, moon and sun draw whatever throws their shadows once more, the sun
 several times over. So a thing of many materials throws its shadow from one
@@ -81,6 +66,17 @@ plain mesh that is not seen itself: [the town's houses, parked cars and
 poles](../game/scripts/world/town_shade.gd), [number 14](../game/scripts/world/house_shade.gd)
 and [the cars that drive](../game/scripts/life/car_looks.gd). Wire and lattice
 keep the picture that cuts their holes.
+
+## Bumps without a direction
+
+A picture of bumps lies along a vertex's tangent. Where no picture is spread over a
+thing (all the corners of a face on one spot of it), the tools that work the tangents
+out leave some that point the same way as the normal. The shader then has nothing to
+build its frame from, and the light on such a face is no number at all: it came out
+black, and glow and bounced light spread that as black squares with a white haze round
+them, from the buttons of a coat, a satellite dish or a cable. [Tangents](../game/scripts/graphics/tangents.gd)
+gives those a direction when the thing is made or loaded. Whoever makes a mesh by script
+for a material with bumps sends its arrays through `Tangents.mend()`.
 
 ## Room reflections
 
@@ -111,7 +107,7 @@ The project still uses reflection probes. No warnings are filtered.
   a soft vignette and a gentle contrast curve. The split tone keeps the
   shadows cool and the street lamps warm. The [film pass](../game/scripts/graphics/post_fx.gdshader)
   keeps RGB aligned so lettering and wire do not show coloured fringes.
-  On High and Ultra a diagonal neighbourhood restores local contrast in
+  From High on a diagonal neighbourhood restores local contrast in
   cloth and grain. On Compatibility the same samples steer the filter
   along hard edges. Forward+ keeps the temporal resolve. The HUD and
   menus are drawn after this pass. Use `--no-grain` for direct comparisons.
