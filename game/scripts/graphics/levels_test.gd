@@ -44,6 +44,7 @@ func _run() -> void:
 	_parts()
 	_settings()
 	_cards()
+	_older_settings()
 	await _slow_pcs()
 	_renderer()
 	_days()
@@ -163,6 +164,24 @@ func _slow_pcs() -> void:
 		GraphicsStart.renderer = ""
 		wanted.append_array(["low 0.67", "low 1.00", "low 1.67"])
 	_say(got == wanted, "a slow PC goes down until it runs, a quick one gets more lines, a chosen level stays %s" % got)
+
+
+## The settings on a player's PC may be older than these five levels.
+func _older_settings() -> void:
+	var config := ConfigFile.new()
+	config.set_value("graphics", "quality", "ultra")
+	GraphicsStart.read(config)
+	var old := GraphicsStart.unknown("ultra")
+	config.set_value("graphics", "levels", GraphicsStart.LEVELS_NOW)
+	GraphicsStart.read(config)
+	var chosen := GraphicsStart.unknown("ultra")
+	config.set_value("graphics", "levels", "nonsense")
+	GraphicsStart.read(config)
+	var nonsense := GraphicsStart.unknown("ultra")
+	config.set_value("graphics", "levels", GraphicsStart.LEVELS_NOW)
+	GraphicsStart.read(config)
+	var least := GraphicsStart.lower("ultra", "low") + ", " + GraphicsStart.lower("medium", "very_high")
+	_say(old and nonsense and not chosen and least == "low, medium", "a level from before there were five is looked for anew, one chosen since stays")
 
 
 ## The level and the share of its lines that are found by a PC which draws a picture in `takes` milliseconds.
