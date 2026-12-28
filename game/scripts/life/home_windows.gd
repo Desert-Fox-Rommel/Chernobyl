@@ -443,9 +443,12 @@ func settle() -> void:
 	_look_round()
 	for h in houses:
 		h.sitters.clear()
+		h.wake = 0.0
+		h.hush = 0.0
 		for r in h.rooms:
 			r.on = false
 			r.tv = false
+			r.next_picture = 0.0
 			r.there = 0.0
 			r.path.clear()
 			r.at_window = -1
@@ -547,6 +550,8 @@ func _night(h: House, home: Array, dt: float) -> void:
 			if r.off_in <= 0.0:
 				_lamp(r, false)
 				r.tv = false
+				for other in h.rooms:          # the way to the next switch: two never go out in the same moment
+					other.off_in = maxf(other.off_in, 1.5)
 
 
 func _lamp(r: Room, on: bool) -> void:
