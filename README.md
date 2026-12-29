@@ -1,10 +1,10 @@
 # Chernobyl
 
-![Ashgrove Street in the rain, three in the morning](docs/readme/rain.jpg)
+![Ashgrove Street in the rain, three in the morning](docs/readme/sunset.jpg)
 
 | | |
 | --- | --- |
-| ![Ashgrove Street at sunset](docs/readme/sunset.jpg) | ![14 Ashgrove at noon](docs/readme/day.jpg) |
+| ![Ashgrove Street at sunset](docs/readme/rain.jpg) | ![14 Ashgrove at noon](docs/readme/day.jpg) |
 | ![Snow in the evening](docs/readme/snow.jpg) | ![Pumpkins in front of a porch at night](docs/readme/pumpkins.jpg) |
 
 ## Run the game
