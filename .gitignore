@@ -16,6 +16,7 @@ __pycache__/
 
 # Folders that editors and tools keep on one machine
 /.*/
+!/.github/
 
 # OS noise
 .DS_Store

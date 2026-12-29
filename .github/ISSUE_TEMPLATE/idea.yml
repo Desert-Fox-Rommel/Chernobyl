@@ -1,0 +1,16 @@
+name: An idea
+description: Something the town should have
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Do you want to make it yourself?
+      options:
+        - label: Yes, tell me where to start

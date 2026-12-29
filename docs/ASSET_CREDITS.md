@@ -1,5 +1,19 @@
 # Asset credits
 
+The [MIT licence](../LICENSE) covers the code and what was made for this
+project. It does not cover the work of others listed here, which keeps its own
+licence.
+
+**Before you take something out of this repository:**
+
+- The motion clips of the player (`game/assets/character/*.fbx`
+  and `projects/03-character/mixamo/`) are from Mixamo. Adobe allows them in a game, but
+  [not to be passed on as files](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html).
+  They are to be replaced. Don't copy them into another project.
+- For the pictures in `game/assets/town/textures/user/` and
+  `game/assets/town/textures/gen/` the source is not written down one by one.
+  Treat them as not cleared for use elsewhere.
+
 ## Visual remaster
 
 The [finish library](../game/assets/finishes/) contains 22 original colour,

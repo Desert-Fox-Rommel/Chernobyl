@@ -1,0 +1,6 @@
+# What a clone leaves out until somebody asks for it: Blender sources, old
+# screenshots and an old build. The game does not need them, and they are more
+# than half of the download. To have them all:
+#   git config lfs.fetchexclude "" && git lfs pull
+[lfs]
+	fetchexclude = projects/**,game/screenshots/**,game/build/**

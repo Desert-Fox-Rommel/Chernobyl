@@ -1,0 +1,33 @@
+name: Something is broken
+description: A crash, a hole in the world, a person walking through a wall
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Say where you were in the town, too. A screenshot can be dropped in here.
+    validations:
+      required: true
+  - type: textarea
+    id: again
+    attributes:
+      label: How to make it happen again
+      placeholder: |
+        1. Start at 14 Ashgrove, F5 until it snows
+        2. ...
+  - type: input
+    id: level
+    attributes:
+      label: Graphics level, hour and weather
+      placeholder: Medium, 03:00, Rain
+  - type: input
+    id: machine
+    attributes:
+      label: System and graphics card
+      placeholder: Windows 11, GTX 1650
+  - type: textarea
+    id: log
+    attributes:
+      label: Red lines from the console, if there are any
+      render: text
