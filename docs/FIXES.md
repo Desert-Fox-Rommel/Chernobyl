@@ -1,4 +1,4 @@
-# Bug fixes (branch `claude/fix-game-bugs`)
+# Bug fixes
 
 Found by playing the town and house worlds on the software renderer and by
 reading the scripts; each fix has a check in the existing self-tests.

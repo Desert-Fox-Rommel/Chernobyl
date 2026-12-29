@@ -6,7 +6,7 @@
 Builds the shop on lot L9 exactly as the town will (shop.build_shop, then the
 local->world matrix), measures it against one kit house, checks that nothing
 at ground level leaves the footprint and its apron, and renders daylight
-Cycles views to .scratch/agents/shop/.
+Cycles views to .scratch/previews/shop/.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ if str(HERE) not in sys.path:
 import plan  # noqa: E402
 from tk import core, house_kit, shop  # noqa: E402
 
-OUT = ROOT / ".scratch" / "agents" / "shop"
+OUT = ROOT / ".scratch" / "previews" / "shop"
 G = plan.GROUND
 
 LOT = plan.Lot(

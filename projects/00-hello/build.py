@@ -1,12 +1,10 @@
 """Smoke-test scene: a gold Suzanne inside a glowing ring.
 
 Rebuilds the scene from nothing, saves it next to this file and renders one
-frame. It exists to prove the whole chain works (MCP -> Blender -> Cycles ->
+frame. It exists to prove the whole chain works (script -> Blender -> Cycles ->
 files in the repository) and to show the layout a project here follows.
 
-Run it inside the live Blender:
-
-    scripts/bmcp.py code projects/00-hello/build.py
+    blender -b --python projects/00-hello/build.py
 """
 
 import math
@@ -23,8 +21,7 @@ RENDER = HERE / "renders" / "hello.png"
 def reset_scene():
     """Empty the file without touching preferences.
 
-    Never use bpy.ops.wm.read_factory_settings() here: it unloads every addon,
-    including the MCP bridge this script is being run through.
+    Never use bpy.ops.wm.read_factory_settings() here: it unloads every addon.
 
     Loading a file from inside a script leaves bpy.context without a window,
     and with it bpy.context.object and most operators. The caller gets the

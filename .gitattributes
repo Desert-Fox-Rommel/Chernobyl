@@ -42,3 +42,7 @@
 
 # The town importer reads this binary UV cache alongside the street mesh.
 /game/assets/town/town.gltf.unwrap_cache filter=lfs diff=lfs merge=lfs -text
+
+# The pictures on the front page are ordinary files, so they show even when
+# the month's LFS download allowance is used up.
+/docs/readme/*.jpg -filter -diff -merge binary
