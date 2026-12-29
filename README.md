@@ -1,22 +1,17 @@
 # Chernobyl
 
-a game. it's a town. go walk around.
-
-![Number 14 across the street, in the rain at three in the morning](docs/readme/rain.jpg)
-
-An open-source 3D town for Godot 4.7. People go about their day and talk to
-you. Dogs and cats, traffic, rain, storms, and snow that keeps your footprints.
-Neighbours' houses and an old mill to go into, with no loading at the door.
+![Ashgrove Street in the rain, three in the morning](docs/readme/rain.jpg)
 
 | | |
 | --- | --- |
-| ![Ashgrove by day](docs/readme/day.jpg) | ![Ashgrove in the snow at night](docs/readme/snow.jpg) |
-| ![A dog on the street](docs/readme/dog.jpg) | ![Lit pumpkins at a front door](docs/readme/pumpkins.jpg) |
+| ![Ashgrove Street at sunset](docs/readme/sunset.jpg) | ![14 Ashgrove at noon](docs/readme/day.jpg) |
+| ![Snow in the evening](docs/readme/snow.jpg) | ![Pumpkins in front of a porch at night](docs/readme/pumpkins.jpg) |
 
-## get it
+## Run the game
 
-You need [Godot 4.7.2](https://godotengine.org/download/archive/4.7.2-stable/)
-and [Git LFS](https://git-lfs.com). It's about 1.7 GB.
+**1.** Install [Godot 4.7.2](https://godotengine.org/download/archive/4.7.2-stable/), [Git](https://git-scm.com) and [Git LFS](https://git-lfs.com).
+
+**2.** Download the game (about 1.6 GB):
 
 ```bash
 git clone https://github.com/mitarthpathak/Chernobyl.git
@@ -25,55 +20,18 @@ git lfs install --local
 git lfs pull
 ```
 
-## walk the town
+**3.** Import it, once:
 
 ```bash
 godot --headless --path game --import
+```
+
+**4.** Play:
+
+```bash
 godot --path game -- --world=town
 ```
 
-Start at 14 Ashgrove. Turn right at the gate for the market and the
-school. Press **E** at a neighbour's door, a light switch or a marked
-object on a hall shelf. Or at a neighbour: they talk. Or at a dog or a cat.
+The pictures above are on Ultra. **F1** changes the graphics level.
 
-The red car at the gate is yours. **E** gets in, WASD drives, **V** changes
-the view. **F5** changes the weather. The first time it opens at three in the
-morning, in the rain; after that the hour and the weather are yours.
-
-Old laptop or monster PC, it runs. The built game looks at your graphics
-card at the first start and picks one of five levels, from Low to Ultra.
-Settings > Graphics has them all, and every part of them by itself.
-
-On Windows, `Update Game.cmd` does all of it: it pulls, gets Godot, builds the
-.exe and puts a shortcut on it.
-
-[Walking map](docs/bigger-world/walk.svg) · [Controls](game/README.md) ·
-[All the documents](docs/README.md)
-
-## update it
-
-```bash
-git pull origin main
-git lfs pull
-```
-
-then open `game/` in Godot 4.7.2, whatever.
-
-## help build it
-
-Fix a bug, give a neighbour something to say, tell us how fast it runs on your
-machine. Start with a
-[good first issue](https://github.com/mitarthpathak/Chernobyl/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
-[CONTRIBUTING.md](CONTRIBUTING.md) says how, and plenty of it needs no 3D files.
-
-If you like the town, a star helps other people find it.
-
-## licence
-
-The code and what was made for this project: [MIT](LICENSE). People, animals,
-sounds and materials by others keep their own licences, listed in
-[ASSET_CREDITS.md](docs/ASSET_CREDITS.md). Look there before you reuse a model
-or a texture somewhere else. Some of them, like the Mixamo animations, may not
-be passed on outside a game.
-
-This is a made-up town. It has nothing to do with the real Chernobyl.
+**On Windows** you can skip steps 3 and 4, and Godot too: double-click `Update Game.cmd`. It gets Godot, builds the game and puts a shortcut on the desktop.
