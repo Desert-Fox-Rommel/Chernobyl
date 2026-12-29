@@ -1,4 +1,4 @@
-# Game feel (branch `claude/aaa-game-feel`)
+# Game feel
 
 What turns the walkthrough into something that plays like a finished game:
 a title screen and pause menu, settings, sound under every step, a camera

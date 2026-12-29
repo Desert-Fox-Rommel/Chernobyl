@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Install Blender and the "MCP for Blender" addon. Safe to run repeatedly:
-# each step is skipped when it is already done.
+# Install Blender on Linux. Safe to run repeatedly: nothing is downloaded when
+# it is already there.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -10,10 +10,8 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 log() { printf '[install-blender] %s\n' "$*" >&2; }
 
 # --- 0. Tools ---------------------------------------------------------------
-# Checked before anything is fetched: the Blender download and its extracted
-# tree are over a gigabyte, too much to spend on finding out that Xvfb is not
-# installed.
-required=(Xvfb uv)
+# Checked before anything is fetched: the download is large.
+required=()
 if [ ! -x "$BLENDER_BIN" ]; then
   required+=(curl tar xz sha256sum)
 fi
@@ -59,16 +57,4 @@ if [ -n "$missing" ]; then
   exit 1
 fi
 
-# --- 2. MCP server and addon ------------------------------------------------
-series="$("$BLENDER_BIN" --version | awk '/^Blender/ {split($2, v, "."); print v[1] "." v[2]; exit}')"
-addons_dir="${BLENDER_USER_ADDONS:-$HOME/.config/blender/${series}/scripts/addons}"
-log "Installing $MCP_PACKAGE and its addon into $addons_dir"
-ensure_mcp_server
-"$MCP_BIN" install-addon --addons-dir "$addons_dir" >&2
-
-# --- 3. Enable it and save preferences --------------------------------------
-# The addon cannot serve from `blender -b`, but enabling it there is fine:
-# the preference is saved and takes effect when Blender starts with a display.
-"$BLENDER_BIN" --background --python "$here/blender/enable_addon.py" >&2
-
-log "Done: Blender ${BLENDER_VERSION} + $MCP_PACKAGE"
+log "Done: Blender ${BLENDER_VERSION}"

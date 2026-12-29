@@ -3,7 +3,7 @@
 Builds the hospital as the town will (plan.house_frame), on a plain ground
 plane with the sidewalk and Ashgrove Street in front, a stand-in for the
 fallen tree's stump, the lead's front path and the collision wedges, then
-renders proof views into .scratch/agents/hospital/ and prints triangle counts.
+renders proof views into .scratch/previews/hospital/ and prints triangle counts.
 
     nice -n 10 blender45 -b --factory-startup -P projects/03-town/previews/hospital_preview.py -- \\
         [--samples 32] [--res 960x540] [--only 1,2,3] [--wedges]
@@ -32,7 +32,7 @@ if str(TOWN) not in sys.path:
 import plan  # noqa: E402
 from tk import core, hospital, house_kit, street_kit  # noqa: E402
 
-OUT = ROOT / ".scratch" / "agents" / "hospital"
+OUT = ROOT / ".scratch" / "previews" / "hospital"
 G = plan.GROUND
 STUMP = (36.4, -20.2)
 

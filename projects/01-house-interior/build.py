@@ -3,14 +3,8 @@
 The scene is always rebuilt from nothing, so house.blend is reproducible
 from the scripts in this folder.
 
-Inside the live Blender:
-
-    scripts/bmcp.py code projects/01-house-interior/build.py          # latest phase
-    scripts/bmcp.py code projects/01-house-interior/p2_blockout.py    # a specific phase
-
-Or headless, which has no time limit:
-
-    blender -b --python projects/01-house-interior/build.py -- --phase structure
+    blender -b --python projects/01-house-interior/build.py                         # latest phase
+    blender -b --python projects/01-house-interior/build.py -- --phase structure    # a specific phase
 """
 
 import sys

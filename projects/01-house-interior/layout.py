@@ -3,7 +3,7 @@
 This builds a flat drawing, not the house. It is saved as its own .blend so
 the real scene never inherits drawing geometry.
 
-    scripts/bmcp.py code projects/01-house-interior/layout.py
+    blender -b --python projects/01-house-interior/layout.py
 """
 
 import importlib

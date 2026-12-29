@@ -1,4 +1,4 @@
-# Lighting audit (branch `claude/lighting-audit`)
+# Lighting audit
 
 102 renders on the software renderer: the house's nine rooms on High and
 Low, eight house and town views at 03:00 Foggy, 06:00 Clear, 10:00 Clear and

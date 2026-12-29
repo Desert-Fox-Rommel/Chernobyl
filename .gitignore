@@ -2,7 +2,7 @@
 *.blend[0-9]*
 *.crash.txt
 
-# Throwaway output: viewport captures from scripts/bmcp.py, test renders
+# Throwaway output: test renders, logs
 .scratch/
 
 # Downloaded source assets that can be fetched again. Anything a scene needs
@@ -14,8 +14,8 @@ __pycache__/
 *.pyc
 .venv/
 
-# Machine-local Claude Code settings
-.claude/settings.local.json
+# Folders that editors and tools keep on one machine
+/.*/
 
 # OS noise
 .DS_Store

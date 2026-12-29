@@ -189,10 +189,10 @@ Not touched: `projects/00-hello`, `projects/01-house-interior`,
 `projects/02-soldier`, `game/assets/house/**`, `game/build/**`,
 `game/world.tscn`, `game/main.tscn`, `game/project.godot`,
 `game/scripts/player.gd`, `house_lights.gd`, `world.gd`, the root
-`README.md`, `CLAUDE.md`, `.gitattributes`, `.mcp.json`, `scripts/**`,
+`README.md`, `.gitattributes`, `scripts/**`,
 `docs/ART_BIBLE.md`, and every existing `.blend`, `.glb` and image.
 
-Detail pass 2 (after merging `claude/sweet-fermat-oxmviq` into `town-v1`)
+Detail pass 2 (on `town-v1`)
 changed only town-side files, plus:
 
 | Existing file | Change | Why |

@@ -3,8 +3,7 @@
 ## Visual remaster
 
 The [finish library](../game/assets/finishes/) contains 22 original colour,
-cloud and coverage images made for Chernobyl with OpenAI image generation.
-Those images are project artwork under the applicable OpenAI terms.
+cloud and coverage images made for Chernobyl. Those images are project artwork.
 The standalone house also uses one CC0 panorama.
 
 [Hausdorf Meadow](https://polyhaven.com/a/hausdorf_meadow) by Grzegorz Wronkowski,

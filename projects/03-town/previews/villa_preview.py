@@ -6,7 +6,7 @@ house and checks that nothing at ground level leaves the footprint and the
 front apron; renders the views the brief asks for.
 
     nice -n 10 blender45 -b --factory-startup -P projects/03-town/previews/villa_preview.py -- \
-        [--only 1_villa_34,7_both] [--samples 32] [--res 960x540] [--out .scratch/agents/villa] [--check]
+        [--only 1_villa_34,7_both] [--samples 32] [--res 960x540] [--out .scratch/previews/villa] [--check]
 
 --check builds and checks only, renders nothing.
 """
@@ -174,7 +174,7 @@ def camera(name, loc, target, lens):
 
 def main():
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    out = (ROOT / opt(args, "--out", ".scratch/agents/villa")).resolve()
+    out = (ROOT / opt(args, "--out", ".scratch/previews/villa")).resolve()
     out.mkdir(parents=True, exist_ok=True)
     only = [s for s in opt(args, "--only", "").split(",") if s]
     samples = int(opt(args, "--samples", "32"))
